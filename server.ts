@@ -1,0 +1,729 @@
+import 'dotenv/config';
+import express from 'express';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import {
+  createDepartmentHead,
+  deleteDepartmentHead,
+  EMAIL_REGEX,
+  getFacility,
+  getFacilityAgentSnapshot,
+  initDatabase,
+  listDepartmentHeads,
+  listFacilities,
+  listNotificationLogs,
+  updateDepartmentHead,
+  VALID_DEPARTMENT_TYPES,
+} from './src/server/db.ts';
+import {
+  dispatchNotification,
+  type MaintenanceDetailPayload,
+  sendTestEmailToHead,
+} from './src/server/emailService.ts';
+import {
+  detectEnergyAnomalies,
+  exportTelemetryCsv,
+  forecastFutureDemand,
+  getEnergyDistribution,
+  getEnergyHeatmap,
+  getEnergyRecommendations,
+  getLiveReading,
+  getPreviousWeekComparison,
+  getSummaryKpis,
+  getTelemetryHistory,
+  initEnergyEngineTables,
+  runAnomalyBenchmark,
+  runEnergyAudit,
+  seedEnergyDatabase,
+  updateRecommendationStatus,
+} from './src/server/energyEngine.ts';
+import { runFacilityAnalystGraph } from './src/server/facilityAgentGraph.ts';
+import {
+  compileReportDataWithAi,
+  generateDocxBuffer,
+  generateMarkdownText,
+  generatePdfBuffer,
+  getDepartmentForReportType,
+} from './src/server/reportGenerator.ts';
+import type { TelemetrySnapshotPayload } from './src/types/facility.ts';
+import type {
+  DateRangePreset,
+  DepartmentType,
+  PayloadType,
+  ReportDocumentFormat,
+  ReportType,
+} from './src/types/operations.ts';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+async function startServer() {
+  initDatabase();
+  initEnergyEngineTables();
+
+  const app = express();
+  app.use(express.json({ limit: '2mb' }));
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true, engine: 'langgraph-gemini', database: 'sqlite' });
+  });
+
+  // Facilities & Agent Feed
+  app.get('/api/facilities', (_req, res) => {
+    res.json({ facilities: listFacilities() });
+  });
+
+  // Google Drive Backend Energy Intelligence APIs (Milestone 1)
+  app.get('/api/energy/live', (req, res) => {
+    const facilityId =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : 'FAC-001';
+    const reading = getLiveReading(facilityId);
+    if (!reading) {
+      res.status(404).json({ error: 'No live telemetry reading found.' });
+      return;
+    }
+    res.json({ live_reading: reading });
+  });
+
+  app.get('/api/energy/history', (req, res) => {
+    const facilityId =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : 'FAC-001';
+    const points = Number(req.query.points) || 192;
+    res.json({ history: getTelemetryHistory(facilityId, points) });
+  });
+
+  app.get('/api/energy/previous-week', (req, res) => {
+    const facilityId =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : 'FAC-001';
+    res.json(getPreviousWeekComparison(facilityId));
+  });
+
+  app.get('/api/energy/kpis', (req, res) => {
+    const facilityId =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : 'FAC-001';
+    const windowDays = Number(req.query.window_days) || 7;
+    res.json(getSummaryKpis(facilityId, windowDays));
+  });
+
+  app.get('/api/energy/distribution', (req, res) => {
+    const facilityId =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : 'FAC-001';
+    const windowDays = Number(req.query.window_days) || 7;
+    res.json(getEnergyDistribution(facilityId, windowDays));
+  });
+
+  app.get(['/api/energy/anomalies', '/api/energy/alerts'], (req, res) => {
+    const facilityId =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : 'FAC-001';
+    const { detected } = detectEnergyAnomalies(facilityId);
+    const snapshot = getFacilityAgentSnapshot(facilityId);
+    res.json({
+      facility_id: facilityId,
+      anomalies_count: detected.length,
+      anomalies: detected.slice(-25).reverse(),
+      alerts: snapshot.alerts,
+    });
+  });
+
+  app.get('/api/energy/recommendations', (req, res) => {
+    const facilityId =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : 'FAC-001';
+    res.json({ recommendations: getEnergyRecommendations(facilityId) });
+  });
+
+  app.post('/api/energy/recommendations/:recId/status', (req, res) => {
+    const { recId } = req.params;
+    const rawStatus = String((req.body as { status?: string })?.status || 'APPLIED').toUpperCase();
+    const status =
+      rawStatus === 'DISMISSED'
+        ? 'DISMISSED'
+        : rawStatus === 'PENDING'
+        ? 'PENDING'
+        : 'APPLIED';
+    const updated = updateRecommendationStatus(recId, status);
+    if (!updated) {
+      res.status(404).json({ error: 'Recommendation not found.' });
+      return;
+    }
+    res.json({ status: 'SUCCESS', rec_id: recId, new_status: status });
+  });
+
+  app.get('/api/energy/forecast', (req, res) => {
+    const facilityId =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : 'FAC-001';
+    const hours = Number(req.query.hours) || 24;
+    res.json(forecastFutureDemand(facilityId, hours));
+  });
+
+  app.get('/api/energy/heatmap', (req, res) => {
+    const facilityId =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : 'FAC-001';
+    res.json(getEnergyHeatmap(facilityId));
+  });
+
+  app.post(['/api/energy/audit', '/api/energy/agent/audit'], (req, res) => {
+    const facilityId =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof (req.body as { facilityId?: string; facility_id?: string })?.facilityId === 'string'
+        ? (req.body as { facilityId: string }).facilityId
+        : typeof (req.body as { facility_id?: string })?.facility_id === 'string'
+        ? (req.body as { facility_id: string }).facility_id
+        : 'FAC-001';
+    res.json(runEnergyAudit(facilityId));
+  });
+
+  app.get(['/api/energy/benchmark', '/api/evaluation'], (req, res) => {
+    const facilityId =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : 'FAC-001';
+    res.json(runAnomalyBenchmark(facilityId));
+  });
+
+  app.post(['/api/energy/reseed', '/api/simulator/reseed'], (req, res) => {
+    const body = (req.body || {}) as {
+      facilityId?: string;
+      facility_id?: string;
+      days?: number;
+    };
+    const facilityId =
+      body.facilityId ||
+      body.facility_id ||
+      (typeof req.query.facility_id === 'string' ? req.query.facility_id : 'FAC-001');
+    const days = Number(body.days || req.query.days) || 14;
+    const recordsSeeded = seedEnergyDatabase(facilityId, days);
+    const audit = runEnergyAudit(facilityId);
+    const benchmark = runAnomalyBenchmark(facilityId);
+    res.json({
+      status: 'SUCCESS',
+      facility_id: facilityId,
+      records_seeded: recordsSeeded,
+      audit,
+      benchmark,
+    });
+  });
+
+  app.get('/api/export/csv', (req, res) => {
+    const facilityId =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : 'FAC-001';
+    const csvData = exportTelemetryCsv(facilityId);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="FacilityOps_Energy_${facilityId}.csv"`
+    );
+    res.send(csvData);
+  });
+
+  app.get('/api/operations/feed', (req, res) => {
+    const facilityId =
+      typeof req.query.facilityId === 'string' && req.query.facilityId
+        ? req.query.facilityId
+        : 'FAC-001';
+    const snapshot = getFacilityAgentSnapshot(facilityId);
+    res.json({
+      facility: snapshot.facility,
+      maintenance: snapshot.maintenance,
+      security: snapshot.security,
+      alerts: snapshot.alerts,
+      occupancy: snapshot.occupancy,
+      cost: snapshot.cost,
+    });
+  });
+
+  // Department Heads Directory CRUD
+  app.get('/api/department-heads', (req, res) => {
+    const facilityId =
+      typeof req.query.facilityId === 'string' && req.query.facilityId !== 'ALL'
+        ? req.query.facilityId
+        : undefined;
+    res.json({ heads: listDepartmentHeads(facilityId) });
+  });
+
+  app.post('/api/department-heads', (req, res) => {
+    const {
+      facility_id,
+      department_type,
+      head_name,
+      email_address,
+      role_title,
+      notify_on_critical_alerts,
+      auto_send_scheduled_reports,
+    } = req.body as Record<string, unknown>;
+
+    if (typeof facility_id !== 'string' || !getFacility(facility_id)) {
+      res.status(400).json({ error: 'Valid facility_id is required.' });
+      return;
+    }
+    if (
+      typeof department_type !== 'string' ||
+      !VALID_DEPARTMENT_TYPES.includes(department_type as DepartmentType)
+    ) {
+      res.status(400).json({ error: 'Invalid department_type.' });
+      return;
+    }
+    if (typeof head_name !== 'string' || !head_name.trim()) {
+      res.status(400).json({ error: 'head_name is required.' });
+      return;
+    }
+    if (typeof email_address !== 'string' || !EMAIL_REGEX.test(email_address.trim())) {
+      res.status(400).json({ error: 'A valid email_address is required.' });
+      return;
+    }
+    if (typeof role_title !== 'string' || !role_title.trim()) {
+      res.status(400).json({ error: 'role_title is required.' });
+      return;
+    }
+
+    const created = createDepartmentHead({
+      facility_id,
+      department_type: department_type as DepartmentType,
+      head_name,
+      email_address,
+      role_title,
+      notify_on_critical_alerts: Boolean(notify_on_critical_alerts ?? true),
+      auto_send_scheduled_reports: Boolean(auto_send_scheduled_reports ?? true),
+    });
+
+    res.status(201).json({ head: created });
+  });
+
+  app.patch('/api/department-heads/:headId', (req, res) => {
+    const headId = Number(req.params.headId);
+    if (!Number.isInteger(headId)) {
+      res.status(400).json({ error: 'Invalid headId.' });
+      return;
+    }
+
+    const body = req.body as Record<string, unknown>;
+    if (
+      typeof body.email_address === 'string' &&
+      !EMAIL_REGEX.test(body.email_address.trim())
+    ) {
+      res.status(400).json({ error: 'Invalid email_address format.' });
+      return;
+    }
+    if (
+      typeof body.department_type === 'string' &&
+      !VALID_DEPARTMENT_TYPES.includes(body.department_type as DepartmentType)
+    ) {
+      res.status(400).json({ error: 'Invalid department_type.' });
+      return;
+    }
+
+    const updated = updateDepartmentHead(headId, {
+      facility_id: typeof body.facility_id === 'string' ? body.facility_id : undefined,
+      department_type:
+        typeof body.department_type === 'string'
+          ? (body.department_type as DepartmentType)
+          : undefined,
+      head_name: typeof body.head_name === 'string' ? body.head_name : undefined,
+      email_address: typeof body.email_address === 'string' ? body.email_address : undefined,
+      role_title: typeof body.role_title === 'string' ? body.role_title : undefined,
+      notify_on_critical_alerts:
+        typeof body.notify_on_critical_alerts === 'boolean'
+          ? body.notify_on_critical_alerts
+          : undefined,
+      auto_send_scheduled_reports:
+        typeof body.auto_send_scheduled_reports === 'boolean'
+          ? body.auto_send_scheduled_reports
+          : undefined,
+    });
+
+    if (!updated) {
+      res.status(404).json({ error: 'Department Head not found.' });
+      return;
+    }
+
+    res.json({ head: updated });
+  });
+
+  app.delete('/api/department-heads/:headId', (req, res) => {
+    const headId = Number(req.params.headId);
+    if (!Number.isInteger(headId)) {
+      res.status(400).json({ error: 'Invalid headId.' });
+      return;
+    }
+    const deleted = deleteDepartmentHead(headId);
+    if (!deleted) {
+      res.status(404).json({ error: 'Department Head not found.' });
+      return;
+    }
+    res.json({ deleted: true });
+  });
+
+  app.post('/api/department-heads/:headId/test-email', async (req, res) => {
+    try {
+      const headId = Number(req.params.headId);
+      if (!Number.isInteger(headId)) {
+        res.status(400).json({ error: 'Invalid headId.' });
+        return;
+      }
+      const log = await sendTestEmailToHead(headId);
+      res.json({ log });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'Failed to dispatch test email.',
+      });
+    }
+  });
+
+  // Multi-Format Report & Document Generator
+  app.post('/api/reports/preview', async (req, res) => {
+    try {
+      const { reportType, facilityId, dateRange, customStart, customEnd, liveOverrides } =
+        req.body as {
+          reportType?: ReportType;
+          facilityId?: string;
+          dateRange?: DateRangePreset;
+          customStart?: string;
+          customEnd?: string;
+          liveOverrides?: {
+            anomalyResolved?: boolean;
+            hvacSetpoint?: number;
+            electricityKwh?: number;
+            peakKw?: number;
+          };
+        };
+
+      const report = await compileReportDataWithAi({
+        reportType: reportType || 'ENERGY_SUSTAINABILITY',
+        facilityId: facilityId || 'FAC-001',
+        dateRange: dateRange || '24H',
+        customStart,
+        customEnd,
+        liveOverrides,
+      });
+
+      res.json({ report });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Failed to compile report preview.',
+      });
+    }
+  });
+
+  app.post('/api/reports/download', async (req, res) => {
+    try {
+      const {
+        reportType,
+        facilityId,
+        dateRange,
+        customStart,
+        customEnd,
+        format,
+        liveOverrides,
+      } = req.body as {
+        reportType?: ReportType;
+        facilityId?: string;
+        dateRange?: DateRangePreset;
+        customStart?: string;
+        customEnd?: string;
+        format?: ReportDocumentFormat;
+        liveOverrides?: {
+          anomalyResolved?: boolean;
+          hvacSetpoint?: number;
+          electricityKwh?: number;
+          peakKw?: number;
+        };
+      };
+
+      const report = await compileReportDataWithAi({
+        reportType: reportType || 'ENERGY_SUSTAINABILITY',
+        facilityId: facilityId || 'FAC-001',
+        dateRange: dateRange || '24H',
+        customStart,
+        customEnd,
+        liveOverrides,
+      });
+
+      const docFormat = format || 'pdf';
+      const slug = `${report.reportType.toLowerCase()}-${report.facilityId.toLowerCase()}-${report.dateRange.toLowerCase()}`;
+
+      if (docFormat === 'docx') {
+        const buffer = await generateDocxBuffer(report);
+        res.setHeader(
+          'Content-Type',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        );
+        res.setHeader('Content-Disposition', `attachment; filename="${slug}.docx"`);
+        res.send(buffer);
+        return;
+      }
+
+      if (docFormat === 'md') {
+        const md = generateMarkdownText(report);
+        res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="${slug}.md"`);
+        res.send(md);
+        return;
+      }
+
+      const pdfBuffer = await generatePdfBuffer(report);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${slug}.pdf"`);
+      res.send(pdfBuffer);
+    } catch (err) {
+      console.error('[Report Download Error]', err);
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Failed to generate report document.',
+      });
+    }
+  });
+
+  app.post('/api/reports/email', async (req, res) => {
+    try {
+      const {
+        reportType,
+        facilityId,
+        dateRange,
+        customStart,
+        customEnd,
+        format,
+        explicitHeadId,
+        liveOverrides,
+      } = req.body as {
+        reportType?: ReportType;
+        facilityId?: string;
+        dateRange?: DateRangePreset;
+        customStart?: string;
+        customEnd?: string;
+        format?: ReportDocumentFormat;
+        explicitHeadId?: number;
+        liveOverrides?: {
+          anomalyResolved?: boolean;
+          hvacSetpoint?: number;
+          electricityKwh?: number;
+          peakKw?: number;
+        };
+      };
+
+      const resolvedType = reportType || 'ENERGY_SUSTAINABILITY';
+      const resolvedFacId = facilityId || 'FAC-001';
+      const report = await compileReportDataWithAi({
+        reportType: resolvedType,
+        facilityId: resolvedFacId,
+        dateRange: dateRange || '24H',
+        customStart,
+        customEnd,
+        liveOverrides,
+      });
+
+      const docFormat = format || 'pdf';
+      const slug = `${report.reportType.toLowerCase()}-${report.facilityId.toLowerCase()}-${report.dateRange.toLowerCase()}`;
+
+      let attachment: { filename: string; content: Buffer; contentType: string };
+      if (docFormat === 'docx') {
+        attachment = {
+          filename: `${slug}.docx`,
+          content: await generateDocxBuffer(report),
+          contentType:
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        };
+      } else if (docFormat === 'md') {
+        attachment = {
+          filename: `${slug}.md`,
+          content: Buffer.from(generateMarkdownText(report), 'utf-8'),
+          contentType: 'text/markdown',
+        };
+      } else {
+        attachment = {
+          filename: `${slug}.pdf`,
+          content: await generatePdfBuffer(report),
+          contentType: 'application/pdf',
+        };
+      }
+
+      const targetDepartment = getDepartmentForReportType(resolvedType);
+      const log = await dispatchNotification({
+        facilityId: resolvedFacId,
+        departmentType: targetDepartment,
+        payloadType: 'REPORT',
+        subject: `${report.title} — ${report.facilityName} (${report.periodLabel})`,
+        summaryText: report.executiveSummary,
+        severity: 'INFO',
+        kpis: report.kpis.map((k) => ({ label: k.label, value: k.value })),
+        recommendations: report.recommendations,
+        explicitHeadId,
+        attachment,
+        bypassOptIn: Boolean(explicitHeadId),
+      });
+
+      res.json({ log, report });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'Failed to email facility report.',
+      });
+    }
+  });
+
+  // Alert & Maintenance Automated Dispatch + Audit Logs
+  app.post('/api/notifications/dispatch', async (req, res) => {
+    try {
+      const {
+        facilityId,
+        departmentType,
+        payloadType,
+        subject,
+        summaryText,
+        severity,
+        kpis,
+        recommendations,
+        maintenanceDetails,
+      } = req.body as {
+        facilityId?: string;
+        departmentType?: DepartmentType;
+        payloadType?: PayloadType;
+        subject?: string;
+        summaryText?: string;
+        severity?: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO';
+        kpis?: { label: string; value: string }[];
+        recommendations?: string[];
+        maintenanceDetails?: MaintenanceDetailPayload;
+      };
+
+      if (!departmentType || !VALID_DEPARTMENT_TYPES.includes(departmentType)) {
+        res.status(400).json({ error: 'Valid departmentType is required.' });
+        return;
+      }
+
+      const log = await dispatchNotification({
+        facilityId: facilityId || 'FAC-001',
+        departmentType,
+        payloadType: payloadType || 'ALERT',
+        subject: subject || `FacilityOps ${departmentType} Alert`,
+        summaryText: summaryText || 'Automated facility alert requires review.',
+        severity: severity || 'HIGH',
+        kpis,
+        recommendations,
+        maintenanceDetails,
+        bypassOptIn: false,
+      });
+
+      res.json({ log });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'Failed to dispatch notification email.',
+      });
+    }
+  });
+
+  app.get('/api/notifications/logs', (req, res) => {
+    const limit = Number(req.query.limit) || 30;
+    res.json({ logs: listNotificationLogs(limit) });
+  });
+
+  // Existing LangGraph AI Facility Analyst Endpoint
+  app.post('/api/agent/analyze', async (req, res) => {
+    try {
+      const { question, history, snapshot } = req.body as {
+        question?: string;
+        history?: { role: 'user' | 'assistant'; content: string }[];
+        snapshot?: TelemetrySnapshotPayload;
+      };
+
+      if (!question || typeof question !== 'string' || !question.trim()) {
+        res.status(400).json({ error: 'A diagnostic question is required.' });
+        return;
+      }
+
+      if (!snapshot || !Array.isArray(snapshot.sites)) {
+        res.status(400).json({ error: 'Live facility telemetry snapshot is required.' });
+        return;
+      }
+
+      const result = await runFacilityAnalystGraph({
+        question: question.trim(),
+        history: Array.isArray(history) ? history : [],
+        snapshot,
+      });
+
+      res.json(result);
+    } catch (err) {
+      let message =
+        err instanceof Error ? err.message : 'Failed to execute LangGraph facility analysis.';
+      if (message.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(message) as { error?: { message?: string } };
+          if (parsed?.error?.message) {
+            message = parsed.error.message;
+          }
+        } catch {
+          // keep original message
+        }
+      }
+      console.error('[LangGraph Analyze Error]', err);
+      res.status(500).json({ error: message });
+    }
+  });
+
+  const isProd = process.env.NODE_ENV === 'production';
+
+  if (!isProd) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.resolve(__dirname, 'dist');
+    app.use(express.static(distPath));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
+  }
+
+  const port = Number(process.env.PORT) || 3000;
+  app.listen(port, '0.0.0.0', () => {
+    console.log(`FacilityOps server listening on http://0.0.0.0:${port}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Server startup failed:', err);
+  process.exit(1);
+});

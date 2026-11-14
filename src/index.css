@@ -1,0 +1,80 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter", "Plus Jakarta Sans", sans-serif;
+  --font-display: "Plus Jakarta Sans", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+
+  --color-alabaster: #F8FAFC;
+  --color-slateDark: #0F172A;
+  --color-royalBlue: #2563EB;
+  --color-tealAccent: #0D9488;
+  --color-emeraldAccent: #10B981;
+  --color-amberAccent: #F59E0B;
+  --color-roseRed: #E11D48;
+  --color-nocDarkCanvas: #0B0F19;
+  --color-nocCard: #111827;
+  --color-nocCardElevated: #1E293B;
+  --color-nocBorder: #334155;
+
+  --shadow-card: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.04);
+  --shadow-elevated: 0 4px 14px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -2px rgba(15, 23, 42, 0.04);
+  --shadow-tooltip: 0 10px 25px -3px rgba(15, 23, 42, 0.12), 0 4px 6px -4px rgba(15, 23, 42, 0.08);
+}
+
+@layer base {
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes pulseGlow {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(1.15); }
+}
+.pulse-dot {
+  animation: pulseGlow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes criticalFlash {
+  0%, 100% { border-color: rgba(225, 29, 72, 0.8); box-shadow: 0 0 14px rgba(225, 29, 72, 0.35); }
+  50% { border-color: rgba(225, 29, 72, 0.2); box-shadow: none; }
+}
+.flash-critical {
+  animation: criticalFlash 1.4s ease-in-out infinite;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #F1F5F9;
+}
+.dark ::-webkit-scrollbar-track {
+  background: #0F172A;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  height: 16px;
+  width: 16px;
+  border-radius: 9999px;
+  background: #2563EB;
+  cursor: pointer;
+  box-shadow: 0 0 8px rgba(37, 99, 235, 0.7);
+  border: 2px solid #FFFFFF;
+}

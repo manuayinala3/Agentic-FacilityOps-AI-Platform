@@ -1,0 +1,6 @@
+{
+  "name": "AetherBMS — Autonomous Facility Intelligence",
+  "description": "Multi-site corporate and R&D campus autonomous facility management, live BACnet/Modbus telemetry orchestration, HVAC chiller staging, and predictive energy/carbon forecasting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

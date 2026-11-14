@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reports & Communications — Agentic FacilityOps AI Platform</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: { DEFAULT: '#2563EB', light: '#EFF6FF', dark: '#1E40AF' },
+            emerald: { DEFAULT: '#10B981', light: '#ECFDF5' },
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .toast { animation: slideIn 0.3s ease-out; }
+    @keyframes slideIn { from { opacity:0; transform:translateX(100%); } to { opacity:1; transform:translateX(0); } }
+    .modal-enter { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity:0; transform:scale(0.97); } to { opacity:1; transform:scale(1); } }
+    .spin { animation: spin 1s linear infinite; }
+    @keyframes spin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
+    .dept-badge-ENERGY         { background:#ECFDF5; color:#059669; border:1px solid #A7F3D0; }
+    .dept-badge-MAINTENANCE    { background:#FFFBEB; color:#D97706; border:1px solid #FDE68A; }
+    .dept-badge-SECURITY       { background:#F5F3FF; color:#7C3AED; border:1px solid #DDD6FE; }
+    .dept-badge-OCCUPANCY      { background:#EFF6FF; color:#2563EB; border:1px solid #BFDBFE; }
+    .dept-badge-EXECUTIVE_COST { background:#F9FAFB; color:#374151; border:1px solid #E5E7EB; }
+    .status-SENT       { background:#ECFDF5; color:#059669; }
+    .status-SENT_MOCK  { background:#EFF6FF; color:#2563EB; }
+    .status-FAILED     { background:#FEF2F2; color:#DC2626; }
+    .severity-CRITICAL { background:#FEF2F2; color:#DC2626; }
+    .severity-HIGH     { background:#FFFBEB; color:#D97706; }
+    .severity-MEDIUM   { background:#EFF6FF; color:#2563EB; }
+    .severity-LOW      { background:#F9FAFB; color:#6B7280; }
+  </style>
+</head>
+<body class="bg-slate-50 min-h-screen">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed top-5 right-5 z-[9999] space-y-2 max-w-sm"></div>
+
+  <!-- ====== TOP NAV ====== -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-white font-black text-sm">FO</div>
+        <div>
+          <span class="font-bold text-slate-900 text-sm">Agentic FacilityOps</span>
+          <span class="ml-2 text-[10px] font-semibold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full uppercase tracking-wide">Reports & Comms</span>
+        </div>
+      </div>
+      <nav class="flex items-center gap-2">
+        <a href="/" class="text-xs text-slate-500 hover:text-blue-600 px-3 py-2 rounded-lg hover:bg-blue-50 transition font-medium">← Energy NOC Dashboard</a>
+        <button onclick="openDeptDrawer()" class="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded-xl transition shadow-sm shadow-blue-200">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          Manage Dept. Heads & Alerts
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ====== MAIN LAYOUT ====== -->
+  <main class="max-w-7xl mx-auto px-4 py-8 space-y-8">
+
+    <!-- Page Title -->
+    <div>
+      <h1 class="text-2xl font-extrabold text-slate-900">Reports & Document Generator</h1>
+      <p class="text-sm text-slate-500 mt-1">Generate multi-format facility intelligence reports and auto-dispatch to department heads.</p>
+    </div>
+
+    <!-- ====== REPORT GENERATOR CARD ====== -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center text-xl">📋</div>
+          <div>
+            <h2 class="font-bold text-slate-900 text-base">Generate & Preview Report</h2>
+            <p class="text-xs text-slate-500">Select parameters and compile data from all agents</p>
+          </div>
+        </div>
+        <span class="text-xs text-slate-400 mono">4 Report Types Available</span>
+      </div>
+
+      <div class="p-6">
+        <!-- Report Type Selector -->
+        <div class="mb-5">
+          <label class="block text-xs font-semibold text-slate-700 mb-2.5">Report Type</label>
+          <div id="reportTypeGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <!-- Loaded via JS -->
+          </div>
+        </div>
+
+        <!-- Options Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Date Range</label>
+            <select id="rangeSelect" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+              <option value="24H">Last 24 Hours</option>
+              <option value="7D" selected>Last 7 Days</option>
+              <option value="30D">Last 30 Days</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Facility</label>
+            <select id="facilitySelect" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+              <option value="">Loading facilities...</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Output Action</label>
+            <select id="outputAction" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+              <option value="preview">Preview in Dashboard</option>
+              <option value="download">Download Markdown Report</option>
+              <option value="email">Send to Department Head</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- CTA Buttons -->
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="generateBtn" onclick="generateReport()" class="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition shadow-sm shadow-blue-200">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            Generate & Preview Report
+          </button>
+          <a id="downloadMdBtn" href="#" onclick="downloadReport(event)" class="flex items-center gap-2 border border-slate-200 hover:border-blue-300 hover:bg-blue-50 text-slate-700 hover:text-blue-700 text-sm font-medium px-4 py-2.5 rounded-xl transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            Download .md
+          </a>
+          <button onclick="emailReport()" class="flex items-center gap-2 border border-emerald-200 hover:bg-emerald-50 text-emerald-700 text-sm font-medium px-4 py-2.5 rounded-xl transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+            Email to Dept Head
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== REPORT PREVIEW PANEL ====== -->
+    <div id="reportPreviewPanel" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span id="previewIcon" class="text-xl">📊</span>
+          <h2 id="previewTitle" class="font-bold text-slate-900">Report Preview</h2>
+          <span id="previewPeriodBadge" class="text-[10px] mono bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full">7D</span>
+        </div>
+        <span id="previewGenTime" class="text-xs text-slate-400 mono"></span>
+      </div>
+
+      <!-- KPI Bar -->
+      <div id="previewKpis" class="grid grid-cols-2 sm:grid-cols-4 gap-px bg-slate-100 border-b border-slate-100"></div>
+
+      <!-- Two-col: Details + Recommendations -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-0 divide-y lg:divide-y-0 lg:divide-x divide-slate-100">
+        <div class="p-6">
+          <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4">Report Details</h3>
+          <div id="previewDetails" class="space-y-2.5"></div>
+        </div>
+        <div class="p-6">
+          <h3 id="previewItemsTitle" class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4">AI Recommendations</h3>
+          <div id="previewItems" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <!-- Markdown Preview -->
+      <div class="border-t border-slate-100">
+        <button onclick="toggleMdPreview()" class="w-full text-left px-6 py-3 text-xs font-semibold text-slate-500 hover:bg-slate-50 flex items-center justify-between transition">
+          <span>📄 Markdown Document Preview</span>
+          <span id="mdToggleIcon">▼</span>
+        </button>
+        <div id="mdPreviewBlock" class="hidden px-6 pb-6">
+          <pre id="mdContent" class="mono text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-4 overflow-x-auto whitespace-pre-wrap max-h-96 overflow-y-auto"></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== BOTTOM ROW: Alerts Feed + Notification Log ====== -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+      <!-- Active Alerts with Dispatch -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <div class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></div>
+            <h2 class="font-bold text-slate-900 text-sm">Active Alerts — Dispatch Feed</h2>
+          </div>
+          <span id="alertBadge" class="text-xs font-mono bg-red-50 text-red-600 border border-red-100 px-2 py-0.5 rounded-full">— Active</span>
+        </div>
+        <div class="p-4">
+          <p class="text-xs text-slate-400 mb-3">Click <strong>"Notify Dept Head"</strong> to escalate any alert via email dispatch.</p>
+          <div id="alertsDispatchList" class="space-y-2.5 max-h-96 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
+      <!-- Notification Delivery Log -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+            <h2 class="font-bold text-slate-900 text-sm">Dispatch Delivery Audit Log</h2>
+          </div>
+          <button onclick="loadNotificationLogs()" class="text-xs text-slate-400 hover:text-blue-600 transition">↻ Refresh</button>
+        </div>
+        <div class="p-4">
+          <div id="notificationLogList" class="space-y-2 max-h-96 overflow-y-auto pr-1">
+            <p class="text-xs text-slate-400 text-center py-6">No dispatched emails yet</p>
+          </div>
+          <div id="mockModeBanner" class="hidden mt-3 p-2.5 bg-blue-50 border border-blue-100 rounded-xl">
+            <p class="text-xs text-blue-700 font-medium">ℹ️ Mock Mode Active — Emails are logged to DB without SMTP. Set <code class="mono bg-blue-100 px-1 rounded">SMTP_HOST</code> env var to enable live dispatch.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+
+  <!-- ══════════════════════════════════════════════════════════════
+       DEPARTMENT HEADS DRAWER / MODAL
+  ══════════════════════════════════════════════════════════════ -->
+  <div id="deptDrawerOverlay" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onclick="closeDeptDrawer()"></div>
+
+  <div id="deptDrawer" class="hidden fixed inset-y-0 right-0 z-50 w-full max-w-2xl bg-white shadow-2xl flex flex-col modal-enter">
+    <!-- Drawer Header -->
+    <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between flex-shrink-0">
+      <div>
+        <h2 class="font-bold text-slate-900 text-base">Department Head Directory</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Manage email contacts for automated AI agent alert routing</p>
+      </div>
+      <button onclick="closeDeptDrawer()" class="text-slate-400 hover:text-slate-700 p-2 rounded-lg hover:bg-slate-100 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <!-- Dept Heads Table -->
+    <div class="flex-1 overflow-y-auto">
+      <div class="p-6 space-y-3" id="deptHeadsList">
+        <div class="text-xs text-slate-400 text-center py-8">Loading...</div>
+      </div>
+    </div>
+
+    <!-- Add New -->
+    <div class="border-t border-slate-100 p-6 flex-shrink-0">
+      <button onclick="openAddDeptModal()" class="w-full flex items-center justify-center gap-2 border-2 border-dashed border-slate-200 hover:border-blue-400 hover:bg-blue-50 text-slate-500 hover:text-blue-600 text-sm font-medium py-3 rounded-xl transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        Add New Department Head
+      </button>
+    </div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════════════════════════
+       ADD / EDIT DEPT HEAD MODAL
+  ══════════════════════════════════════════════════════════════ -->
+  <div id="addDeptModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5 modal-enter">
+      <div class="flex items-center justify-between">
+        <h3 id="deptModalTitle" class="font-bold text-slate-900 text-base">Add Department Head</h3>
+        <button onclick="closeAddDeptModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <input type="hidden" id="editHeadId">
+
+      <div class="grid grid-cols-2 gap-4">
+        <div class="col-span-2">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+          <input id="dhName" type="text" placeholder="Dr. Jane Smith" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div class="col-span-2">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+          <input id="dhEmail" type="email" placeholder="j.smith@facility.com" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Role Title</label>
+          <input id="dhRole" type="text" placeholder="Chief Energy Officer" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Department</label>
+          <select id="dhDept" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+            <option value="ENERGY">⚡ Energy</option>
+            <option value="MAINTENANCE">🔧 Maintenance</option>
+            <option value="SECURITY">🔐 Security</option>
+            <option value="OCCUPANCY">👥 Occupancy</option>
+            <option value="EXECUTIVE_COST">💼 Executive / Cost</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Facility</label>
+          <select id="dhFacility" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+            <option value="">Loading...</option>
+          </select>
+        </div>
+        <div class="flex flex-col gap-2 justify-center">
+          <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+            <input id="dhNotifyAlerts" type="checkbox" checked class="w-4 h-4 accent-blue-600">
+            Notify on Critical Alerts
+          </label>
+          <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+            <input id="dhAutoReports" type="checkbox" checked class="w-4 h-4 accent-blue-600">
+            Auto-send Scheduled Reports
+          </label>
+        </div>
+      </div>
+
+      <div class="flex gap-3 pt-2">
+        <button onclick="saveDeptHead()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold py-2.5 rounded-xl transition">
+          Save Department Head
+        </button>
+        <button onclick="closeAddDeptModal()" class="px-5 border border-slate-200 text-slate-600 text-sm font-medium py-2.5 rounded-xl hover:bg-slate-50 transition">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ═══════════════════ JAVASCRIPT ═══════════════════ -->
+  <script>
+    // ── State ──────────────────────────────────────────────────────
+    let selectedReportType = 'ENERGY_SUSTAINABILITY';
+    let lastReport = null;
+    let lastMarkdown = '';
+    let deptHeads = [];
+    let currentAlerts = [];
+
+    // ── Utilities ──────────────────────────────────────────────────
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const div = document.createElement('div');
+      const colors = { success:'bg-emerald-600', error:'bg-red-600', info:'bg-blue-600', warning:'bg-amber-500' };
+      div.className = `toast ${colors[type]||'bg-slate-700'} text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg cursor-pointer max-w-sm`;
+      div.textContent = message;
+      div.onclick = () => div.remove();
+      container.appendChild(div);
+      setTimeout(() => div.remove(), 5000);
+    }
+
+    function setLoading(btnId, loading, text = '') {
+      const btn = document.getElementById(btnId);
+      if (!btn) return;
+      if (loading) {
+        btn.dataset.origText = btn.innerHTML;
+        btn.innerHTML = `<svg class="spin w-4 h-4 mr-1.5 inline" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>${text || 'Processing...'}`;
+        btn.disabled = true;
+      } else {
+        btn.innerHTML = btn.dataset.origText || btn.innerHTML;
+        btn.disabled = false;
+      }
+    }
+
+    // ── Init ───────────────────────────────────────────────────────
+    window.addEventListener('DOMContentLoaded', async () => {
+      await loadFacilities();   // ← populate facility dropdowns from DB first
+      await loadReportTypes();
+      await loadAlerts();
+      await loadNotificationLogs();
+      await loadDeptHeads();
+    });
+
+    // ── Facilities from DB ──────────────────────────────────────────
+    async function loadFacilities() {
+      try {
+        const res = await fetch('/api/facilities');
+        const data = await res.json();
+        const facilities = data.facilities || [];
+        if (!facilities.length) return;
+
+        // Build option HTML using exact DB names
+        const optionHTML = facilities.map(f =>
+          `<option value="${f.facility_id}">${f.facility_name} — ${f.facility_id}</option>`
+        ).join('');
+
+        // Populate main report generator select
+        const mainSel = document.getElementById('facilitySelect');
+        if (mainSel) mainSel.innerHTML = optionHTML;
+
+        // Populate dept head form select
+        const dhSel = document.getElementById('dhFacility');
+        if (dhSel) dhSel.innerHTML = optionHTML;
+
+      } catch (e) {
+        console.warn('Could not load facilities:', e);
+        // Fallback to known values
+        const fallback = `
+          <option value="FAC-001">Innovation Tech Park - Tower A — FAC-001</option>
+          <option value="FAC-002">Apex Metro Health Center — FAC-002</option>
+          <option value="FAC-003">St. Jude University Complex — FAC-003</option>`;
+        const s1 = document.getElementById('facilitySelect');
+        const s2 = document.getElementById('dhFacility');
+        if (s1) s1.innerHTML = fallback;
+        if (s2) s2.innerHTML = fallback;
+      }
+    }
+
+    // ── Report Type Grid ──────────────────────────────────────────
+    async function loadReportTypes() {
+      const res = await fetch('/api/reports/types');
+      const data = await res.json();
+      const grid = document.getElementById('reportTypeGrid');
+      grid.innerHTML = '';
+      data.report_types.forEach(rt => {
+        const div = document.createElement('div');
+        div.id = `rt-${rt.id}`;
+        div.onclick = () => selectReportType(rt.id);
+        div.className = `cursor-pointer border-2 rounded-xl p-3.5 transition select-none ${rt.id === selectedReportType ? 'border-blue-600 bg-blue-50' : 'border-slate-200 hover:border-slate-300 bg-white'}`;
+        div.innerHTML = `
+          <div class="flex items-center gap-2 mb-1.5">
+            <span class="text-xl">${rt.icon}</span>
+            <span class="text-[10px] font-bold uppercase tracking-wide" style="color:${rt.color}">${rt.department}</span>
+          </div>
+          <p class="font-semibold text-slate-900 text-xs leading-tight">${rt.label}</p>
+        `;
+        grid.appendChild(div);
+      });
+    }
+
+    function selectReportType(id) {
+      selectedReportType = id;
+      document.querySelectorAll('[id^="rt-"]').forEach(el => {
+        el.className = el.className.replace('border-blue-600 bg-blue-50','border-slate-200 hover:border-slate-300 bg-white');
+      });
+      const sel = document.getElementById(`rt-${id}`);
+      if (sel) sel.className = sel.className.replace('border-slate-200 hover:border-slate-300 bg-white', 'border-blue-600 bg-blue-50');
+    }
+
+    // ── Generate Report ───────────────────────────────────────────
+    async function generateReport() {
+      const range = document.getElementById('rangeSelect').value;
+      const facility = document.getElementById('facilitySelect').value;
+      setLoading('generateBtn', true, 'Compiling...');
+      try {
+        const res = await fetch('/api/reports/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ report_type: selectedReportType, facility_id: facility, range_code: range, send_email_flag: false })
+        });
+        const data = await res.json();
+        if (data.status !== 'SUCCESS') throw new Error('Generation failed');
+        lastReport = data.report;
+        lastMarkdown = data.markdown;
+        renderReportPreview(data.report, data.markdown);
+        showToast('✅ Report generated successfully', 'success');
+      } catch(e) {
+        showToast('❌ Failed to generate report: ' + e.message, 'error');
+      } finally {
+        setLoading('generateBtn', false);
+      }
+    }
+
+    function renderReportPreview(report, md) {
+      const panel = document.getElementById('reportPreviewPanel');
+      panel.classList.remove('hidden');
+
+      const icons = { ENERGY_SUSTAINABILITY:'⚡', PREDICTIVE_MAINTENANCE:'🔧', SECURITY_OCCUPANCY:'🔐', EXECUTIVE_COST_ROI:'💼' };
+      document.getElementById('previewIcon').textContent  = icons[report.report_type] || '📊';
+      document.getElementById('previewTitle').textContent = report.report_title;
+      document.getElementById('previewPeriodBadge').textContent = report.period.range;
+      document.getElementById('previewGenTime').textContent = report.generated_at;
+
+      // KPI bar
+      const kpiBar = document.getElementById('previewKpis');
+      kpiBar.innerHTML = '';
+      let count = 0;
+      for (const [k, v] of Object.entries(report.kpis)) {
+        if (typeof v === 'object' || count >= 4) continue;
+        const label = k.replace(/_/g,' ').replace(/\b\w/g, c=>c.toUpperCase());
+        kpiBar.innerHTML += `
+          <div class="bg-white px-5 py-4 text-center">
+            <p class="text-xs text-slate-500 font-medium">${label}</p>
+            <p class="text-xl font-extrabold text-slate-900 mt-0.5">${typeof v === 'number' ? v.toLocaleString() : v}</p>
+          </div>`;
+        count++;
+      }
+
+      // Details
+      const details = document.getElementById('previewDetails');
+      details.innerHTML = '';
+      for (const [k, v] of Object.entries(report.kpis)) {
+        if (typeof v === 'object') continue;
+        const label = k.replace(/_/g,' ').replace(/\b\w/g, c=>c.toUpperCase());
+        details.innerHTML += `
+          <div class="flex items-center justify-between py-1.5 border-b border-slate-50">
+            <span class="text-xs text-slate-500">${label}</span>
+            <span class="text-xs font-semibold text-slate-900">${v}</span>
+          </div>`;
+      }
+
+      // Right panel items
+      const itemsDiv = document.getElementById('previewItems');
+      itemsDiv.innerHTML = '';
+      const recs = report.recommendations || report.security_events || report.assets || report.agent_optimizations || [];
+      const itemsTitle = document.getElementById('previewItemsTitle');
+
+      if (report.report_type === 'ENERGY_SUSTAINABILITY' && recs.length) {
+        itemsTitle.textContent = 'AI Recommendations';
+        recs.slice(0,4).forEach(r => {
+          itemsDiv.innerHTML += `
+            <div class="p-3 bg-slate-50 border border-slate-100 rounded-xl">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-semibold text-slate-900">${r.title||''}</span>
+                <span class="text-xs font-bold text-emerald-600">+$${r.estimated_monthly_savings_usd||0}/mo</span>
+              </div>
+              <p class="text-[11px] text-slate-500 leading-relaxed">${(r.description||'').slice(0,100)}...</p>
+            </div>`;
+        });
+      } else if (report.report_type === 'PREDICTIVE_MAINTENANCE') {
+        itemsTitle.textContent = 'Asset Health Status';
+        const assets = report.assets || [];
+        assets.slice(0,5).forEach(a => {
+          const h = a.health_score || 85;
+          const color = h >= 90 ? '#10B981' : h >= 75 ? '#2563EB' : h >= 50 ? '#F59E0B' : '#DC2626';
+          itemsDiv.innerHTML += `
+            <div class="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-100 rounded-xl">
+              <div>
+                <p class="text-xs font-semibold text-slate-900">${a.asset_name||a.asset_id}</p>
+                <p class="text-[11px] text-slate-500">${a.asset_type||''}</p>
+              </div>
+              <span class="text-xs font-bold mono" style="color:${color}">${h}%</span>
+            </div>`;
+        });
+      } else if (report.report_type === 'SECURITY_OCCUPANCY') {
+        itemsTitle.textContent = 'Recent Security Events';
+        const events = report.security_events || [];
+        events.slice(0,5).forEach(e => {
+          itemsDiv.innerHTML += `
+            <div class="flex items-center gap-3 p-2.5 bg-slate-50 border border-slate-100 rounded-xl">
+              <span class="text-xs font-mono px-2 py-0.5 rounded-lg severity-${e.severity||'LOW'}">${e.severity||'LOW'}</span>
+              <div>
+                <p class="text-xs font-semibold text-slate-900">${e.event_type||''}</p>
+                <p class="text-[11px] text-slate-500">${e.zone||''}</p>
+              </div>
+            </div>`;
+        });
+      } else if (report.report_type === 'EXECUTIVE_COST_ROI') {
+        itemsTitle.textContent = 'Optimization Portfolio';
+        const opts = report.agent_optimizations || [];
+        opts.slice(0,5).forEach(o => {
+          const applied = o.status === 'APPLIED';
+          itemsDiv.innerHTML += `
+            <div class="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-100 rounded-xl">
+              <span class="text-xs font-semibold text-slate-900">${o.title||''}</span>
+              <span class="text-xs font-mono ${applied ? 'text-emerald-600' : 'text-amber-500'}">${applied ? '✅' : '⏳'} $${o.estimated_monthly_savings_usd||0}</span>
+            </div>`;
+        });
+      }
+
+      // Markdown
+      document.getElementById('mdContent').textContent = md;
+      panel.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function downloadReport(e) {
+      e.preventDefault();
+      if (!lastReport) { showToast('Generate a report first', 'warning'); return; }
+      const facility = document.getElementById('facilitySelect').value;
+      const url = `/api/reports/export/markdown?report_type=${selectedReportType}&facility_id=${facility}&range_code=${document.getElementById('rangeSelect').value}`;
+      window.location.href = url;
+    }
+
+    async function emailReport() {
+      if (!lastReport) { showToast('Generate a report first before emailing', 'warning'); return; }
+      const facility = document.getElementById('facilitySelect').value;
+      try {
+        const res = await fetch('/api/email/dispatch-report', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ report_type: selectedReportType, facility_id: facility, range_code: document.getElementById('rangeSelect').value })
+        });
+        const data = await res.json();
+        const r = data.dispatch_result;
+        if (r?.status?.startsWith('SENT')) {
+          showToast(`📧 ${data.report_title} ${data.mock_mode ? 'logged (Mock mode)' : 'sent'} → ${r.recipient}`, 'success');
+        } else {
+          showToast(`❌ Dispatch failed: ${r?.error || r?.status}`, 'error');
+        }
+        await loadNotificationLogs();
+      } catch(e) {
+        showToast('❌ Email dispatch error: ' + e.message, 'error');
+      }
+    }
+
+    let mdPreviewOpen = false;
+    function toggleMdPreview() {
+      mdPreviewOpen = !mdPreviewOpen;
+      document.getElementById('mdPreviewBlock').classList.toggle('hidden', !mdPreviewOpen);
+      document.getElementById('mdToggleIcon').textContent = mdPreviewOpen ? '▲' : '▼';
+    }
+
+    // ── Alerts Feed ───────────────────────────────────────────────
+    async function loadAlerts() {
+      const facility = document.getElementById('facilitySelect').value;
+      const res = await fetch(`/api/energy/alerts?facility_id=${facility}`);
+      const data = await res.json();
+      currentAlerts = data.alerts || [];
+      document.getElementById('alertBadge').textContent = `${currentAlerts.length} Active`;
+      const list = document.getElementById('alertsDispatchList');
+      list.innerHTML = '';
+      if (!currentAlerts.length) {
+        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">No active alerts</p>';
+        return;
+      }
+      currentAlerts.slice(0,8).forEach(a => {
+        const sevClass = `severity-${a.severity}`;
+        const div = document.createElement('div');
+        div.className = 'p-3 bg-slate-50 border border-slate-100 rounded-xl flex items-start justify-between gap-3';
+        div.innerHTML = `
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-lg mono ${sevClass}">${a.severity}</span>
+              <span class="text-xs font-semibold text-slate-900 truncate">${a.alert_type}</span>
+            </div>
+            <p class="text-[11px] text-slate-500 leading-relaxed truncate">${(a.message||'').slice(0,80)}</p>
+            <p class="text-[10px] text-slate-400 mono mt-1">${a.sensor_tag||''} • ${a.created_at||''}</p>
+          </div>
+          <button onclick="dispatchAlert('${a.alert_id}')" class="flex-shrink-0 text-[11px] font-semibold bg-blue-100 hover:bg-blue-600 text-blue-700 hover:text-white px-2.5 py-1.5 rounded-lg transition whitespace-nowrap">
+            Notify Dept Head
+          </button>`;
+        list.appendChild(div);
+      });
+    }
+
+    async function dispatchAlert(alertId) {
+      const facility = document.getElementById('facilitySelect').value;
+      try {
+        const res = await fetch('/api/email/dispatch-alert', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ alert_id: alertId, facility_id: facility })
+        });
+        const data = await res.json();
+        const r = data.dispatch_result;
+        if (r?.status?.startsWith('SENT')) {
+          showToast(`📧 Alert dispatched ${data.mock_mode ? '(Mock)' : ''} → ${r.recipient}`, 'success');
+        } else if (r?.status === 'NO_DEPT_HEAD') {
+          showToast('⚠️ No active Department Head found for this alert type', 'warning');
+        } else {
+          showToast(`❌ Dispatch failed: ${r?.error || r?.status}`, 'error');
+        }
+        await loadNotificationLogs();
+      } catch(e) {
+        showToast('❌ ' + e.message, 'error');
+      }
+    }
+
+    // ── Notification Logs ─────────────────────────────────────────
+    async function loadNotificationLogs() {
+      const facility = document.getElementById('facilitySelect')?.value || 'FAC-001';
+      try {
+        const res = await fetch(`/api/notification-logs?facility_id=${facility}&limit=20`);
+        const data = await res.json();
+        if (data.mock_mode) document.getElementById('mockModeBanner').classList.remove('hidden');
+        const list = document.getElementById('notificationLogList');
+        list.innerHTML = '';
+        if (!data.notification_logs?.length) {
+          list.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">No dispatched emails yet</p>';
+          return;
+        }
+        data.notification_logs.forEach(l => {
+          const statusClass = `status-${l.status}`;
+          list.innerHTML += `
+            <div class="flex items-start gap-3 p-2.5 bg-slate-50 border border-slate-100 rounded-xl">
+              <span class="text-[10px] font-bold px-2 py-1 rounded-lg ${statusClass} flex-shrink-0 mono">${l.status}</span>
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-slate-900 truncate">${l.subject}</p>
+                <p class="text-[11px] text-slate-500 truncate">${l.recipient_email} • ${l.department_type}</p>
+                <p class="text-[10px] text-slate-400 mono">${l.sent_at} • ${l.payload_type}</p>
+              </div>
+            </div>`;
+        });
+      } catch(e) { /* silent */ }
+    }
+
+    // ── Dept Heads Drawer ─────────────────────────────────────────
+    function openDeptDrawer() {
+      document.getElementById('deptDrawerOverlay').classList.remove('hidden');
+      document.getElementById('deptDrawer').classList.remove('hidden');
+      loadDeptHeads();
+    }
+    function closeDeptDrawer() {
+      document.getElementById('deptDrawerOverlay').classList.add('hidden');
+      document.getElementById('deptDrawer').classList.add('hidden');
+    }
+
+    async function loadDeptHeads() {
+      const facility = document.getElementById('facilitySelect')?.value;
+      const res = await fetch(`/api/dept-heads${facility ? '?facility_id='+facility : ''}`);
+      const data = await res.json();
+      deptHeads = data.department_heads || [];
+      renderDeptHeads();
+    }
+
+    function renderDeptHeads() {
+      const list = document.getElementById('deptHeadsList');
+      list.innerHTML = '';
+      if (!deptHeads.length) {
+        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-8">No department heads configured</p>';
+        return;
+      }
+      deptHeads.forEach(h => {
+        const badgeClass = `dept-badge-${h.department_type}`;
+        const div = document.createElement('div');
+        div.className = `p-4 bg-white border border-slate-200 rounded-2xl ${h.is_active ? '' : 'opacity-50'}`;
+        div.innerHTML = `
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 mb-1">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${badgeClass}">${h.department_type}</span>
+                ${!h.is_active ? '<span class="text-[10px] text-slate-400 font-medium">Inactive</span>' : ''}
+              </div>
+              <p class="font-semibold text-slate-900 text-sm">${h.head_name}</p>
+              <p class="text-xs text-slate-500">${h.role_title}</p>
+              <p class="text-xs text-blue-600 mono mt-1">${h.email_address}</p>
+              <div class="flex gap-3 mt-2">
+                ${h.notify_on_critical_alerts ? '<span class="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-full">🔔 Alert Notify</span>' : ''}
+                ${h.auto_send_scheduled_reports ? '<span class="text-[10px] text-blue-700 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-full">📋 Auto Reports</span>' : ''}
+              </div>
+            </div>
+            <div class="flex flex-col gap-1.5 flex-shrink-0">
+              <button onclick="sendTestEmail('${h.head_id}')" class="text-[11px] font-medium bg-blue-50 hover:bg-blue-100 text-blue-700 px-3 py-1.5 rounded-lg transition">Send Test</button>
+              <button onclick="openEditDeptModal('${h.head_id}')" class="text-[11px] font-medium bg-slate-50 hover:bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg transition">Edit</button>
+              <button onclick="toggleDeptActive('${h.head_id}', ${h.is_active})" class="text-[11px] font-medium ${h.is_active ? 'bg-red-50 hover:bg-red-100 text-red-600' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700'} px-3 py-1.5 rounded-lg transition">${h.is_active ? 'Deactivate' : 'Activate'}</button>
+            </div>
+          </div>`;
+        list.appendChild(div);
+      });
+    }
+
+    async function sendTestEmail(headId) {
+      const facility = document.getElementById('facilitySelect').value;
+      try {
+        const res = await fetch('/api/email/send-test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ head_id: headId, facility_id: facility })
+        });
+        const data = await res.json();
+        const r = data.email_result;
+        showToast(`📧 Test email ${data.mock_mode ? 'logged (Mock)' : 'sent'} → ${r.recipient}`, 'success');
+        await loadNotificationLogs();
+      } catch(e) {
+        showToast('❌ ' + e.message, 'error');
+      }
+    }
+
+    async function toggleDeptActive(headId, currentState) {
+      await fetch(`/api/dept-heads/${headId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_active: !currentState })
+      });
+      await loadDeptHeads();
+      showToast(currentState ? 'Department Head deactivated' : 'Department Head activated', 'info');
+    }
+
+    // ── Add / Edit Dept Head Modal ────────────────────────────────
+    function openAddDeptModal() {
+      document.getElementById('deptModalTitle').textContent = 'Add Department Head';
+      document.getElementById('editHeadId').value = '';
+      ['dhName','dhEmail','dhRole'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('dhDept').value = 'ENERGY';
+      document.getElementById('dhFacility').value = 'FAC-001';
+      document.getElementById('dhNotifyAlerts').checked = true;
+      document.getElementById('dhAutoReports').checked = true;
+      document.getElementById('addDeptModal').classList.remove('hidden');
+    }
+
+    function openEditDeptModal(headId) {
+      const h = deptHeads.find(x => x.head_id === headId);
+      if (!h) return;
+      document.getElementById('deptModalTitle').textContent = 'Edit Department Head';
+      document.getElementById('editHeadId').value = h.head_id;
+      document.getElementById('dhName').value = h.head_name;
+      document.getElementById('dhEmail').value = h.email_address;
+      document.getElementById('dhRole').value = h.role_title;
+      document.getElementById('dhDept').value = h.department_type;
+      document.getElementById('dhFacility').value = h.facility_id;
+      document.getElementById('dhNotifyAlerts').checked = !!h.notify_on_critical_alerts;
+      document.getElementById('dhAutoReports').checked = !!h.auto_send_scheduled_reports;
+      document.getElementById('addDeptModal').classList.remove('hidden');
+    }
+
+    function closeAddDeptModal() {
+      document.getElementById('addDeptModal').classList.add('hidden');
+    }
+
+    async function saveDeptHead() {
+      const headId = document.getElementById('editHeadId').value;
+      const payload = {
+        facility_id: document.getElementById('dhFacility').value,
+        department_type: document.getElementById('dhDept').value,
+        head_name: document.getElementById('dhName').value,
+        email_address: document.getElementById('dhEmail').value,
+        role_title: document.getElementById('dhRole').value,
+        notify_on_critical_alerts: document.getElementById('dhNotifyAlerts').checked,
+        auto_send_scheduled_reports: document.getElementById('dhAutoReports').checked,
+      };
+      if (!payload.head_name || !payload.email_address) {
+        showToast('Please fill in Name and Email', 'warning'); return;
+      }
+      try {
+        if (headId) {
+          await fetch(`/api/dept-heads/${headId}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+          showToast('✅ Department Head updated', 'success');
+        } else {
+          await fetch('/api/dept-heads', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+          showToast('✅ Department Head added', 'success');
+        }
+        closeAddDeptModal();
+        await loadDeptHeads();
+      } catch(e) {
+        showToast('❌ ' + e.message, 'error');
+      }
+    }
+  </script>
+</body>
+</html>
+
