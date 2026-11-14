@@ -4,8 +4,6 @@ import {
   CheckCircle2,
   Filter,
   Mail,
-  Minus,
-  Plus,
   Sparkles,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -30,10 +28,6 @@ export function RowThreeOperations() {
     activeBuildingId,
     activeBuildingMeta,
     livePeakKw,
-    hvacSetpoint,
-    adjustSetpoint,
-    lightingToggles,
-    toggleLighting,
     rec1Status,
     applyRec1,
     dismissRec1,
@@ -226,7 +220,7 @@ export function RowThreeOperations() {
         { label: 'Building', value: activeBuildingMeta.shortName },
         { label: 'Power Cut', value: '-12%' },
         { label: 'Daily Savings', value: `₹${savingPerDay.toLocaleString('en-IN')} / day` },
-        { label: 'Room Target', value: `${hvacSetpoint.toFixed(1)}°C` },
+        { label: 'Peak Window', value: '2:00 PM – 4:00 PM' },
       ],
       recommendations: [
         `Approve the 2 PM to 4 PM power-saving schedule for ${activeBuildingMeta.shortName}.`,
@@ -320,132 +314,8 @@ export function RowThreeOperations() {
   };
 
   return (
-    <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      {/* Col 1: Cooling & Lights Schedule */}
-      <div className="bg-white dark:bg-nocCard rounded-2xl border border-slate-200/80 dark:border-nocBorder shadow-card p-5 flex flex-col justify-between transition-colors">
-        <div>
-          <div className="flex items-start justify-between gap-2 mb-4">
-            <div>
-              <h2 className="font-display font-bold text-base text-slateDark dark:text-white">
-                Cooling &amp; Lights Schedule — {activeBuildingMeta.shortName}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Set comfortable room temperatures and automatic light timers
-              </p>
-            </div>
-            <span className="font-mono text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 px-2.5 py-1 rounded-full border border-emerald-200/70 dark:border-emerald-800">
-              High Efficiency
-            </span>
-          </div>
-
-          {/* Room Temperature Stepper */}
-          <div className="rounded-xl border border-slate-200/80 dark:border-nocBorder bg-slate-50/70 dark:bg-nocCardElevated/60 p-3.5 mb-4 flex items-center justify-between">
-            <div>
-              <div className="text-xs font-semibold text-slateDark dark:text-white">
-                Target Room Temperature
-              </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                {activeBuildingMeta.shortName} cooling setting
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => adjustSetpoint(-0.5)}
-                aria-label="Lower Target Temperature"
-                className="w-8 h-8 rounded-lg border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCard hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slateDark dark:text-white cursor-pointer"
-              >
-                <Minus className="w-3.5 h-3.5" />
-              </button>
-              <span className="font-mono font-bold text-base text-royalBlue dark:text-blue-400 w-16 text-center tabular-nums">
-                {hvacSetpoint.toFixed(1)}°C
-              </span>
-              <button
-                type="button"
-                onClick={() => adjustSetpoint(0.5)}
-                aria-label="Raise Target Temperature"
-                className="w-8 h-8 rounded-lg border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCard hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slateDark dark:text-white cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-
-          {/* 24-Hour Lights Plan */}
-          <div className="mb-4">
-            <div className="flex items-center justify-between text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1.5">
-              <span>24-Hour Lights Plan</span>
-              <span className="font-mono text-[10px] text-slate-400">Auto Timer On</span>
-            </div>
-            <div className="w-full h-7 rounded-lg overflow-hidden flex text-[10px] font-mono font-semibold border border-slate-200 dark:border-nocBorder">
-              <div className="w-1/4 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 flex items-center justify-center">
-                12–6 AM (Quiet)
-              </div>
-              <div className="w-1/2 bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 flex items-center justify-center border-x border-slate-200 dark:border-nocBorder">
-                6 AM–7 PM (Busy Hours)
-              </div>
-              <div className="w-1/4 bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 flex items-center justify-center">
-                7 PM–12 AM
-              </div>
-            </div>
-          </div>
-
-          {/* 3 Toggle Switches */}
-          <div className="space-y-2.5">
-            {(
-              [
-                {
-                  key: 'office',
-                  label: 'Office Floors',
-                  sub: 'Keep lights at 80% brightness when people are working',
-                },
-                {
-                  key: 'corridors',
-                  label: 'Hallways & Stairs',
-                  sub: 'Dim lights to 25% when hallways are empty',
-                },
-                {
-                  key: 'daylight',
-                  label: 'Auto Sun-Light Dimming',
-                  sub: 'Lower indoor lights near sunny windows',
-                },
-              ] as const
-            ).map((item) => {
-              const enabled = lightingToggles[item.key];
-              return (
-                <div
-                  key={item.key}
-                  className="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-nocCardElevated/40"
-                >
-                  <div>
-                    <div className="text-xs font-semibold text-slateDark dark:text-slate-100">
-                      {item.label}
-                    </div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">{item.sub}</div>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={enabled}
-                    onClick={() => toggleLighting(item.key)}
-                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
-                      enabled ? 'bg-royalBlue' : 'bg-slate-300 dark:bg-slate-700'
-                    }`}
-                  >
-                    <span
-                      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition duration-200 ${
-                        enabled ? 'translate-x-4' : 'translate-x-0'
-                      }`}
-                    />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Col 2: Active Anomaly Alerts & Power Tips */}
+    <section>
+      {/* Active Anomaly Alerts & Power Tips */}
       <div
         id="active-anomaly-alerts-card"
         className="bg-white dark:bg-nocCard rounded-2xl border border-slate-200/80 dark:border-nocBorder shadow-card p-5 flex flex-col justify-between transition-colors"
@@ -522,10 +392,10 @@ export function RowThreeOperations() {
             )}
           </div>
 
-          {/* Filtered Anomaly Alerts List */}
-          <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+          {/* Filtered Anomaly Alerts Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-96 overflow-y-auto pr-1">
             {filteredAlerts.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 p-6 text-center">
+              <div className="md:col-span-2 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 p-6 text-center">
                 <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                   No alerts match Severity "{severityFilter}" and System "{systemFilter}".
                 </p>

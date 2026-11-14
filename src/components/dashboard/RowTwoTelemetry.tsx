@@ -2,53 +2,34 @@ import {
   AlertTriangle,
   BarChart3,
   Bot,
-  Database,
   Gauge,
   LineChart,
-  TrendingUp,
   Zap,
 } from 'lucide-react';
 import { useState } from 'react';
 import {
   TELEMETRY_HOURS,
-  TelemetryMetric,
   useEnergyDashboard,
 } from '../../context/EnergyDashboardContext';
-
-const METRIC_TABS: { id: TelemetryMetric; label: string }[] = [
-  { id: 'electricity', label: 'Electricity (kWh)' },
-  { id: 'forecast', label: 'Expected Use' },
-  { id: 'carbon', label: 'Carbon (CO₂)' },
-];
 
 export function RowTwoTelemetry() {
   const {
     themeMode,
     activeBuildingId,
     activeBuildingMeta,
-    activeZone,
     activeHorizon,
     secondsSinceUpdate,
     liveElectricityKwh,
     livePeakKw,
-    telemetryMetric,
-    setTelemetryMetric,
     scrubberIndex,
     setScrubberIndex,
     actualElectricity,
     forecastElectricity,
-    prevWeekElectricity,
     hvacSeries,
     lightingSeries,
     equipmentSeries,
     otherSeries,
     realTelemetryPoints,
-    totalDbRecords,
-    carbonActual,
-    carbonForecast,
-    prevWeekCarbon,
-    trendAnalysisEnabled,
-    toggleTrendAnalysis,
     anomalyResolved,
     tooltipHidden,
     remediateAnomaly,
@@ -58,34 +39,20 @@ export function RowTwoTelemetry() {
 
   const [chartVisualMode, setChartVisualMode] = useState<'curve' | 'stacked'>('curve');
 
-  const isCarbon = telemetryMetric === 'carbon';
-  const actualSeries = isCarbon ? carbonActual : actualElectricity;
-  const forecastSeries = isCarbon ? carbonForecast : forecastElectricity;
-  const prevWeekSeries = isCarbon ? prevWeekCarbon : prevWeekElectricity;
+  const actualSeries = actualElectricity;
+  const forecastSeries = forecastElectricity;
 
-  const unit = isCarbon ? 'kg CO₂/h' : 'kW';
-  const dynamicMax = Math.max(...actualSeries, ...forecastSeries, ...prevWeekSeries, 100);
-  const maxVal = isCarbon
-    ? Math.max(200, Math.ceil(dynamicMax / 50) * 50)
-    : Math.max(400, Math.ceil((dynamicMax + 30) / 100) * 100);
+  const unit = 'kW';
+  const dynamicMax = Math.max(...actualSeries, ...forecastSeries, 100);
+  const maxVal = Math.max(400, Math.ceil((dynamicMax + 30) / 100) * 100);
   const minVal = 0;
 
   const currentVal = actualSeries[scrubberIndex] ?? actualSeries[0] ?? 0;
   const expectedVal = forecastSeries[scrubberIndex] ?? forecastSeries[0] ?? 0;
-  const prevWeekVal = prevWeekSeries[scrubberIndex] ?? prevWeekSeries[0] ?? 0;
-  const wowDelta = currentVal - prevWeekVal;
-  const wowDeltaPct = prevWeekVal > 0 ? Math.round((wowDelta / prevWeekVal) * 1000) / 10 : 0;
 
   const avgVal = Math.round(
     actualSeries.reduce((sum, v) => sum + v, 0) / Math.max(1, actualSeries.length)
   );
-  const prevWeekAvgVal = Math.round(
-    prevWeekSeries.reduce((sum, v) => sum + v, 0) / Math.max(1, prevWeekSeries.length)
-  );
-  const avgWowPct =
-    prevWeekAvgVal > 0
-      ? Math.round(((avgVal - prevWeekAvgVal) / prevWeekAvgVal) * 1000) / 10
-      : 0;
   const nightBaseline = Math.min(...actualSeries.slice(0, 3));
 
   const selectedDbPoint = realTelemetryPoints[scrubberIndex];
@@ -120,19 +87,12 @@ export function RowTwoTelemetry() {
     v,
     idx,
   }));
-  const prevWeekPoints = prevWeekSeries.map((v, idx) => ({
-    x: getX(idx),
-    y: getY(v),
-    v,
-    idx,
-  }));
 
   const buildPolyline = (pts: { x: number; y: number }[]) =>
     pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
 
   const actualPath = buildPolyline(actualPoints);
   const forecastPath = buildPolyline(forecastPoints);
-  const prevWeekPath = buildPolyline(prevWeekPoints);
   const areaPath = `${actualPath} L ${actualPoints[actualPoints.length - 1].x.toFixed(1)} ${(
     padT + plotH
   ).toFixed(1)} L ${actualPoints[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
@@ -141,13 +101,12 @@ export function RowTwoTelemetry() {
   const yTicks = [0, stepTick, stepTick * 2, stepTick * 3, maxVal];
 
   const activePoint = actualPoints[scrubberIndex] || actualPoints[0];
-  const activePrevWeekPoint = prevWeekPoints[scrubberIndex] || prevWeekPoints[0];
   const spikePoint = actualPoints[8] || actualPoints[0];
   const isBldgA = activeBuildingId === 'FAC-001';
   const showFloatingTooltip =
     isBldgA && scrubberIndex === 8 && !anomalyResolved && !tooltipHidden;
 
-  // Dynamic building-specific Energy Distribution from real SQLite telemetry
+  // Dynamic building-specific Energy Distribution from live telemetry
   const totalPointKw = Math.max(
     1,
     selectedHvacKw + selectedLightingKw + selectedEquipKw + selectedOtherKw
@@ -192,110 +151,53 @@ export function RowTwoTelemetry() {
   const otherArc = Math.max(0, donutCirc - hvacArc - lightArc - equipArc);
 
   return (
-    <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <section className="grid grid-cols-1 lg:grid-cols-12 lg:items-start gap-6">
       {/* Left: Energy Telemetry Stream Chart Container (7 Cols) */}
       <div
         id="energy-telemetry-stream-card"
         className="lg:col-span-7 bg-white dark:bg-nocCard rounded-2xl border border-slate-200/80 dark:border-nocBorder shadow-card p-5 flex flex-col justify-between transition-colors"
       >
         <div>
-          {/* Header & Metric Tabs */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="font-display font-bold text-base text-slateDark dark:text-white">
-                  Energy Telemetry Stream — {activeBuildingMeta.shortName}
-                </h2>
-                <span className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800 px-2 py-0.5 rounded-md">
-                  <Database className="w-3 h-3" />
-                  SQLite Live ({totalDbRecords.toLocaleString()} rows)
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Real database telemetry for {activeBuildingMeta.shortName} ({activeZone}) compared to
-                14-day historical baseline
-              </p>
-            </div>
+          {/* Clean Single-Row Header & Representation Mode Toggle */}
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h2 className="font-display font-bold text-base text-slateDark dark:text-white">
+              Energy Telemetry Stream — {activeBuildingMeta.shortName}
+            </h2>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {/* Visual Representation Mode Toggle: Line Curve vs Stacked Subsystem Bars */}
-              <div
-                className="flex items-center bg-slate-100 dark:bg-nocCardElevated p-1 rounded-lg border border-slate-200/70 dark:border-nocBorder"
-                role="group"
-                aria-label="Chart Representation Type"
-              >
-                <button
-                  type="button"
-                  onClick={() => setChartVisualMode('curve')}
-                  className={
-                    chartVisualMode === 'curve'
-                      ? 'inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-xs cursor-pointer'
-                      : 'inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-slate-600 dark:text-slate-400 hover:text-slateDark dark:hover:text-white cursor-pointer'
-                  }
-                >
-                  <LineChart className="w-3.5 h-3.5" />
-                  <span>Demand Curve</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setChartVisualMode('stacked')}
-                  className={
-                    chartVisualMode === 'stacked'
-                      ? 'inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-xs cursor-pointer'
-                      : 'inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-slate-600 dark:text-slate-400 hover:text-slateDark dark:hover:text-white cursor-pointer'
-                  }
-                >
-                  <BarChart3 className="w-3.5 h-3.5" />
-                  <span>System Stack</span>
-                </button>
-              </div>
-
+            {/* Visual Representation Mode Toggle: Line Curve vs Stacked Subsystem Bars */}
+            <div
+              className="flex items-center bg-slate-100 dark:bg-nocCardElevated p-1 rounded-lg border border-slate-200/70 dark:border-nocBorder shrink-0"
+              role="group"
+              aria-label="Chart Representation Type"
+            >
               <button
                 type="button"
-                onClick={toggleTrendAnalysis}
-                aria-pressed={trendAnalysisEnabled}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${
-                  trendAnalysisEnabled
-                    ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 shadow-xs'
-                    : 'bg-white dark:bg-nocCardElevated border-slate-200/80 dark:border-nocBorder text-slate-600 dark:text-slate-300 hover:border-amber-300 dark:hover:border-amber-700'
-                }`}
+                onClick={() => setChartVisualMode('curve')}
+                className={
+                  chartVisualMode === 'curve'
+                    ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-xs cursor-pointer'
+                    : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slateDark dark:hover:text-white cursor-pointer'
+                }
               >
-                <TrendingUp className="w-3.5 h-3.5 text-amber-500" />
-                <span>Trend Analysis</span>
-                <span
-                  className={`px-1.5 py-0.2 rounded text-[9px] font-mono uppercase ${
-                    trendAnalysisEnabled
-                      ? 'bg-amber-200/80 dark:bg-amber-900 text-amber-900 dark:text-amber-200'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
-                  }`}
-                >
-                  {trendAnalysisEnabled ? 'ON (-7d)' : 'OFF'}
-                </span>
+                <LineChart className="w-3.5 h-3.5" />
+                <span>Demand Curve</span>
               </button>
-
-              <div className="flex items-center bg-slate-100 dark:bg-nocCardElevated p-1 rounded-lg border border-slate-200/70 dark:border-nocBorder shrink-0 overflow-x-auto">
-                {METRIC_TABS.map((tab) => {
-                  const isActive = telemetryMetric === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setTelemetryMetric(tab.id)}
-                      className={
-                        isActive
-                          ? 'px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-xs whitespace-nowrap transition-all cursor-pointer'
-                          : 'px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-600 dark:text-slate-400 hover:text-slateDark dark:hover:text-white whitespace-nowrap transition-all cursor-pointer'
-                      }
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <button
+                type="button"
+                onClick={() => setChartVisualMode('stacked')}
+                className={
+                  chartVisualMode === 'stacked'
+                    ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-xs cursor-pointer'
+                    : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slateDark dark:hover:text-white cursor-pointer'
+                }
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span>System Stack</span>
+              </button>
             </div>
           </div>
 
-          {/* Quick Stat Tiles (Driven by Real SQLite Stream Data) */}
+          {/* Quick Stat Tiles */}
           <div className="grid grid-cols-3 gap-3 mb-3">
             <div className="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-nocCardElevated/40 px-3 py-2.5">
               <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between gap-1">
@@ -329,32 +231,15 @@ export function RowTwoTelemetry() {
             </div>
             <div className="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-nocCardElevated/40 px-3 py-2.5">
               <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                {trendAnalysisEnabled ? 'Same Hour Last Week' : 'Nighttime Low'}
+                Nighttime Low
               </div>
-              {trendAnalysisEnabled ? (
-                <div className="font-mono font-bold text-base text-amber-600 dark:text-amber-400 tabular-nums mt-0.5 flex items-center gap-1.5 flex-wrap">
-                  <span>
-                    {prevWeekVal} {unit}
-                  </span>
-                  <span
-                    className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
-                      wowDelta <= 0
-                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400'
-                        : 'bg-rose-50 dark:bg-rose-950/60 text-roseRed dark:text-rose-400'
-                    }`}
-                  >
-                    {wowDelta > 0 ? `+${wowDeltaPct}%` : `${wowDeltaPct}%`} vs last wk
-                  </span>
-                </div>
-              ) : (
-                <div className="font-mono font-bold text-base text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5">
-                  {nightBaseline} {unit}
-                </div>
-              )}
+              <div className="font-mono font-bold text-base text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5">
+                {nightBaseline} {unit}
+              </div>
             </div>
           </div>
 
-          {/* Live SQLite Point Breakdown Strip */}
+          {/* Live Point Breakdown Strip */}
           <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 mb-3 rounded-xl bg-slate-50/90 dark:bg-nocCardElevated/60 border border-slate-200/70 dark:border-nocBorder text-[11px] font-mono">
             <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
               <span className="font-bold text-royalBlue dark:text-blue-400">
@@ -386,18 +271,18 @@ export function RowTwoTelemetry() {
             viewBox={`0 0 ${svgW} ${svgH}`}
             className="w-full h-60 sm:h-64 overflow-visible select-none"
             role="img"
-            aria-label="Real-Time SQLite Energy Telemetry Chart"
+            aria-label="Real-Time Energy Telemetry Chart"
           >
             <defs>
               <linearGradient id="demandAreaGrad" x1="0" y1="0" x2="0" y2="1">
                 <stop
                   offset="0%"
-                  stopColor={isCarbon ? '#7C3AED' : '#2563EB'}
+                  stopColor="#2563EB"
                   stopOpacity={themeMode === 'dark' ? '0.32' : '0.22'}
                 />
                 <stop
                   offset="100%"
-                  stopColor={isCarbon ? '#7C3AED' : '#2563EB'}
+                  stopColor="#2563EB"
                   stopOpacity="0.0"
                 />
               </linearGradient>
@@ -450,8 +335,8 @@ export function RowTwoTelemetry() {
               );
             })}
 
-            {chartVisualMode === 'stacked' && !isCarbon ? (
-              /* Real SQLite Subsystem Stacked Bar Representation */
+            {chartVisualMode === 'stacked' ? (
+              /* Real Subsystem Stacked Bar Representation */
               <g>
                 {actualPoints.map((pt, idx) => {
                   const barW = 24;
@@ -546,7 +431,7 @@ export function RowTwoTelemetry() {
                 />
               </g>
             ) : (
-              /* Real SQLite Demand Curve + Expected Baseline + Data Value Callouts */
+              /* Real Demand Curve + Expected Baseline + Data Value Callouts */
               <g>
                 {/* Area Fill */}
                 <path d={areaPath} fill="url(#demandAreaGrad)" />
@@ -560,52 +445,11 @@ export function RowTwoTelemetry() {
                   strokeDasharray="5 5"
                 />
 
-                {/* Trend Analysis Overlay: Previous Week (Same Time Period) */}
-                {trendAnalysisEnabled && (
-                  <g>
-                    <path
-                      d={prevWeekPath}
-                      fill="none"
-                      stroke="#F59E0B"
-                      strokeWidth="2.25"
-                      strokeDasharray="6 3"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    <line
-                      x1={activePoint.x}
-                      x2={activePrevWeekPoint.x}
-                      y1={activePoint.y}
-                      y2={activePrevWeekPoint.y}
-                      stroke="#F59E0B"
-                      strokeWidth="1.5"
-                      strokeDasharray="2 2"
-                    />
-                    {prevWeekPoints.map((pt) => (
-                      <circle
-                        key={`pw-${pt.idx}`}
-                        cx={pt.x}
-                        cy={pt.y}
-                        r={pt.idx === scrubberIndex ? 4.5 : 2.5}
-                        fill={
-                          pt.idx === scrubberIndex
-                            ? '#F59E0B'
-                            : themeMode === 'dark'
-                            ? '#111827'
-                            : '#FFFFFF'
-                        }
-                        stroke="#F59E0B"
-                        strokeWidth="1.75"
-                      />
-                    ))}
-                  </g>
-                )}
-
                 {/* Actual Metered Curve */}
                 <path
                   d={actualPath}
                   fill="none"
-                  stroke={isCarbon ? '#7C3AED' : '#2563EB'}
+                  stroke="#2563EB"
                   strokeWidth="2.75"
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -657,7 +501,7 @@ export function RowTwoTelemetry() {
                             ? '#111827'
                             : '#FFFFFF'
                         }
-                        stroke={isSpike ? '#FFFFFF' : isCarbon ? '#7C3AED' : '#2563EB'}
+                        stroke={isSpike ? '#FFFFFF' : '#2563EB'}
                         strokeWidth="2"
                       />
                       {showValueLabel && (
@@ -743,7 +587,7 @@ export function RowTwoTelemetry() {
           {/* Legend */}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
             <div className="flex flex-wrap items-center gap-4">
-              {chartVisualMode === 'stacked' && !isCarbon ? (
+              {chartVisualMode === 'stacked' ? (
                 <>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-xs bg-royalBlue" />
@@ -765,30 +609,18 @@ export function RowTwoTelemetry() {
               ) : (
                 <>
                   <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className="w-3 h-0.5 rounded-full"
-                      style={{
-                        backgroundColor: isCarbon ? '#7C3AED' : '#2563EB',
-                      }}
-                    />
+                    <span className="w-3 h-0.5 rounded-full bg-royalBlue" />
                     Actual Metered ({unit})
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-3 h-0.5 border-t-2 border-dashed border-slate-400" />
                     14-Day Baseline
                   </span>
-                  {trendAnalysisEnabled && (
-                    <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-400 font-medium">
-                      <span className="w-3 h-0.5 border-t-2 border-dashed border-amber-500" />
-                      Last Week Same Period ({avgWowPct <= 0 ? `${avgWowPct}%` : `+${avgWowPct}%`}{' '}
-                      avg)
-                    </span>
-                  )}
                 </>
               )}
             </div>
             <span className="font-mono text-[10px]">
-              Click any data point or bar to inspect real SQLite reading
+              Click any data point or bar to inspect reading
             </span>
           </div>
         </div>
@@ -797,7 +629,7 @@ export function RowTwoTelemetry() {
       {/* Right: Where Power Is Used & Utility Meters (5 Cols) */}
       <div className="lg:col-span-5 flex flex-col gap-5">
         {/* Power Breakdown with Interactive Donut & Rupee Cost Share */}
-        <div className="bg-white dark:bg-nocCard rounded-2xl border border-slate-200/80 dark:border-nocBorder shadow-card p-5 transition-colors flex-1">
+        <div className="bg-white dark:bg-nocCard rounded-2xl border border-slate-200/80 dark:border-nocBorder shadow-card p-5 transition-colors">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="font-display font-bold text-base text-slateDark dark:text-white">
