@@ -117,48 +117,20 @@ export function DashboardHeader() {
 
       <header className="bg-white/95 dark:bg-nocCard/95 backdrop-blur-md border-b border-slate-200 dark:border-nocBorder sticky top-0 z-30 transition-colors">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3 space-y-2.5">
-          {/* Top Row: Branding, Building Selector (A/B/C), and Primary Actions */}
+          {/* Top Row: Platform Branding and Primary Actions */}
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-            {/* Branding + Active Building */}
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-3 shrink-0">
-                <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-royalBlue to-tealAccent flex items-center justify-center text-white shadow-sm shrink-0">
-                  <Zap className="w-5 h-5" />
-                </div>
-                <div>
-                  <h1 className="font-display font-bold text-lg text-slateDark dark:text-white tracking-tight leading-none whitespace-nowrap">
-                    Building Energy Dashboard
-                  </h1>
-                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-1 whitespace-nowrap">
-                    {activeBuildingMeta.label} ({activeBuildingId})
-                  </p>
-                </div>
+            {/* Branding + Active Building Context */}
+            <div className="flex items-center gap-3 shrink-0">
+              <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-royalBlue to-tealAccent flex items-center justify-center text-white shadow-sm shrink-0">
+                <Zap className="w-5 h-5" />
               </div>
-
-              {/* Unified Building A / B / C Switcher */}
-              <div
-                className="flex items-center bg-slate-100 dark:bg-nocCardElevated p-1 rounded-xl border border-slate-200/70 dark:border-nocBorder shrink-0"
-                role="group"
-                aria-label="Choose Building"
-              >
-                <Building2 className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 ml-2 mr-1 shrink-0" />
-                {BUILDING_LIST.map((bldg) => {
-                  const isActive = activeBuildingId === bldg.id;
-                  return (
-                    <button
-                      key={bldg.id}
-                      type="button"
-                      onClick={() => setActiveBuildingId(bldg.id)}
-                      className={
-                        isActive
-                          ? 'px-2.5 py-1 rounded-lg text-xs font-bold bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-sm border border-slate-200/60 dark:border-slate-700 whitespace-nowrap shrink-0 transition-all cursor-pointer'
-                          : 'px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slateDark dark:hover:text-white whitespace-nowrap shrink-0 transition-all cursor-pointer'
-                      }
-                    >
-                      {bldg.shortName}
-                    </button>
-                  );
-                })}
+              <div>
+                <h1 className="font-display font-bold text-lg text-slateDark dark:text-white tracking-tight leading-none whitespace-nowrap">
+                  Agentic FacilityOps AI Platform
+                </h1>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-1 whitespace-nowrap">
+                  {activeBuildingMeta.label} ({activeBuildingId}) · {activeZone}
+                </p>
               </div>
             </div>
 
@@ -227,35 +199,64 @@ export function DashboardHeader() {
             </div>
           </div>
 
-          {/* Second Row: Building Areas + Time Range Selector */}
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2.5 pt-2 border-t border-slate-100 dark:border-nocBorder/80">
-            <nav
-              className="flex items-center bg-slate-100/90 dark:bg-nocCardElevated/80 p-1 rounded-xl border border-slate-200/70 dark:border-nocBorder overflow-x-auto"
-              aria-label="Building Area Selector"
-            >
-              {ZONES.map((zone) => {
-                const isActive = activeZone === zone;
-                return (
-                  <button
-                    key={zone}
-                    type="button"
-                    onClick={() => setActiveZone(zone)}
-                    className={
-                      isActive
-                        ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-sm border border-slate-200/50 dark:border-slate-700 whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-all cursor-pointer'
-                        : 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slateDark dark:hover:text-white whitespace-nowrap shrink-0 transition-all cursor-pointer'
-                    }
-                  >
-                    {isActive && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-emeraldAccent pulse-dot" />
-                    )}
-                    <span>{zone}</span>
-                  </button>
-                );
-              })}
-            </nav>
+          {/* Second Row: Aligned Buildings List + Area List + Time Range Selector */}
+          <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5 pt-2 border-t border-slate-100 dark:border-nocBorder/80">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Unified Building A / B / C Switcher */}
+              <div
+                className="flex items-center bg-slate-100/90 dark:bg-nocCardElevated/80 p-1 rounded-xl border border-slate-200/70 dark:border-nocBorder shrink-0"
+                role="group"
+                aria-label="Choose Building"
+              >
+                <Building2 className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 ml-2 mr-1.5 shrink-0" />
+                {BUILDING_LIST.map((bldg) => {
+                  const isActive = activeBuildingId === bldg.id;
+                  return (
+                    <button
+                      key={bldg.id}
+                      type="button"
+                      onClick={() => setActiveBuildingId(bldg.id)}
+                      className={
+                        isActive
+                          ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-sm border border-slate-200/60 dark:border-slate-700 whitespace-nowrap shrink-0 transition-all cursor-pointer'
+                          : 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slateDark dark:hover:text-white whitespace-nowrap shrink-0 transition-all cursor-pointer'
+                      }
+                    >
+                      {bldg.shortName}
+                    </button>
+                  );
+                })}
+              </div>
 
-            <div className="flex items-center bg-slate-100 dark:bg-nocCardElevated p-1 rounded-lg border border-slate-200/70 dark:border-nocBorder self-start md:self-auto">
+              {/* Building Area Selector aligned with Building Selector */}
+              <nav
+                className="flex items-center bg-slate-100/90 dark:bg-nocCardElevated/80 p-1 rounded-xl border border-slate-200/70 dark:border-nocBorder overflow-x-auto"
+                aria-label="Building Area Selector"
+              >
+                {ZONES.map((zone) => {
+                  const isActive = activeZone === zone;
+                  return (
+                    <button
+                      key={zone}
+                      type="button"
+                      onClick={() => setActiveZone(zone)}
+                      className={
+                        isActive
+                          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-sm border border-slate-200/50 dark:border-slate-700 whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-all cursor-pointer'
+                          : 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slateDark dark:hover:text-white whitespace-nowrap shrink-0 transition-all cursor-pointer'
+                      }
+                    >
+                      {isActive && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-emeraldAccent pulse-dot" />
+                      )}
+                      <span>{zone}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+
+            <div className="flex items-center bg-slate-100 dark:bg-nocCardElevated p-1 rounded-xl border border-slate-200/70 dark:border-nocBorder self-start xl:self-auto">
               {HORIZONS.map((horizon) => {
                 const isActive = activeHorizon === horizon;
                 return (
@@ -265,8 +266,8 @@ export function DashboardHeader() {
                     onClick={() => setActiveHorizon(horizon)}
                     className={
                       isActive
-                        ? 'px-3 py-1.5 rounded-md text-xs font-semibold bg-white dark:bg-nocCard text-slateDark dark:text-white shadow-sm whitespace-nowrap shrink-0 transition-all cursor-pointer'
-                        : 'px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slateDark dark:hover:text-white whitespace-nowrap shrink-0 transition-all cursor-pointer'
+                        ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-nocCard text-slateDark dark:text-white shadow-sm whitespace-nowrap shrink-0 transition-all cursor-pointer'
+                        : 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slateDark dark:hover:text-white whitespace-nowrap shrink-0 transition-all cursor-pointer'
                     }
                   >
                     {horizon}

@@ -248,7 +248,7 @@ export function compileReportData(input: CompileReportInput): CompiledReportData
     const recs =
       facility.facility_id === 'FAC-001'
         ? [
-            'Lower Chiller #2 cooling power by 12% from 2 PM to 4 PM to save about $42 every day.',
+            'Lower Chiller #2 cooling power by 12% from 2 PM to 4 PM to save about ₹3,450 every day.',
             input.liveOverrides?.anomalyResolved
               ? 'Zone B cooling (VAV-B-04) has been lowered by 12% and is now running normally.'
               : 'Lower Zone B cooling (VAV-B-04) by 12% right away to fix the 2:30 PM power jump.',

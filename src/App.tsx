@@ -1,7 +1,9 @@
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { DashboardHeader } from './components/dashboard/DashboardHeader';
 import { RecentDispatchedWidget } from './components/dashboard/RecentDispatchedWidget';
+import { RowFourAnalytics } from './components/dashboard/RowFourAnalytics';
 import { RowOneOverview } from './components/dashboard/RowOneOverview';
+import { RowThreeBenchmark } from './components/dashboard/RowThreeBenchmark';
 import { RowThreeOperations } from './components/dashboard/RowThreeOperations';
 import { RowTwoTelemetry } from './components/dashboard/RowTwoTelemetry';
 import { AiAnalystDrawer } from './components/modals/AiAnalystDrawer';
@@ -23,6 +25,8 @@ function DashboardWorkspace() {
       <main className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 flex-1">
         <RowOneOverview />
         <RowTwoTelemetry />
+        <RowThreeBenchmark />
+        <RowFourAnalytics />
         <RowThreeOperations />
         <RecentDispatchedWidget />
       </main>

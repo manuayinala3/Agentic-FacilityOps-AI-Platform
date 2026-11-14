@@ -55,7 +55,7 @@ export const BUILDING_PROFILES: Record<BuildingId, BuildingProfile> = {
     forecastSeries: [130, 128, 129, 180, 285, 335, 360, 370, 382, 345, 305, 215, 155, 132],
     prevWeekSeries: [138, 136, 139, 196, 308, 362, 388, 398, 396, 368, 328, 236, 172, 144],
     dailyMwh: 1.28,
-    dailySavings: 156.8,
+    dailySavings: 12850,
     baseScore: 82,
     carbonPct: 15,
     carbonKg: 620,
@@ -65,7 +65,7 @@ export const BUILDING_PROFILES: Record<BuildingId, BuildingProfile> = {
     otherPct: 9,
     eui: '41.2 kBTU/sq ft',
     rankLabel: 'Top 15% of Buildings',
-    chillerSavingPerDay: 42,
+    chillerSavingPerDay: 3450,
     hasAnomalySpike: true,
   },
   'FAC-002': {
@@ -77,7 +77,7 @@ export const BUILDING_PROFILES: Record<BuildingId, BuildingProfile> = {
     forecastSeries: [94, 93, 95, 132, 206, 250, 280, 298, 312, 270, 236, 172, 125, 100],
     prevWeekSeries: [99, 101, 103, 144, 224, 272, 304, 320, 334, 292, 256, 188, 138, 110],
     dailyMwh: 0.94,
-    dailySavings: 118.4,
+    dailySavings: 9680,
     baseScore: 86,
     carbonPct: 17,
     carbonKg: 490,
@@ -87,7 +87,7 @@ export const BUILDING_PROFILES: Record<BuildingId, BuildingProfile> = {
     otherPct: 9,
     eui: '37.8 kBTU/sq ft',
     rankLabel: 'Top 10% of Buildings',
-    chillerSavingPerDay: 29,
+    chillerSavingPerDay: 2380,
     hasAnomalySpike: false,
   },
   'FAC-003': {
@@ -99,7 +99,7 @@ export const BUILDING_PROFILES: Record<BuildingId, BuildingProfile> = {
     forecastSeries: [75, 75, 77, 110, 174, 210, 235, 248, 260, 224, 195, 142, 102, 82],
     prevWeekSeries: [80, 82, 84, 120, 190, 228, 256, 268, 280, 242, 212, 156, 114, 90],
     dailyMwh: 0.76,
-    dailySavings: 96.2,
+    dailySavings: 7890,
     baseScore: 85,
     carbonPct: 16,
     carbonKg: 410,
@@ -109,7 +109,7 @@ export const BUILDING_PROFILES: Record<BuildingId, BuildingProfile> = {
     otherPct: 9,
     eui: '39.4 kBTU/sq ft',
     rankLabel: 'Top 12% of Buildings',
-    chillerSavingPerDay: 24,
+    chillerSavingPerDay: 1960,
     hasAnomalySpike: false,
   },
 };
@@ -171,6 +171,25 @@ export const TELEMETRY_HOURS = [
 
 const JITTER_PATTERN = [-4, 2, -2, 5, -3, 4, -1, 3];
 
+export interface RealTelemetryPointClient {
+  energy_id: string;
+  timestamp: string;
+  label: string;
+  actual_kw: number;
+  expected_kw: number;
+  prev_week_kw: number;
+  hvac_kw: number;
+  lighting_kw: number;
+  equipment_kw: number;
+  other_kw: number;
+  carbon_kg_hr: number;
+  expected_carbon_kg_hr: number;
+  prev_week_carbon_kg_hr: number;
+  cost_inr_hr: number;
+  is_anomaly: boolean;
+  anomaly_type: string | null;
+}
+
 interface EnergyDashboardContextValue {
   themeMode: 'light' | 'dark';
   setThemeMode: (mode: 'light' | 'dark') => void;
@@ -199,6 +218,12 @@ interface EnergyDashboardContextValue {
   actualElectricity: number[];
   forecastElectricity: number[];
   prevWeekElectricity: number[];
+  hvacSeries: number[];
+  lightingSeries: number[];
+  equipmentSeries: number[];
+  otherSeries: number[];
+  realTelemetryPoints: RealTelemetryPointClient[];
+  totalDbRecords: number;
   carbonActual: number[];
   carbonForecast: number[];
   prevWeekCarbon: number[];
@@ -288,6 +313,8 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
   const [playbackSpeed, setPlaybackSpeedState] = useState<1 | 5 | 10>(1);
   const [trendAnalysisEnabled, setTrendAnalysisEnabled] = useState<boolean>(false);
   const [backendPrevWeekKw, setBackendPrevWeekKw] = useState<number[] | null>(null);
+  const [realTelemetryPoints, setRealTelemetryPoints] = useState<RealTelemetryPointClient[]>([]);
+  const [totalDbRecords, setTotalDbRecords] = useState<number>(1345);
 
   const [anomalyResolved, setAnomalyResolved] = useState<boolean>(false);
   const [tooltipHidden, setTooltipHidden] = useState<boolean>(false);
@@ -338,6 +365,30 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
 
   const activeBuildingMeta = BUILDING_PROFILES[activeBuildingId];
 
+  // Fetch real SQLite ENERGY_TELEMETRY stream points from /api/energy/stream
+  const fetchRealStream = useCallback(async (facilityId: BuildingId) => {
+    try {
+      const res = await fetch(`/api/energy/stream?facility_id=${facilityId}`);
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        total_db_records?: number;
+        points?: RealTelemetryPointClient[];
+      };
+      if (data && Array.isArray(data.points) && data.points.length > 0) {
+        setRealTelemetryPoints(data.points);
+        if (typeof data.total_db_records === 'number') {
+          setTotalDbRecords(data.total_db_records);
+        }
+      }
+    } catch {
+      // fallback to building profile baseline if offline
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchRealStream(activeBuildingId);
+  }, [activeBuildingId, fetchRealStream]);
+
   // Automatic 3-second live telemetry updater + 1-second freshness ticker
   useEffect(() => {
     const tickTimer = setInterval(() => {
@@ -364,11 +415,27 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
     (lightingToggles.corridors ? 0 : 6) +
     (lightingToggles.office ? 0 : -12);
 
+  const zoneScaleFactor =
+    activeZone === 'All Areas'
+      ? 1
+      : activeZone === 'Floor 1'
+      ? 0.28
+      : activeZone === 'Floor 2'
+      ? 0.36
+      : activeZone === 'Cooling Plant'
+      ? activeBuildingMeta.hvacPct / 100
+      : 1;
+
   const actualElectricity = useMemo(() => {
-    return activeBuildingMeta.baseSeries.map((baseVal, idx) => {
+    const sourceSeries =
+      realTelemetryPoints.length === TELEMETRY_HOURS.length
+        ? realTelemetryPoints.map((p) => p.actual_kw)
+        : activeBuildingMeta.baseSeries;
+
+    return sourceSeries.map((baseVal, idx) => {
       let val = baseVal;
       if (activeBuildingId === 'FAC-001' && anomalyResolved && idx === 8) {
-        val = 382;
+        val = realTelemetryPoints[idx]?.expected_kw ?? 382;
       }
       if (rec1Status === 'applied' && idx >= 7 && idx <= 10) {
         val -= 14;
@@ -377,7 +444,7 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
       if (idx === scrubberIndex) {
         val += liveJitterKw;
       }
-      return Math.max(40, val);
+      return Math.max(18, Math.round(val * zoneScaleFactor));
     });
   }, [
     activeBuildingId,
@@ -385,19 +452,71 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
     anomalyResolved,
     lightingSavingsKw,
     liveJitterKw,
+    realTelemetryPoints,
     rec1Status,
     scrubberIndex,
     setpointDeltaKw,
+    zoneScaleFactor,
   ]);
 
-  const forecastElectricity = activeBuildingMeta.forecastSeries;
+  const forecastElectricity = useMemo(() => {
+    const sourceSeries =
+      realTelemetryPoints.length === TELEMETRY_HOURS.length
+        ? realTelemetryPoints.map((p) => p.expected_kw)
+        : activeBuildingMeta.forecastSeries;
+    return sourceSeries.map((v) => Math.max(15, Math.round(v * zoneScaleFactor)));
+  }, [activeBuildingMeta.forecastSeries, realTelemetryPoints, zoneScaleFactor]);
 
   const prevWeekElectricity = useMemo(() => {
-    if (backendPrevWeekKw && backendPrevWeekKw.length === TELEMETRY_HOURS.length) {
-      return backendPrevWeekKw;
+    const basePw =
+      realTelemetryPoints.length === TELEMETRY_HOURS.length
+        ? realTelemetryPoints.map((p) => p.prev_week_kw)
+        : backendPrevWeekKw && backendPrevWeekKw.length === TELEMETRY_HOURS.length
+        ? backendPrevWeekKw
+        : activeBuildingMeta.prevWeekSeries;
+    return basePw.map((v) => Math.max(15, Math.round(v * zoneScaleFactor)));
+  }, [activeBuildingMeta.prevWeekSeries, backendPrevWeekKw, realTelemetryPoints, zoneScaleFactor]);
+
+  const hvacSeries = useMemo(() => {
+    if (realTelemetryPoints.length === TELEMETRY_HOURS.length) {
+      return realTelemetryPoints.map((p, idx) => {
+        const ratio = p.actual_kw > 0 ? p.hvac_kw / p.actual_kw : activeBuildingMeta.hvacPct / 100;
+        return Math.round(actualElectricity[idx] * ratio);
+      });
     }
-    return activeBuildingMeta.prevWeekSeries;
-  }, [activeBuildingMeta.prevWeekSeries, backendPrevWeekKw]);
+    return actualElectricity.map((kw) => Math.round(kw * (activeBuildingMeta.hvacPct / 100)));
+  }, [activeBuildingMeta.hvacPct, actualElectricity, realTelemetryPoints]);
+
+  const lightingSeries = useMemo(() => {
+    if (realTelemetryPoints.length === TELEMETRY_HOURS.length) {
+      return realTelemetryPoints.map((p, idx) => {
+        const ratio =
+          p.actual_kw > 0 ? p.lighting_kw / p.actual_kw : activeBuildingMeta.lightingPct / 100;
+        return Math.round(actualElectricity[idx] * ratio);
+      });
+    }
+    return actualElectricity.map((kw) => Math.round(kw * (activeBuildingMeta.lightingPct / 100)));
+  }, [activeBuildingMeta.lightingPct, actualElectricity, realTelemetryPoints]);
+
+  const equipmentSeries = useMemo(() => {
+    if (realTelemetryPoints.length === TELEMETRY_HOURS.length) {
+      return realTelemetryPoints.map((p, idx) => {
+        const ratio =
+          p.actual_kw > 0 ? p.equipment_kw / p.actual_kw : activeBuildingMeta.equipPct / 100;
+        return Math.round(actualElectricity[idx] * ratio);
+      });
+    }
+    return actualElectricity.map((kw) => Math.round(kw * (activeBuildingMeta.equipPct / 100)));
+  }, [activeBuildingMeta.equipPct, actualElectricity, realTelemetryPoints]);
+
+  const otherSeries = useMemo(() => {
+    return actualElectricity.map((total, idx) =>
+      Math.max(
+        1,
+        total - (hvacSeries[idx] || 0) - (lightingSeries[idx] || 0) - (equipmentSeries[idx] || 0)
+      )
+    );
+  }, [actualElectricity, equipmentSeries, hvacSeries, lightingSeries]);
 
   const carbonActual = useMemo(
     () => actualElectricity.map((kw) => Math.round(kw * 0.385)),
@@ -612,6 +731,7 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
         setBannerDismissed(false);
         setTooltipHidden(false);
         setSecondsSinceUpdate(0);
+        await fetchRealStream(activeBuildingId);
         showToast(
           `Reloaded ${count.toLocaleString()} 15-min power readings (14 days) for ${activeBuildingMeta.shortName}.`
         );
@@ -623,7 +743,7 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
     } finally {
       setIsReseeding(false);
     }
-  }, [activeBuildingId, activeBuildingMeta.shortName, isReseeding, showToast]);
+  }, [activeBuildingId, activeBuildingMeta.shortName, fetchRealStream, isReseeding, showToast]);
 
   const setActiveBuildingId = useCallback(
     (id: BuildingId) => {
@@ -851,7 +971,7 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
   const applyRec1 = useCallback(() => {
     setRec1Status('applied');
     showToast(
-      `Saved $${activeBuildingMeta.chillerSavingPerDay}/day in ${activeBuildingMeta.shortName} by lowering cooling power by 12%.`
+      `Saved ₹${activeBuildingMeta.chillerSavingPerDay.toLocaleString('en-IN')}/day in ${activeBuildingMeta.shortName} by lowering cooling power by 12%.`
     );
   }, [activeBuildingMeta.chillerSavingPerDay, activeBuildingMeta.shortName, showToast]);
 
@@ -968,7 +1088,7 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
         ],
         pendingAgentTitles: [
           rec1Status === 'pending'
-            ? `REC-041 (${activeBuildingMeta.shortName}): Lower cooling power by 12% between 2 PM–4 PM (Save $${activeBuildingMeta.chillerSavingPerDay}/day)`
+            ? `REC-041 (${activeBuildingMeta.shortName}): Lower cooling power by 12% between 2 PM–4 PM (Save ₹${activeBuildingMeta.chillerSavingPerDay.toLocaleString('en-IN')}/day)`
             : '',
           activeBuildingId === 'FAC-001' && !anomalyResolved
             ? 'ALT-1042 (Building A): Zone B cooling jumped 18% above normal at 2:30 PM (452 kW)'
@@ -1071,6 +1191,12 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
         actualElectricity,
         forecastElectricity,
         prevWeekElectricity,
+        hvacSeries,
+        lightingSeries,
+        equipmentSeries,
+        otherSeries,
+        realTelemetryPoints,
+        totalDbRecords,
         carbonActual,
         carbonForecast,
         prevWeekCarbon,

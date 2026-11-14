@@ -5,7 +5,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Cpu,
-  DollarSign,
+  IndianRupee,
   Leaf,
   Radio,
   RefreshCw,
@@ -24,6 +24,7 @@ export function RowOneOverview() {
     activeBuildingMeta,
     liveKw,
     liveElectricityKwh,
+    actualElectricity,
     secondsSinceUpdate,
     activeZone,
     activeHorizon,
@@ -57,13 +58,13 @@ export function RowOneOverview() {
   const isBldgA = activeBuildingId === 'FAC-001';
   const resolvedBonus = isBldgA && anomalyResolved ? 1 : 0;
 
-  // Live "Now" instantaneous metrics (updating every 3 seconds)
+  // Live "Now" instantaneous metrics (updating every 3 seconds) in Indian Rupees (₹)
   const liveZoneKw = Math.max(18, Math.round(liveKw * zoneFactor));
   const hourlySavings =
     (activeBuildingMeta.dailySavings / 24) * zoneFactor +
-    (resolvedBonus ? 1.18 : 0) +
+    (resolvedBonus ? 98.5 : 0) +
     (rec1Status === 'applied' ? activeBuildingMeta.chillerSavingPerDay / 24 : 0) +
-    (liveZoneKw % 5) * 0.04;
+    (liveZoneKw % 5) * 3.2;
   const hourlyCarbonKg =
     ((activeBuildingMeta.carbonKg * zoneFactor) / 24) +
     (resolvedBonus ? 1.9 : 0) +
@@ -80,7 +81,7 @@ export function RowOneOverview() {
 
   const scaledSavings =
     activeBuildingMeta.dailySavings * zoneFactor * horizonFactor +
-    (resolvedBonus ? 28.4 : 0) +
+    (resolvedBonus ? 2360 : 0) +
     (rec1Status === 'applied' ? activeBuildingMeta.chillerSavingPerDay * horizonFactor : 0);
 
   const efficiencyScore = Math.min(
@@ -103,6 +104,17 @@ export function RowOneOverview() {
 
   const freshnessText =
     secondsSinceUpdate === 0 ? 'Updated just now' : `Updated ${secondsSinceUpdate}s ago`;
+
+  // Real data sparkline path from actualElectricity
+  const sparkMin = Math.min(...actualElectricity);
+  const sparkMax = Math.max(sparkMin + 10, ...actualElectricity);
+  const sparkPath = actualElectricity
+    .map((val, idx) => {
+      const x = 2 + (idx / Math.max(1, actualElectricity.length - 1)) * 92;
+      const y = 28 - ((val - sparkMin) / (sparkMax - sparkMin)) * 22;
+      return `${idx === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`;
+    })
+    .join(' ');
 
   return (
     <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -154,18 +166,18 @@ export function RowOneOverview() {
               type="button"
               onClick={() =>
                 showToast(
-                  `Money Saved: ${activeBuildingMeta.shortName} avoids high afternoon electricity prices.`
+                  `Money Saved: ${activeBuildingMeta.shortName} saves ₹${hourlySavings.toFixed(0)}/hr by avoiding peak afternoon electricity rates.`
                 )
               }
               className="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 hover:border-emerald-200 dark:hover:border-emerald-800 hover:bg-emerald-50/30 dark:hover:bg-emerald-950/20 transition-all group text-left cursor-pointer"
             >
               <div className="flex items-center gap-2.5">
                 <span className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                  <DollarSign className="w-4 h-4" />
+                  <IndianRupee className="w-4 h-4" />
                 </span>
                 <div>
                   <div className="text-xs font-semibold text-slateDark dark:text-slate-100">
-                    Money Saved
+                    Money Saved (₹)
                   </div>
                   <div className="text-[10px] text-slate-400 dark:text-slate-500">
                     Avoids peak rates
@@ -401,7 +413,7 @@ export function RowOneOverview() {
             </span>
             <svg className="w-24 h-8" viewBox="0 0 96 32" fill="none" aria-hidden="true">
               <path
-                d="M2 24 L16 20 L30 22 L44 13 L58 17 L72 9 L84 12 L94 6"
+                d={sparkPath}
                 stroke="#2563EB"
                 strokeWidth="2.2"
                 strokeLinecap="round"
@@ -411,7 +423,7 @@ export function RowOneOverview() {
           </div>
         </div>
 
-        {/* KPI 2: Hourly Savings Rate vs Total Money Saved */}
+        {/* KPI 2: Hourly Savings Rate vs Total Money Saved (in Indian Rupees ₹) */}
         <div className="bg-[#F0FDF4] dark:bg-emerald-950/35 rounded-2xl border border-emerald-200/70 dark:border-emerald-900/60 p-5 shadow-card flex flex-col justify-between transition-colors">
           <div className="flex items-start justify-between">
             <div>
@@ -419,7 +431,12 @@ export function RowOneOverview() {
                 {isNow ? 'Hourly Savings Rate' : 'Money Saved'}
               </span>
               <div className="mt-2 font-display font-extrabold text-3xl text-slateDark dark:text-white tabular-nums">
-                {isNow ? `$${hourlySavings.toFixed(2)}/hr` : `$${scaledSavings.toFixed(2)}`}
+                {isNow
+                  ? `₹${hourlySavings.toFixed(2)}/hr`
+                  : `₹${scaledSavings.toLocaleString('en-IN', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}`}
               </div>
               <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
                 {isNow
@@ -428,7 +445,7 @@ export function RowOneOverview() {
               </p>
             </div>
             <div className="w-9 h-9 rounded-xl bg-white/80 dark:bg-nocCard flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-xs">
-              <DollarSign className="w-5 h-5" />
+              <IndianRupee className="w-5 h-5" />
             </div>
           </div>
 
@@ -438,7 +455,7 @@ export function RowOneOverview() {
               <span>{isNow ? 'Live rate active' : '+12.4% more savings'}</span>
             </span>
             <span className="font-mono text-[11px] text-emerald-800 dark:text-emerald-300 font-semibold">
-              {isNow ? '$0.18/kWh now' : '$0.18/kWh avg'}
+              {isNow ? '₹8.50/kWh now' : '₹8.50/kWh avg'}
             </span>
           </div>
         </div>

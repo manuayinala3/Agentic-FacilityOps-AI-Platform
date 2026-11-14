@@ -28,7 +28,9 @@ import {
   getEnergyHeatmap,
   getEnergyRecommendations,
   getLiveReading,
+  getPortfolioBenchmark,
   getPreviousWeekComparison,
+  getRealTelemetryChartStream,
   getSummaryKpis,
   getTelemetryHistory,
   initEnergyEngineTables,
@@ -87,6 +89,20 @@ async function startServer() {
       return;
     }
     res.json({ live_reading: reading });
+  });
+
+  app.get('/api/energy/stream', (req, res) => {
+    const facilityId =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : 'FAC-001';
+    res.json(getRealTelemetryChartStream(facilityId));
+  });
+
+  app.get('/api/energy/portfolio-benchmark', (_req, res) => {
+    res.json(getPortfolioBenchmark());
   });
 
   app.get('/api/energy/history', (req, res) => {

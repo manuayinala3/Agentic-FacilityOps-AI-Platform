@@ -114,7 +114,7 @@ export function RowThreeOperations() {
         title: `Afternoon Chiller Power Saving Tip (${activeBuildingMeta.shortName})`,
         severity: 'Medium',
         system: 'HVAC',
-        metricBadge: `Save $${savingPerDay}/day`,
+        metricBadge: `Save ₹${savingPerDay.toLocaleString('en-IN')}/day`,
         description: `Lower ${activeBuildingMeta.shortName} cooling power by 12% from 2 PM to 4 PM when electricity costs the most.`,
         timestamp: '14:00–16:00',
         kind: 'power_tip',
@@ -221,11 +221,11 @@ export function RowThreeOperations() {
       payloadType: 'ALERT',
       severity: 'HIGH',
       subject: `Energy Saving Tip: Lower Cooling Power (-12%) — ${activeBuildingMeta.shortName}`,
-      summaryText: `Lowering cooling power in ${activeBuildingMeta.label} by 12% between 2 PM and 4 PM (when electricity rates are highest) will save $${savingPerDay} per day.`,
+      summaryText: `Lowering cooling power in ${activeBuildingMeta.label} by 12% between 2 PM and 4 PM (when electricity rates are highest) will save ₹${savingPerDay.toLocaleString('en-IN')} per day.`,
       kpis: [
         { label: 'Building', value: activeBuildingMeta.shortName },
         { label: 'Power Cut', value: '-12%' },
-        { label: 'Daily Savings', value: `$${savingPerDay} / day` },
+        { label: 'Daily Savings', value: `₹${savingPerDay.toLocaleString('en-IN')} / day` },
         { label: 'Room Target', value: `${hvacSetpoint.toFixed(1)}°C` },
       ],
       recommendations: [
