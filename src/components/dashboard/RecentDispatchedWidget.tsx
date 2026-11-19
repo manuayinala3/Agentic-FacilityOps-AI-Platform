@@ -100,7 +100,7 @@ export function RecentDispatchedWidget() {
                         <XCircle className="w-3 h-3" />
                       )}
                       {log.status === 'SENT' ? 'Sent' : 'Failed'} ·{' '}
-                      {log.delivery_mode === 'SANDBOX' ? 'Test Mode' : 'Email'}
+                      {log.delivery_mode === 'SANDBOX' ? 'Test Mode' : 'Gmail SMTP'}
                     </span>
                   </td>
                 </tr>

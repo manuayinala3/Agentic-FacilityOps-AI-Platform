@@ -51,6 +51,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+try:
+    from backend.milestone2.routes import register_maintenance_routes
+    register_maintenance_routes(app)
+except Exception as m2_err:
+    print(f"Milestone 2 router registration skipped: {m2_err}")
+
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 
 @app.get("/")

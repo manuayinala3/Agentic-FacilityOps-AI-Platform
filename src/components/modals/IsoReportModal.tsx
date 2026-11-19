@@ -18,7 +18,6 @@ import {
 import type {
   CompiledReportData,
   DateRangePreset,
-  NotificationLogRecord,
   ReportDocumentFormat,
 } from '../../types/operations';
 
@@ -55,7 +54,7 @@ export function IsoReportModal() {
     liveElectricityKwh,
     livePeakKw,
     showToast,
-    refreshOperationsData,
+    requestEmailConfirmation,
   } = useEnergyDashboard();
 
   const reportType = ENERGY_REPORT_META.id;
@@ -196,36 +195,43 @@ export function IsoReportModal() {
   const handleSendEmail = async () => {
     setEmailing(true);
     try {
-      const res = await fetch('/api/reports/email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const slug = `${reportType.toLowerCase()}-${facilityId.toLowerCase()}-${dateRange.toLowerCase()}.${format}`;
+      const explicitId =
+        selectedHeadId !== 'auto' ? Number(selectedHeadId) : undefined;
+      await requestEmailConfirmation({
+        kind: 'REPORT',
+        facilityId,
+        departmentType: activeMeta.dept,
+        payloadType: 'REPORT',
+        subject: preview
+          ? `${preview.title} — ${preview.facilityName} (${preview.periodLabel})`
+          : `${activeMeta.label} — ${selectedProfile.shortName}`,
+        summaryText:
+          preview?.executiveSummary ||
+          `Attached is the ${activeMeta.label} (${format.toUpperCase()}) for ${selectedProfile.label}.`,
+        severity: 'INFO',
+        kpis: preview?.kpis.map((k) => ({ label: k.label, value: k.value })),
+        recommendations: preview?.recommendations,
+        attachmentLabel: slug,
+        explicitHeadId: explicitId,
+        defaultHeadIds: explicitId ? [explicitId] : undefined,
+        reportBody: {
           reportType,
           facilityId,
           dateRange,
           customStart,
           customEnd,
           format,
-          explicitHeadId: selectedHeadId !== 'auto' ? Number(selectedHeadId) : undefined,
+          explicitHeadId: explicitId,
           liveOverrides: {
             anomalyResolved: facilityId === 'FAC-001' ? anomalyResolved : false,
             hvacSetpoint,
             electricityKwh: reportElectricityKwh,
             peakKw: reportPeakKw,
           },
-        }),
+        },
+        toastPrefix: activeMeta.label,
       });
-      const data = (await res.json()) as { log?: NotificationLogRecord; error?: string };
-      if (!res.ok || !data.log) {
-        throw new Error(data.error || 'Failed to email report.');
-      }
-      await refreshOperationsData();
-      const modeText = data.log.delivery_mode === 'SANDBOX' ? 'Test Mode' : 'Sent';
-      showToast(
-        `${activeMeta.label} emailed to ${data.log.recipient_email} (${modeText})`
-      );
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not send the email', true);
     } finally {
       setEmailing(false);
     }

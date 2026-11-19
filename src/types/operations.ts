@@ -54,6 +54,15 @@ export interface NotificationLogRecord {
   sent_at: string;
 }
 
+export interface SmtpStatusInfo {
+  configured: boolean;
+  host: string;
+  port: number;
+  user: string;
+  senderEmail: string;
+  missingVars: string[];
+}
+
 export interface ReportKpiBadge {
   label: string;
   value: string;

@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -18,6 +19,7 @@ import type {
   FacilityRecord,
   NotificationLogRecord,
   PayloadType,
+  SmtpStatusInfo,
 } from '../types/operations';
 
 export type BuildingId = 'FAC-001' | 'FAC-002' | 'FAC-003';
@@ -190,7 +192,14 @@ export interface RealTelemetryPointClient {
   anomaly_type: string | null;
 }
 
+export type MilestoneTab = 'M1' | 'M2';
+export type MaintenanceBuildingScope = 'ALL' | BuildingId;
+
 interface EnergyDashboardContextValue {
+  activeMilestone: MilestoneTab;
+  setActiveMilestone: (m: MilestoneTab) => void;
+  maintenanceBuildingId: MaintenanceBuildingScope;
+  setMaintenanceBuildingId: (scope: MaintenanceBuildingScope) => void;
   themeMode: 'light' | 'dark';
   setThemeMode: (mode: 'light' | 'dark') => void;
   activeBuildingId: BuildingId;
@@ -269,6 +278,17 @@ interface EnergyDashboardContextValue {
   openDeptDirectory: (tab?: 'directory' | 'logs') => void;
   closeDeptDirectory: () => void;
   refreshOperationsData: () => Promise<void>;
+  smtpStatus: SmtpStatusInfo | null;
+  refreshSmtpStatus: () => Promise<void>;
+  pendingEmailDraft: PendingEmailDraft | null;
+  sendingConfirmedEmail: boolean;
+  requestEmailConfirmation: (draft: PendingEmailDraft) => Promise<NotificationLogRecord | null>;
+  cancelEmailConfirmation: () => void;
+  confirmAndSendEmail: (overrides: {
+    subject: string;
+    summaryText: string;
+    recipientHeadIds: number[];
+  }) => Promise<void>;
   escalateViaEmail: (payload: {
     facilityId?: string;
     departmentType: DepartmentType;
@@ -296,11 +316,40 @@ interface EnergyDashboardContextValue {
   reseedTelemetryData: () => Promise<void>;
 }
 
+export interface PendingEmailDraft {
+  kind: 'DISPATCH' | 'REPORT' | 'TEST';
+  facilityId: string;
+  departmentType: DepartmentType;
+  payloadType: PayloadType;
+  subject: string;
+  summaryText: string;
+  severity?: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO';
+  kpis?: { label: string; value: string }[];
+  recommendations?: string[];
+  maintenanceDetails?: {
+    asset_id: string;
+    asset_name: string;
+    issue_type: string;
+    maintenance_date: string;
+    severity: string;
+    work_order_no?: string;
+  };
+  attachmentLabel?: string;
+  defaultHeadIds?: number[];
+  explicitHeadId?: number;
+  testHeadId?: number;
+  reportBody?: Record<string, unknown>;
+  toastPrefix?: string;
+}
+
 const EnergyDashboardContext = createContext<EnergyDashboardContextValue | null>(null);
 
 export function EnergyDashboardProvider({ children }: { children: React.ReactNode }) {
+  const [activeMilestone, setActiveMilestone] = useState<MilestoneTab>('M1');
   const [themeMode, setThemeModeState] = useState<'light' | 'dark'>('light');
   const [activeBuildingId, setActiveBuildingIdState] = useState<BuildingId>('FAC-001');
+  const [maintenanceBuildingId, setMaintenanceBuildingIdState] =
+    useState<MaintenanceBuildingScope>('ALL');
   const [liveTickCount, setLiveTickCount] = useState<number>(0);
   const [secondsSinceUpdate, setSecondsSinceUpdate] = useState<number>(0);
 
@@ -351,6 +400,10 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
   const [notificationLogs, setNotificationLogs] = useState<NotificationLogRecord[]>([]);
   const [deptDirectoryOpen, setDeptDirectoryOpen] = useState<boolean>(false);
   const [deptDirectoryTab, setDeptDirectoryTab] = useState<'directory' | 'logs'>('directory');
+  const [smtpStatus, setSmtpStatus] = useState<SmtpStatusInfo | null>(null);
+  const [pendingEmailDraft, setPendingEmailDraft] = useState<PendingEmailDraft | null>(null);
+  const [sendingConfirmedEmail, setSendingConfirmedEmail] = useState<boolean>(false);
+  const emailDraftResolverRef = useRef<((log: NotificationLogRecord | null) => void) | null>(null);
 
   const [benchmarkResult, setBenchmarkResult] = useState<BenchmarkState>({
     accuracyPct: 98.22,
@@ -578,9 +631,22 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
     }
   }, []);
 
+  const refreshSmtpStatus = useCallback(async () => {
+    try {
+      const res = await fetch('/api/notifications/smtp-status');
+      if (res.ok) {
+        const data = (await res.json()) as SmtpStatusInfo;
+        setSmtpStatus(data);
+      }
+    } catch {
+      // ignore transient startup polling error
+    }
+  }, []);
+
   useEffect(() => {
     void refreshOperationsData();
-  }, [refreshOperationsData]);
+    void refreshSmtpStatus();
+  }, [refreshOperationsData, refreshSmtpStatus]);
 
   useEffect(() => {
     let cancelled = false;
@@ -748,8 +814,23 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
   const setActiveBuildingId = useCallback(
     (id: BuildingId) => {
       setActiveBuildingIdState(id);
+      setMaintenanceBuildingIdState(id);
       const profile = BUILDING_PROFILES[id];
       showToast(`Switched dashboard to ${profile.label}`);
+    },
+    [showToast]
+  );
+
+  const setMaintenanceBuildingId = useCallback(
+    (scope: MaintenanceBuildingScope) => {
+      setMaintenanceBuildingIdState(scope);
+      if (scope === 'ALL') {
+        showToast('Switched Predictive Maintenance to All Buildings (Campus Portfolio)');
+      } else {
+        setActiveBuildingIdState(scope);
+        const profile = BUILDING_PROFILES[scope];
+        showToast(`Switched dashboard to ${profile.label}`);
+      }
     },
     [showToast]
   );
@@ -762,6 +843,121 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
   const closeDeptDirectory = useCallback(() => {
     setDeptDirectoryOpen(false);
   }, []);
+
+  const cancelEmailConfirmation = useCallback(() => {
+    if (sendingConfirmedEmail) return;
+    setPendingEmailDraft(null);
+    const resolve = emailDraftResolverRef.current;
+    emailDraftResolverRef.current = null;
+    if (resolve) resolve(null);
+  }, [sendingConfirmedEmail]);
+
+  const requestEmailConfirmation = useCallback((draft: PendingEmailDraft) => {
+    if (emailDraftResolverRef.current) {
+      emailDraftResolverRef.current(null);
+      emailDraftResolverRef.current = null;
+    }
+    void refreshSmtpStatus();
+    return new Promise<NotificationLogRecord | null>((resolve) => {
+      emailDraftResolverRef.current = resolve;
+      setPendingEmailDraft(draft);
+    });
+  }, [refreshSmtpStatus]);
+
+  const confirmAndSendEmail = useCallback(
+    async (overrides: {
+      subject: string;
+      summaryText: string;
+      recipientHeadIds: number[];
+    }) => {
+      if (!pendingEmailDraft || sendingConfirmedEmail) return;
+      if (overrides.recipientHeadIds.length === 0) {
+        showToast('Select at least one Manager Mails recipient.', true);
+        return;
+      }
+
+      setSendingConfirmedEmail(true);
+      try {
+        let endpoint = '/api/notifications/dispatch';
+        let body: Record<string, unknown> = {
+          facilityId: pendingEmailDraft.facilityId,
+          departmentType: pendingEmailDraft.departmentType,
+          payloadType: pendingEmailDraft.payloadType,
+          subject: overrides.subject.trim() || pendingEmailDraft.subject,
+          summaryText: overrides.summaryText.trim() || pendingEmailDraft.summaryText,
+          severity: pendingEmailDraft.severity,
+          kpis: pendingEmailDraft.kpis,
+          recommendations: pendingEmailDraft.recommendations,
+          maintenanceDetails: pendingEmailDraft.maintenanceDetails,
+          recipientHeadIds: overrides.recipientHeadIds,
+        };
+
+        if (pendingEmailDraft.kind === 'TEST' && pendingEmailDraft.testHeadId) {
+          endpoint = `/api/department-heads/${pendingEmailDraft.testHeadId}/test-email`;
+          body = {
+            recipientHeadIds: overrides.recipientHeadIds,
+            subject: overrides.subject.trim() || pendingEmailDraft.subject,
+            summaryText: overrides.summaryText.trim() || pendingEmailDraft.summaryText,
+          };
+        } else if (pendingEmailDraft.kind === 'REPORT' && pendingEmailDraft.reportBody) {
+          endpoint = '/api/reports/email';
+          body = {
+            ...pendingEmailDraft.reportBody,
+            recipientHeadIds: overrides.recipientHeadIds,
+            customSubject: overrides.subject.trim() || pendingEmailDraft.subject,
+            customSummary: overrides.summaryText.trim() || pendingEmailDraft.summaryText,
+          };
+        }
+
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const data = (await res.json()) as {
+          log?: NotificationLogRecord;
+          logs?: NotificationLogRecord[];
+          sentCount?: number;
+          failedCount?: number;
+          senderEmail?: string;
+          error?: string;
+        };
+
+        if (!res.ok || !data.log) {
+          throw new Error(data.error || 'Email dispatch failed');
+        }
+
+        const newLogs = Array.isArray(data.logs) && data.logs.length > 0 ? data.logs : [data.log];
+        setNotificationLogs((prev) => [...newLogs, ...prev].slice(0, 30));
+        void refreshOperationsData();
+
+        const prefix = pendingEmailDraft.toastPrefix || 'Email';
+        const sentCount = data.sentCount ?? newLogs.length;
+        const recipientSummary =
+          sentCount > 1
+            ? `${sentCount} managers`
+            : data.log.recipient_email;
+        showToast(
+          `${prefix} sent from ${data.senderEmail || 'manuayinala312612@gmail.com'} to ${recipientSummary}`
+        );
+
+        const resolve = emailDraftResolverRef.current;
+        emailDraftResolverRef.current = null;
+        setPendingEmailDraft(null);
+        if (resolve) resolve(data.log);
+      } catch (err) {
+        showToast(
+          err instanceof Error
+            ? err.message
+            : 'Could not send email via Gmail SMTP.',
+          true
+        );
+      } finally {
+        setSendingConfirmedEmail(false);
+      }
+    },
+    [pendingEmailDraft, refreshOperationsData, sendingConfirmedEmail, showToast]
+  );
 
   const escalateViaEmail = useCallback(
     async (payload: {
@@ -783,35 +979,21 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
       };
       toastPrefix?: string;
     }) => {
-      try {
-        const res = await fetch('/api/notifications/dispatch', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            facilityId: payload.facilityId || activeBuildingId,
-            ...payload,
-          }),
-        });
-        const data = (await res.json()) as { log?: NotificationLogRecord; error?: string };
-        if (!res.ok || !data.log) {
-          throw new Error(data.error || 'Email dispatch failed');
-        }
-        setNotificationLogs((prev) => [data.log!, ...prev].slice(0, 30));
-        const prefix = payload.toastPrefix || 'Email update';
-        const modeLabel = data.log.delivery_mode === 'SANDBOX' ? 'Test Mode' : 'Sent';
-        showToast(`${prefix} sent to ${data.log.recipient_email} (${modeLabel})`);
-        return data.log;
-      } catch (err) {
-        showToast(
-          err instanceof Error
-            ? err.message
-            : 'Could not send email. Please check the contact list.',
-          true
-        );
-        return null;
-      }
+      return requestEmailConfirmation({
+        kind: 'DISPATCH',
+        facilityId: payload.facilityId || activeBuildingId,
+        departmentType: payload.departmentType,
+        payloadType: payload.payloadType,
+        subject: payload.subject,
+        summaryText: payload.summaryText,
+        severity: payload.severity || 'HIGH',
+        kpis: payload.kpis,
+        recommendations: payload.recommendations,
+        maintenanceDetails: payload.maintenanceDetails,
+        toastPrefix: payload.toastPrefix,
+      });
     },
-    [activeBuildingId, showToast]
+    [activeBuildingId, requestEmailConfirmation]
   );
 
   const setThemeMode = useCallback(
@@ -1164,6 +1346,10 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
   return (
     <EnergyDashboardContext.Provider
       value={{
+        activeMilestone,
+        setActiveMilestone,
+        maintenanceBuildingId,
+        setMaintenanceBuildingId,
         themeMode,
         setThemeMode,
         activeBuildingId,
@@ -1240,6 +1426,13 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
         openDeptDirectory,
         closeDeptDirectory,
         refreshOperationsData,
+        smtpStatus,
+        refreshSmtpStatus,
+        pendingEmailDraft,
+        sendingConfirmedEmail,
+        requestEmailConfirmation,
+        cancelEmailConfirmation,
+        confirmAndSendEmail,
         escalateViaEmail,
         benchmarkResult,
         isBenchmarking,

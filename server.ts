@@ -16,9 +16,11 @@ import {
   VALID_DEPARTMENT_TYPES,
 } from './src/server/db.ts';
 import {
-  dispatchNotification,
+  dispatchNotificationBatch,
+  getSmtpStatus,
   type MaintenanceDetailPayload,
   sendTestEmailToHead,
+  verifySmtpConnection,
 } from './src/server/emailService.ts';
 import {
   detectEnergyAnomalies,
@@ -47,7 +49,30 @@ import {
   generatePdfBuffer,
   getDepartmentForReportType,
 } from './src/server/reportGenerator.ts';
+import {
+  createWorkOrder,
+  dispatchWorkOrder,
+  getAssetDiagnostics,
+  getFleetSummary,
+  getMaintenanceAsset,
+  getMaintenanceKpis,
+  getPipelineMetrics,
+  getSensorHistory,
+  getWorkOrder,
+  initMaintenanceTables,
+  listMaintenanceAssets,
+  listWorkOrders,
+  refreshHealthScores,
+  retrainBaselineModel,
+  simulateFacilityTelemetry,
+  updateMaintenanceAsset,
+} from './src/server/maintenanceEngine.ts';
 import type { TelemetrySnapshotPayload } from './src/types/facility.ts';
+import type {
+  HealthTier,
+  WorkOrderSeverity,
+  WorkOrderStatus,
+} from './src/types/maintenance.ts';
 import type {
   DateRangePreset,
   DepartmentType,
@@ -62,6 +87,7 @@ const __dirname = path.dirname(__filename);
 async function startServer() {
   initDatabase();
   initEnergyEngineTables();
+  initMaintenanceTables();
 
   const app = express();
   app.use(express.json({ limit: '2mb' }));
@@ -274,6 +300,220 @@ async function startServer() {
     res.send(csvData);
   });
 
+  // Predictive Maintenance & Asset Intelligence APIs (Milestone 2)
+  app.get('/api/m2/kpis', (req, res) => {
+    const facilityId =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : 'FAC-001';
+    res.json(getMaintenanceKpis(facilityId));
+  });
+
+  app.get('/api/m2/fleet', (req, res) => {
+    const facilityId =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : 'FAC-001';
+    res.json(getFleetSummary(facilityId));
+  });
+
+  app.get('/api/m2/pipeline', (_req, res) => {
+    res.json(getPipelineMetrics());
+  });
+
+  app.get('/api/m2/assets', (req, res) => {
+    const facilityId =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : 'FAC-001';
+    const healthTier =
+      typeof req.query.health_tier === 'string' && req.query.health_tier !== 'ALL'
+        ? (req.query.health_tier as HealthTier)
+        : undefined;
+    const assets = listMaintenanceAssets(facilityId, healthTier);
+    res.json({ facility_id: facilityId, count: assets.length, assets });
+  });
+
+  app.get('/api/m2/assets/:assetId', (req, res) => {
+    const asset = getMaintenanceAsset(req.params.assetId);
+    if (!asset) {
+      res.status(404).json({ error: `Asset ${req.params.assetId} not found.` });
+      return;
+    }
+    res.json({ asset });
+  });
+
+  app.patch('/api/m2/assets/:assetId', (req, res) => {
+    const updated = updateMaintenanceAsset(req.params.assetId, req.body || {});
+    if (!updated) {
+      res.status(404).json({ error: `Asset ${req.params.assetId} not found.` });
+      return;
+    }
+    res.json({ status: 'updated', asset: updated });
+  });
+
+  app.get('/api/m2/assets/:assetId/diagnostics', (req, res) => {
+    const report = getAssetDiagnostics(req.params.assetId);
+    if (!report) {
+      res.status(404).json({ error: `Asset ${req.params.assetId} not found.` });
+      return;
+    }
+    res.json(report);
+  });
+
+  app.get('/api/m2/assets/:assetId/history', (req, res) => {
+    const asset = getMaintenanceAsset(req.params.assetId);
+    if (!asset) {
+      res.status(404).json({ error: `Asset ${req.params.assetId} not found.` });
+      return;
+    }
+    const limit = Math.min(Number(req.query.limit) || 336, 1000);
+    const readings = getSensorHistory(req.params.assetId, limit);
+    res.json({ asset_id: asset.asset_id, count: readings.length, readings });
+  });
+
+  app.get('/api/m2/work-orders', (req, res) => {
+    const facilityId =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : 'FAC-001';
+    const status =
+      typeof req.query.status === 'string' && req.query.status !== 'ALL'
+        ? (req.query.status as WorkOrderStatus)
+        : undefined;
+    const workOrders = listWorkOrders(facilityId, status);
+    res.json({ facility_id: facilityId, count: workOrders.length, work_orders: workOrders });
+  });
+
+  app.get('/api/m2/work-orders/:workOrderNo', (req, res) => {
+    const wo = getWorkOrder(req.params.workOrderNo);
+    if (!wo) {
+      res.status(404).json({ error: `Work order ${req.params.workOrderNo} not found.` });
+      return;
+    }
+    res.json({ work_order: wo });
+  });
+
+  app.post('/api/m2/work-orders', (req, res) => {
+    try {
+      const body = (req.body || {}) as {
+        asset_id?: string;
+        issue_type?: string;
+        severity?: WorkOrderSeverity;
+        maintenance_date?: string;
+        assigned_technician?: string;
+        estimated_cost_inr?: number;
+        downtime_avoided_hours?: number;
+        predicted_failure_window?: string;
+      };
+      if (!body.asset_id || !body.issue_type?.trim() || !body.maintenance_date) {
+        res.status(400).json({
+          error: 'asset_id, issue_type, and maintenance_date are required.',
+        });
+        return;
+      }
+      const workOrder = createWorkOrder({
+        asset_id: body.asset_id,
+        issue_type: body.issue_type.trim(),
+        severity: body.severity || 'HIGH',
+        maintenance_date: body.maintenance_date,
+        assigned_technician: body.assigned_technician,
+        estimated_cost_inr:
+          typeof body.estimated_cost_inr === 'number' ? body.estimated_cost_inr : undefined,
+        downtime_avoided_hours:
+          typeof body.downtime_avoided_hours === 'number'
+            ? body.downtime_avoided_hours
+            : undefined,
+        predicted_failure_window: body.predicted_failure_window,
+      });
+      res.status(201).json({ status: 'created', work_order: workOrder });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'Failed to create work order.',
+      });
+    }
+  });
+
+  app.post('/api/m2/work-orders/dispatch', (req, res) => {
+    const body = (req.body || {}) as {
+      work_order_no?: string;
+      new_status?: WorkOrderStatus;
+      assigned_technician?: string;
+    };
+    if (!body.work_order_no || !body.new_status) {
+      res.status(400).json({ error: 'work_order_no and new_status are required.' });
+      return;
+    }
+    const updated = dispatchWorkOrder(
+      body.work_order_no,
+      body.new_status,
+      body.assigned_technician
+    );
+    if (!updated) {
+      res.status(404).json({ error: `Work order ${body.work_order_no} not found.` });
+      return;
+    }
+    res.json({ status: 'dispatched', work_order: updated });
+  });
+
+  app.post('/api/m2/refresh-health', (req, res) => {
+    const body = (req.body || {}) as { facility_id?: string; facilityId?: string };
+    const facilityId =
+      body.facility_id ||
+      body.facilityId ||
+      (typeof req.query.facility_id === 'string' ? req.query.facility_id : 'FAC-001');
+    const refreshed = refreshHealthScores(facilityId);
+    res.json({
+      status: 'refreshed',
+      facility_id: facilityId,
+      assets_evaluated: refreshed.length,
+      assets: refreshed,
+      kpis: getMaintenanceKpis(facilityId),
+    });
+  });
+
+  app.post('/api/m2/simulate', (req, res) => {
+    const body = (req.body || {}) as {
+      facility_id?: string;
+      facilityId?: string;
+      days?: number;
+    };
+    const facilityId =
+      body.facility_id ||
+      body.facilityId ||
+      (typeof req.query.facility_id === 'string' ? req.query.facility_id : 'FAC-001');
+    const days = Math.min(30, Math.max(1, Number(body.days || req.query.days) || 14));
+    const simResult = simulateFacilityTelemetry(facilityId, days);
+    const pipeline = retrainBaselineModel(facilityId);
+    res.json({
+      status: 'simulated',
+      ...simResult,
+      pipeline_metrics: pipeline,
+    });
+  });
+
+  app.post('/api/m2/retrain', (req, res) => {
+    const body = (req.body || {}) as { facility_id?: string; facilityId?: string };
+    const facilityId =
+      body.facility_id ||
+      body.facilityId ||
+      (typeof req.query.facility_id === 'string' ? req.query.facility_id : 'FAC-001');
+    const pipeline = retrainBaselineModel(facilityId);
+    res.json({
+      status: 'retrained',
+      facility_id: facilityId,
+      pipeline_metrics: pipeline,
+    });
+  });
+
   app.get('/api/operations/feed', (req, res) => {
     const facilityId =
       typeof req.query.facilityId === 'string' && req.query.facilityId
@@ -418,8 +658,23 @@ async function startServer() {
         res.status(400).json({ error: 'Invalid headId.' });
         return;
       }
-      const log = await sendTestEmailToHead(headId);
-      res.json({ log });
+      const { recipientHeadIds, subject, summaryText } = (req.body || {}) as {
+        recipientHeadIds?: number[];
+        subject?: string;
+        summaryText?: string;
+      };
+      const result = await sendTestEmailToHead(headId, {
+        recipientHeadIds,
+        subject,
+        summaryText,
+      });
+      res.json({
+        log: result.primaryLog,
+        logs: result.logs,
+        sentCount: result.sentCount,
+        failedCount: result.failedCount,
+        senderEmail: result.senderEmail,
+      });
     } catch (err) {
       res.status(400).json({
         error: err instanceof Error ? err.message : 'Failed to dispatch test email.',
@@ -540,6 +795,9 @@ async function startServer() {
         customEnd,
         format,
         explicitHeadId,
+        recipientHeadIds,
+        customSubject,
+        customSummary,
         liveOverrides,
       } = req.body as {
         reportType?: ReportType;
@@ -549,6 +807,9 @@ async function startServer() {
         customEnd?: string;
         format?: ReportDocumentFormat;
         explicitHeadId?: number;
+        recipientHeadIds?: number[];
+        customSubject?: string;
+        customSummary?: string;
         liveOverrides?: {
           anomalyResolved?: boolean;
           hvacSetpoint?: number;
@@ -594,24 +855,50 @@ async function startServer() {
       }
 
       const targetDepartment = getDepartmentForReportType(resolvedType);
-      const log = await dispatchNotification({
+      const result = await dispatchNotificationBatch({
         facilityId: resolvedFacId,
         departmentType: targetDepartment,
         payloadType: 'REPORT',
-        subject: `${report.title} — ${report.facilityName} (${report.periodLabel})`,
-        summaryText: report.executiveSummary,
+        subject:
+          customSubject?.trim() ||
+          `${report.title} — ${report.facilityName} (${report.periodLabel})`,
+        summaryText: customSummary?.trim() || report.executiveSummary,
         severity: 'INFO',
         kpis: report.kpis.map((k) => ({ label: k.label, value: k.value })),
         recommendations: report.recommendations,
         explicitHeadId,
+        recipientHeadIds,
         attachment,
-        bypassOptIn: Boolean(explicitHeadId),
+        bypassOptIn: Boolean(explicitHeadId || (recipientHeadIds && recipientHeadIds.length > 0)),
       });
 
-      res.json({ log, report });
+      res.json({
+        log: result.primaryLog,
+        logs: result.logs,
+        sentCount: result.sentCount,
+        failedCount: result.failedCount,
+        senderEmail: result.senderEmail,
+        report,
+      });
     } catch (err) {
       res.status(400).json({
         error: err instanceof Error ? err.message : 'Failed to email facility report.',
+      });
+    }
+  });
+
+  app.get('/api/notifications/smtp-status', (_req, res) => {
+    res.json(getSmtpStatus());
+  });
+
+  app.post('/api/notifications/verify-smtp', async (_req, res) => {
+    try {
+      const info = await verifySmtpConnection();
+      res.json(info);
+    } catch (err) {
+      res.status(400).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'SMTP verification failed.',
       });
     }
   });
@@ -629,6 +916,8 @@ async function startServer() {
         kpis,
         recommendations,
         maintenanceDetails,
+        explicitHeadId,
+        recipientHeadIds,
       } = req.body as {
         facilityId?: string;
         departmentType?: DepartmentType;
@@ -639,6 +928,8 @@ async function startServer() {
         kpis?: { label: string; value: string }[];
         recommendations?: string[];
         maintenanceDetails?: MaintenanceDetailPayload;
+        explicitHeadId?: number;
+        recipientHeadIds?: number[];
       };
 
       if (!departmentType || !VALID_DEPARTMENT_TYPES.includes(departmentType)) {
@@ -646,7 +937,7 @@ async function startServer() {
         return;
       }
 
-      const log = await dispatchNotification({
+      const result = await dispatchNotificationBatch({
         facilityId: facilityId || 'FAC-001',
         departmentType,
         payloadType: payloadType || 'ALERT',
@@ -656,10 +947,18 @@ async function startServer() {
         kpis,
         recommendations,
         maintenanceDetails,
-        bypassOptIn: false,
+        explicitHeadId,
+        recipientHeadIds,
+        bypassOptIn: Boolean(explicitHeadId || (recipientHeadIds && recipientHeadIds.length > 0)),
       });
 
-      res.json({ log });
+      res.json({
+        log: result.primaryLog,
+        logs: result.logs,
+        sentCount: result.sentCount,
+        failedCount: result.failedCount,
+        senderEmail: result.senderEmail,
+      });
     } catch (err) {
       res.status(400).json({
         error: err instanceof Error ? err.message : 'Failed to dispatch notification email.',

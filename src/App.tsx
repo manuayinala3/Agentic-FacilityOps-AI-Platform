@@ -6,34 +6,45 @@ import { RowOneOverview } from './components/dashboard/RowOneOverview';
 import { RowThreeBenchmark } from './components/dashboard/RowThreeBenchmark';
 import { RowThreeOperations } from './components/dashboard/RowThreeOperations';
 import { RowTwoTelemetry } from './components/dashboard/RowTwoTelemetry';
+import { FacilityFloorPlan } from './components/floorplan/FacilityFloorPlan';
 import { AiAnalystDrawer } from './components/modals/AiAnalystDrawer';
 import { DepartmentDirectoryModal } from './components/modals/DepartmentDirectoryModal';
+import { EmailConfirmationModal } from './components/modals/EmailConfirmationModal';
 import { IsoReportModal } from './components/modals/IsoReportModal';
 import { ZoneDrillDownModal } from './components/modals/ZoneDrillDownModal';
 import {
   EnergyDashboardProvider,
   useEnergyDashboard,
 } from './context/EnergyDashboardContext';
+import { MaintenanceDashboardView } from './views/MaintenanceDashboardView';
 
 function DashboardWorkspace() {
-  const { toast } = useEnergyDashboard();
+  const { activeMilestone, toast } = useEnergyDashboard();
 
   return (
     <div className="min-h-screen flex flex-col">
       <DashboardHeader />
 
       <main className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 flex-1">
-        <RowOneOverview />
-        <RowTwoTelemetry />
-        <RowThreeBenchmark />
-        <RowFourAnalytics />
-        <RowThreeOperations />
-        <RecentDispatchedWidget />
+        {activeMilestone === 'M1' ? (
+          <>
+            <RowOneOverview />
+            <RowTwoTelemetry />
+            <RowThreeBenchmark />
+            <RowFourAnalytics />
+            <FacilityFloorPlan defaultOverlay="energy" />
+            <RowThreeOperations />
+            <RecentDispatchedWidget />
+          </>
+        ) : (
+          <MaintenanceDashboardView />
+        )}
       </main>
 
       <ZoneDrillDownModal />
       <IsoReportModal />
       <DepartmentDirectoryModal />
+      <EmailConfirmationModal />
       <AiAnalystDrawer />
 
       {/* Toast Notification */}

@@ -1,10 +1,13 @@
 import {
+  AlertTriangle,
   CheckCircle2,
   Edit3,
   Eye,
+  Loader2,
   Mail,
   Plus,
   Send,
+  ShieldCheck,
   Trash2,
   Users,
   X,
@@ -21,20 +24,24 @@ import type {
 
 const DEPT_OPTIONS: { value: DepartmentType; label: string }[] = [
   { value: 'ENERGY', label: 'Energy Manager' },
+  { value: 'MAINTENANCE', label: 'Maintenance Manager' },
 ];
 
 const DEPT_LABEL_MAP: Record<string, string> = {
   ENERGY: 'Energy',
+  MAINTENANCE: 'Maintenance',
 };
 
 const PAYLOAD_LABEL_MAP: Record<string, string> = {
   ALL: 'All Emails',
-  ALERT: 'Energy Alerts',
-  REPORT: 'Energy Reports',
+  ALERT: 'Alerts',
+  REPORT: 'Reports',
+  MAINTENANCE_TICKET: 'Repair Tickets',
 };
 
 export function DepartmentDirectoryModal() {
   const {
+    activeMilestone,
     deptDirectoryOpen,
     deptDirectoryTab,
     openDeptDirectory,
@@ -43,8 +50,14 @@ export function DepartmentDirectoryModal() {
     departmentHeads,
     notificationLogs,
     refreshOperationsData,
+    smtpStatus,
+    refreshSmtpStatus,
+    requestEmailConfirmation,
     showToast,
   } = useEnergyDashboard();
+
+  const isMaintenanceMode = activeMilestone === 'M2';
+  const activeDept: DepartmentType = isMaintenanceMode ? 'MAINTENANCE' : 'ENERGY';
 
   const [facilityFilter, setFacilityFilter] = useState<string>('ALL');
   const [payloadFilter, setPayloadFilter] = useState<'ALL' | PayloadType>('ALL');
@@ -61,6 +74,11 @@ export function DepartmentDirectoryModal() {
 
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [testingHeadId, setTestingHeadId] = useState<number | null>(null);
+  const [verifyingSmtp, setVerifyingSmtp] = useState<boolean>(false);
+  const [smtpVerifyMessage, setSmtpVerifyMessage] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
   const [inspectedLog, setInspectedLog] = useState<NotificationLogRecord | null>(null);
 
   if (!deptDirectoryOpen) return null;
@@ -68,7 +86,7 @@ export function DepartmentDirectoryModal() {
   const openAddForm = () => {
     setEditingHead(null);
     setFormFacilityId('FAC-001');
-    setFormDept('ENERGY');
+    setFormDept(activeDept);
     setFormName('');
     setFormEmail('');
     setFormRole('');
@@ -160,43 +178,76 @@ export function DepartmentDirectoryModal() {
     }
   };
 
+  const handleVerifySmtp = async () => {
+    setVerifyingSmtp(true);
+    setSmtpVerifyMessage(null);
+    try {
+      const res = await fetch('/api/notifications/verify-smtp', { method: 'POST' });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        senderEmail?: string;
+        host?: string;
+        port?: number;
+        error?: string;
+      };
+      await refreshSmtpStatus();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Gmail SMTP verification failed.');
+      }
+      const msg = `Connected to ${data.host}:${data.port} as ${data.senderEmail}`;
+      setSmtpVerifyMessage({ ok: true, text: msg });
+      showToast(msg);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gmail SMTP verification failed.';
+      setSmtpVerifyMessage({ ok: false, text: msg });
+      showToast(msg, true);
+    } finally {
+      setVerifyingSmtp(false);
+    }
+  };
+
   const handleSendTestEmail = async (head: DepartmentHeadRecord) => {
     setTestingHeadId(head.head_id);
     try {
-      const res = await fetch(`/api/department-heads/${head.head_id}/test-email`, {
-        method: 'POST',
+      await requestEmailConfirmation({
+        kind: 'TEST',
+        facilityId: head.facility_id,
+        departmentType: head.department_type,
+        payloadType: 'ALERT',
+        subject: `Test Email Check — ${head.department_type} Team`,
+        summaryText: `This test confirms that real Gmail alerts, repair tickets, and reports from ${smtpStatus?.senderEmail || 'manuayinala312612@gmail.com'} are working for ${head.head_name} (${head.email_address}).`,
+        severity: 'INFO',
+        kpis: [
+          { label: 'Building', value: head.facility_id },
+          { label: 'Team', value: head.department_type },
+          { label: 'Alert Emails', value: head.notify_on_critical_alerts ? 'On' : 'Off' },
+          { label: 'Report Emails', value: head.auto_send_scheduled_reports ? 'On' : 'Off' },
+        ],
+        testHeadId: head.head_id,
+        defaultHeadIds: [head.head_id],
+        toastPrefix: 'Test email',
       });
-      const data = (await res.json()) as { log?: NotificationLogRecord; error?: string };
-      if (!res.ok || !data.log) {
-        throw new Error(data.error || 'Test email failed');
-      }
-      await refreshOperationsData();
-      showToast(
-        `Test email sent to ${head.email_address} (${
-          data.log.delivery_mode === 'SANDBOX' ? 'Test Mode' : 'Sent'
-        })`
-      );
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Test email failed', true);
     } finally {
       setTestingHeadId(null);
     }
   };
 
-  const energyHeads = departmentHeads.filter((h) => h.department_type === 'ENERGY');
-  const energyLogs = notificationLogs.filter(
-    (l) => l.department_type === 'ENERGY' && l.payload_type !== 'MAINTENANCE_TICKET'
+  const scopedHeads = departmentHeads.filter((h) => h.department_type === activeDept);
+  const scopedLogs = notificationLogs.filter((l) =>
+    isMaintenanceMode
+      ? l.department_type === 'MAINTENANCE' || l.payload_type === 'MAINTENANCE_TICKET'
+      : l.department_type === 'ENERGY' && l.payload_type !== 'MAINTENANCE_TICKET'
   );
 
   const filteredHeads =
     facilityFilter === 'ALL'
-      ? energyHeads
-      : energyHeads.filter((h) => h.facility_id === facilityFilter);
+      ? scopedHeads
+      : scopedHeads.filter((h) => h.facility_id === facilityFilter);
 
   const filteredLogs =
     payloadFilter === 'ALL'
-      ? energyLogs
-      : energyLogs.filter((l) => l.payload_type === payloadFilter);
+      ? scopedLogs
+      : scopedLogs.filter((l) => l.payload_type === payloadFilter);
 
   return (
     <div
@@ -216,10 +267,14 @@ export function DepartmentDirectoryModal() {
             </span>
             <div>
               <h2 className="font-display font-bold text-base text-slateDark dark:text-white">
-                Energy Manager Emails &amp; History
+                {isMaintenanceMode
+                  ? 'Maintenance Team Emails & Ticket History'
+                  : 'Energy Manager Emails & History'}
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Choose who gets energy alert emails and Energy &amp; Power Reports
+                {isMaintenanceMode
+                  ? 'Choose who receives predictive repair ticket alerts and equipment escalations'
+                  : 'Choose who gets energy alert emails and Energy & Power Reports'}
               </p>
             </div>
           </div>
@@ -227,7 +282,7 @@ export function DepartmentDirectoryModal() {
           <button
             type="button"
             onClick={closeDeptDirectory}
-            aria-label="Close energy manager emails window"
+            aria-label="Close team manager emails window"
             className="p-1.5 rounded-lg text-slate-400 hover:text-slateDark dark:hover:text-white hover:bg-slate-100 dark:hover:bg-nocCardElevated cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -246,7 +301,8 @@ export function DepartmentDirectoryModal() {
                   : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slateDark dark:hover:text-white'
               }`}
             >
-              Energy Manager List ({energyHeads.length})
+              {isMaintenanceMode ? 'Maintenance Managers' : 'Energy Manager List'} (
+              {scopedHeads.length})
             </button>
             <button
               type="button"
@@ -257,7 +313,7 @@ export function DepartmentDirectoryModal() {
                   : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slateDark dark:hover:text-white'
               }`}
             >
-              Sent Emails History ({energyLogs.length})
+              Sent Emails History ({scopedLogs.length})
             </button>
           </div>
 
@@ -268,13 +324,70 @@ export function DepartmentDirectoryModal() {
               className="mb-1.5 inline-flex items-center gap-1.5 bg-royalBlue hover:bg-blue-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-xs cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Add Energy Manager</span>
+              <span>
+                {isMaintenanceMode ? 'Add Maintenance Manager' : 'Add Energy Manager'}
+              </span>
             </button>
           )}
         </div>
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
+          {/* Gmail SMTP Sender Status Strip */}
+          <div
+            className={`rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs ${
+              smtpStatus?.configured
+                ? 'border-emerald-200 dark:border-emerald-900 bg-emerald-50/60 dark:bg-emerald-950/25'
+                : 'border-amber-200 dark:border-amber-900 bg-amber-50/70 dark:bg-amber-950/25'
+            }`}
+          >
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex items-center gap-1.5 font-semibold text-slateDark dark:text-white">
+                {smtpStatus?.configured ? (
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                )}
+                <span>
+                  Gmail Sender:{' '}
+                  <span className="font-mono">
+                    {smtpStatus?.senderEmail || 'manuayinala312612@gmail.com'}
+                  </span>
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                {smtpStatus?.configured
+                  ? `Live SMTP configured (${smtpStatus.host}:${smtpStatus.port}). All selected Manager Mails contacts receive real emails.`
+                  : 'Add GMAIL_APP_PASSWORD (or SMTP_PASS) for manuayinala312612@gmail.com in AI Studio Secrets to send real emails.'}
+              </p>
+              {smtpVerifyMessage && (
+                <p
+                  className={`text-[11px] font-medium ${
+                    smtpVerifyMessage.ok
+                      ? 'text-emerald-700 dark:text-emerald-300'
+                      : 'text-rose-700 dark:text-rose-300'
+                  }`}
+                >
+                  {smtpVerifyMessage.text}
+                </p>
+              )}
+            </div>
+
+            <button
+              type="button"
+              disabled={verifyingSmtp}
+              onClick={() => void handleVerifySmtp()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCard hover:bg-slate-50 dark:hover:bg-slate-800 text-[11px] font-semibold text-slateDark dark:text-white cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+            >
+              {verifyingSmtp ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Mail className="w-3.5 h-3.5 text-royalBlue dark:text-blue-400" />
+              )}
+              <span>{verifyingSmtp ? 'Testing...' : 'Verify Gmail Connection'}</span>
+            </button>
+          </div>
+
           {deptDirectoryTab === 'directory' ? (
             <>
               {/* Add / Edit Form */}
@@ -536,7 +649,10 @@ export function DepartmentDirectoryModal() {
               {/* Filter Bar */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
-                  {(['ALL', 'ALERT', 'REPORT'] as const).map((pt) => (
+                  {(isMaintenanceMode
+                    ? (['ALL', 'MAINTENANCE_TICKET', 'ALERT'] as const)
+                    : (['ALL', 'ALERT', 'REPORT'] as const)
+                  ).map((pt) => (
                     <button
                       key={pt}
                       type="button"
@@ -615,7 +731,7 @@ export function DepartmentDirectoryModal() {
                               <XCircle className="w-3 h-3" />
                             )}
                             {log.status === 'SENT' ? 'Sent' : 'Failed'} ·{' '}
-                            {log.delivery_mode === 'SANDBOX' ? 'Test Mode' : 'Email'}
+                            {log.delivery_mode === 'SANDBOX' ? 'Test Mode' : 'Gmail SMTP'}
                           </span>
                         </td>
                         <td className="py-2.5 px-3 text-right">
@@ -642,7 +758,7 @@ export function DepartmentDirectoryModal() {
                       <Mail className="w-4 h-4 text-royalBlue" />
                       <span>
                         Email Preview — {inspectedLog.subject} (
-                        {inspectedLog.delivery_mode === 'SANDBOX' ? 'Test Mode' : 'Sent'})
+                        {inspectedLog.delivery_mode === 'SANDBOX' ? 'Test Mode' : 'Gmail SMTP'})
                       </span>
                     </div>
                     <button

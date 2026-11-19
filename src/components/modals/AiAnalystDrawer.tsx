@@ -8,8 +8,15 @@ export const QUICK_ANALYST_PROMPTS = [
   'How can we lower our electricity bill and carbon emissions?',
 ];
 
+export const QUICK_MAINTENANCE_PROMPTS = [
+  'Which assets in this building have the highest vibration or failure risk right now?',
+  'Explain ISO 10816 vibration zones and which units need urgent inspection.',
+  'How much downtime and ₹ cost can we save by prioritizing pending work orders?',
+];
+
 export function AiAnalystDrawer() {
   const {
+    activeMilestone,
     aiDrawerOpen,
     setAiDrawerOpen,
     aiTurns,
@@ -84,12 +91,14 @@ export function AiAnalystDrawer() {
             <div className="space-y-4">
               <div className="rounded-xl border border-purple-200 dark:border-purple-800/70 bg-purple-50/70 dark:bg-purple-950/30 p-4 space-y-1.5">
                 <div className="text-[13px] font-semibold text-slateDark dark:text-white">
-                  Ask anything about electricity, cooling, lights, or savings
+                  {activeMilestone === 'M2'
+                    ? 'Ask anything about equipment health, vibration, or work orders'
+                    : 'Ask anything about electricity, cooling, lights, or savings'}
                 </div>
                 <p className="text-[12px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                  Type any question below to check live electricity and cooling numbers in{' '}
-                  {activeBuildingMeta.shortName} and get simple, clear tips on how to lower your
-                  power bills and carbon emissions.
+                  {activeMilestone === 'M2'
+                    ? `Ask diagnostic questions about chillers, AHUs, pumps, ISO 10816 vibration thresholds, or repair priorities in ${activeBuildingMeta.shortName}.`
+                    : `Type any question below to check live electricity and cooling numbers in ${activeBuildingMeta.shortName} and get simple, clear tips on how to lower your power bills and carbon emissions.`}
                 </p>
               </div>
 
@@ -97,7 +106,10 @@ export function AiAnalystDrawer() {
                 <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                   Quick Questions
                 </div>
-                {QUICK_ANALYST_PROMPTS.map((prompt) => (
+                {(activeMilestone === 'M2'
+                  ? QUICK_MAINTENANCE_PROMPTS
+                  : QUICK_ANALYST_PROMPTS
+                ).map((prompt) => (
                   <button
                     key={prompt}
                     type="button"

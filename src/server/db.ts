@@ -264,6 +264,17 @@ export function initDatabase() {
       now,
       now
     );
+    insertHead.run(
+      'FAC-003',
+      'MAINTENANCE',
+      'Marcus Vance',
+      'marcus.vance@facilityops.io',
+      'Head of Facility Maintenance',
+      1,
+      1,
+      now,
+      now
+    );
   } else {
     const fac3Head = db
       .prepare(`SELECT 1 FROM DEPARTMENT_HEADS WHERE facility_id = 'FAC-003' AND department_type = 'ENERGY'`)
@@ -279,6 +290,26 @@ export function initDatabase() {
         'Elena Rostova',
         'elena.rostova@facilityops.io',
         'Chief Energy Officer',
+        1,
+        1,
+        now,
+        now
+      );
+    }
+    const fac3MaintHead = db
+      .prepare(`SELECT 1 FROM DEPARTMENT_HEADS WHERE facility_id = 'FAC-003' AND department_type = 'MAINTENANCE'`)
+      .get();
+    if (!fac3MaintHead) {
+      db.prepare(
+        `INSERT INTO DEPARTMENT_HEADS
+         (facility_id, department_type, head_name, email_address, role_title, notify_on_critical_alerts, auto_send_scheduled_reports, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        'FAC-003',
+        'MAINTENANCE',
+        'Marcus Vance',
+        'marcus.vance@facilityops.io',
+        'Head of Facility Maintenance',
         1,
         1,
         now,
@@ -747,6 +778,35 @@ export function findDepartmentHeadForRouting(
     )
     .get(departmentType) as Record<string, unknown> | undefined;
   return fallback ? mapHeadRow(fallback) : undefined;
+}
+
+export function findDepartmentHeadsForRouting(
+  facilityId: string,
+  departmentType: DepartmentType
+): DepartmentHeadRecord[] {
+  const exact = db
+    .prepare(
+      'SELECT * FROM DEPARTMENT_HEADS WHERE facility_id = ? AND department_type = ? ORDER BY head_id ASC'
+    )
+    .all(facilityId, departmentType) as Record<string, unknown>[];
+  if (exact.length > 0) return exact.map(mapHeadRow);
+
+  const fallback = db
+    .prepare(
+      'SELECT * FROM DEPARTMENT_HEADS WHERE department_type = ? ORDER BY head_id ASC'
+    )
+    .all(departmentType) as Record<string, unknown>[];
+  return fallback.map(mapHeadRow);
+}
+
+export function getDepartmentHeadsByIds(headIds: number[]): DepartmentHeadRecord[] {
+  const cleanIds = Array.from(new Set(headIds.filter((id) => Number.isInteger(id) && id > 0)));
+  if (cleanIds.length === 0) return [];
+  const placeholders = cleanIds.map(() => '?').join(', ');
+  const rows = db
+    .prepare(`SELECT * FROM DEPARTMENT_HEADS WHERE head_id IN (${placeholders}) ORDER BY head_id ASC`)
+    .all(...cleanIds) as Record<string, unknown>[];
+  return rows.map(mapHeadRow);
 }
 
 export function insertNotificationLog(entry: {
