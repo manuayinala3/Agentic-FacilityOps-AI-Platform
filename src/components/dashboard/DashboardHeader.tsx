@@ -2,9 +2,11 @@ import {
   AlertTriangle,
   Bot,
   Building2,
+  FileSpreadsheet,
   FileText,
   Mail,
   Moon,
+  ShieldCheck,
   Sun,
   Users,
   Wrench,
@@ -34,6 +36,8 @@ export function DashboardHeader() {
     setActiveMilestone,
     maintenanceBuildingId,
     setMaintenanceBuildingId,
+    occupancyBuildingId,
+    setOccupancyBuildingId,
     themeMode,
     setThemeMode,
     activeBuildingId,
@@ -48,7 +52,7 @@ export function DashboardHeader() {
     bannerDismissed,
     dismissAnomalyBanner,
     remediateAnomaly,
-    setReportModalOpen,
+    openReportModal,
     setAiDrawerOpen,
     openDeptDirectory,
     escalateViaEmail,
@@ -134,8 +138,10 @@ export function DashboardHeader() {
                 <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-royalBlue to-tealAccent flex items-center justify-center text-white shadow-sm shrink-0">
                   {activeMilestone === 'M1' ? (
                     <Zap className="w-5 h-5" />
-                  ) : (
+                  ) : activeMilestone === 'M2' ? (
                     <Wrench className="w-5 h-5" />
+                  ) : (
+                    <ShieldCheck className="w-5 h-5" />
                   )}
                 </div>
                 <div>
@@ -145,9 +151,13 @@ export function DashboardHeader() {
                   <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-1 whitespace-nowrap">
                     {activeMilestone === 'M1'
                       ? `${activeBuildingMeta.label} (${activeBuildingId}) · ${activeZone}`
-                      : maintenanceBuildingId === 'ALL'
-                      ? 'All Buildings (FAC-001 – FAC-003) · Predictive Asset & Vibration Monitoring'
-                      : `${activeBuildingMeta.label} (${activeBuildingId}) · Predictive Asset & Vibration Monitoring`}
+                      : activeMilestone === 'M2'
+                      ? maintenanceBuildingId === 'ALL'
+                        ? 'All Buildings (FAC-001 – FAC-003) · Predictive Asset & Vibration Monitoring'
+                        : `${activeBuildingMeta.label} (${activeBuildingId}) · Predictive Asset & Vibration Monitoring`
+                      : occupancyBuildingId === 'ALL'
+                      ? 'All Buildings (FAC-001 – FAC-003) · Occupancy & Security Intelligence'
+                      : `${activeBuildingMeta.label} (${activeBuildingId}) · Occupancy & Security Intelligence`}
                   </p>
                 </div>
               </div>
@@ -155,7 +165,7 @@ export function DashboardHeader() {
               {/* Milestone Switcher Tabs */}
               <nav
                 aria-label="Platform Modules"
-                className="flex items-center bg-slate-100/90 dark:bg-nocCardElevated p-1 rounded-xl border border-slate-200/80 dark:border-nocBorder shrink-0"
+                className="flex items-center bg-slate-100/90 dark:bg-nocCardElevated p-1 rounded-xl border border-slate-200/80 dark:border-nocBorder shrink-0 overflow-x-auto"
               >
                 <button
                   type="button"
@@ -180,6 +190,18 @@ export function DashboardHeader() {
                 >
                   <Wrench className="w-3.5 h-3.5 shrink-0" />
                   <span>Predictive Maintenance</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveMilestone('M3')}
+                  className={
+                    activeMilestone === 'M3'
+                      ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-sm border border-slate-200/70 dark:border-slate-700 whitespace-nowrap shrink-0 transition-all cursor-pointer'
+                      : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slateDark dark:hover:text-white whitespace-nowrap shrink-0 transition-all cursor-pointer'
+                  }
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>Occupancy &amp; Security</span>
                 </button>
               </nav>
             </div>
@@ -227,7 +249,9 @@ export function DashboardHeader() {
                 <span>
                   {activeMilestone === 'M1'
                     ? 'Energy Manager Emails'
-                    : 'Maintenance Team Emails'}
+                    : activeMilestone === 'M2'
+                    ? 'Maintenance Team Emails'
+                    : 'Security & Occupancy Emails'}
                 </span>
               </button>
 
@@ -241,17 +265,25 @@ export function DashboardHeader() {
                 <span>Ask AI Helper</span>
               </button>
 
+              {/* Export CSV */}
+              <button
+                type="button"
+                onClick={() => openReportModal('csv')}
+                className="inline-flex items-center gap-1.5 border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCardElevated hover:bg-slate-50 dark:hover:bg-slate-800 text-slateDark dark:text-white text-xs font-semibold px-3 py-2 rounded-lg shadow-xs transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>Export CSV</span>
+              </button>
+
               {/* Create Report */}
-              {activeMilestone === 'M1' && (
-                <button
-                  type="button"
-                  onClick={() => setReportModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 bg-royalBlue hover:bg-blue-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg shadow-sm transition-all active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>Create Report</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => openReportModal('pdf')}
+                className="inline-flex items-center gap-1.5 bg-royalBlue hover:bg-blue-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg shadow-sm transition-all active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>Create Report</span>
+              </button>
             </div>
           </div>
 
@@ -265,12 +297,18 @@ export function DashboardHeader() {
                 aria-label="Choose Building"
               >
                 <Building2 className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 ml-2 mr-1.5 shrink-0" />
-                {activeMilestone === 'M2' && (
+                {(activeMilestone === 'M2' || activeMilestone === 'M3') && (
                   <button
                     type="button"
-                    onClick={() => setMaintenanceBuildingId('ALL')}
+                    onClick={() =>
+                      activeMilestone === 'M2'
+                        ? setMaintenanceBuildingId('ALL')
+                        : setOccupancyBuildingId('ALL')
+                    }
                     className={
-                      maintenanceBuildingId === 'ALL'
+                      (activeMilestone === 'M2'
+                        ? maintenanceBuildingId === 'ALL'
+                        : occupancyBuildingId === 'ALL')
                         ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-sm border border-slate-200/60 dark:border-slate-700 whitespace-nowrap shrink-0 transition-all cursor-pointer'
                         : 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slateDark dark:hover:text-white whitespace-nowrap shrink-0 transition-all cursor-pointer'
                     }
@@ -282,6 +320,8 @@ export function DashboardHeader() {
                   const isActive =
                     activeMilestone === 'M2'
                       ? maintenanceBuildingId === bldg.id
+                      : activeMilestone === 'M3'
+                      ? occupancyBuildingId === bldg.id
                       : activeBuildingId === bldg.id;
                   return (
                     <button
@@ -290,6 +330,8 @@ export function DashboardHeader() {
                       onClick={() =>
                         activeMilestone === 'M2'
                           ? setMaintenanceBuildingId(bldg.id)
+                          : activeMilestone === 'M3'
+                          ? setOccupancyBuildingId(bldg.id)
                           : setActiveBuildingId(bldg.id)
                       }
                       className={
@@ -331,9 +373,13 @@ export function DashboardHeader() {
                     );
                   })}
                 </nav>
-              ) : (
+              ) : activeMilestone === 'M2' ? (
                 <p className="text-xs text-slate-500 dark:text-slate-400 px-1">
                   ISO 10816 Vibration &amp; Thermal Diagnostics · RUL Failure Prediction · Autonomous Work Orders
+                </p>
+              ) : (
+                <p className="text-xs text-slate-500 dark:text-slate-400 px-1">
+                  Occupancy Heatmaps &amp; Space Analytics · Access Control &amp; CCTV Alerts · Usage Forecasting
                 </p>
               )}
             </div>

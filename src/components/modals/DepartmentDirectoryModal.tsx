@@ -42,6 +42,8 @@ const PAYLOAD_LABEL_MAP: Record<string, string> = {
 export function DepartmentDirectoryModal() {
   const {
     activeMilestone,
+    activeBuildingId,
+    maintenanceBuildingId,
     deptDirectoryOpen,
     deptDirectoryTab,
     openDeptDirectory,
@@ -85,7 +87,11 @@ export function DepartmentDirectoryModal() {
 
   const openAddForm = () => {
     setEditingHead(null);
-    setFormFacilityId('FAC-001');
+    const defaultBuilding =
+      isMaintenanceMode && maintenanceBuildingId !== 'ALL'
+        ? maintenanceBuildingId
+        : activeBuildingId;
+    setFormFacilityId(defaultBuilding);
     setFormDept(activeDept);
     setFormName('');
     setFormEmail('');
@@ -273,7 +279,7 @@ export function DepartmentDirectoryModal() {
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {isMaintenanceMode
-                  ? 'Choose who receives predictive repair ticket alerts and equipment escalations'
+                  ? 'Choose who receives predictive repair tickets, maintenance alerts, and health reports'
                   : 'Choose who gets energy alert emails and Energy & Power Reports'}
               </p>
             </div>
@@ -650,7 +656,7 @@ export function DepartmentDirectoryModal() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   {(isMaintenanceMode
-                    ? (['ALL', 'MAINTENANCE_TICKET', 'ALERT'] as const)
+                    ? (['ALL', 'MAINTENANCE_TICKET', 'REPORT', 'ALERT'] as const)
                     : (['ALL', 'ALERT', 'REPORT'] as const)
                   ).map((pt) => (
                     <button

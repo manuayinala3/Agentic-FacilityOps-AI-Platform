@@ -1,4 +1,6 @@
 import Database from 'better-sqlite3';
+import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import type {
   DepartmentHeadRecord,
@@ -8,11 +10,34 @@ import type {
   PayloadType,
 } from '../types/operations';
 
-const DB_PATH = path.resolve(process.cwd(), 'facilityops.db');
+function openWritableDatabase(): Database.Database {
+  const primaryPath = path.resolve(process.cwd(), 'facilityops.db');
+  try {
+    fs.accessSync(process.cwd(), fs.constants.W_OK);
+    if (fs.existsSync(primaryPath)) {
+      fs.accessSync(primaryPath, fs.constants.W_OK);
+    }
+    const instance = new Database(primaryPath);
+    instance.pragma('journal_mode = WAL');
+    instance.pragma('foreign_keys = ON');
+    return instance;
+  } catch {
+    const fallbackPath = path.join(os.tmpdir(), 'facilityops.db');
+    if (fs.existsSync(primaryPath) && !fs.existsSync(fallbackPath)) {
+      try {
+        fs.copyFileSync(primaryPath, fallbackPath);
+      } catch {
+        // Initialize fresh database in tmpdir if primary cannot be copied
+      }
+    }
+    const instance = new Database(fallbackPath);
+    instance.pragma('journal_mode = WAL');
+    instance.pragma('foreign_keys = ON');
+    return instance;
+  }
+}
 
-export const db = new Database(DB_PATH);
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+export const db = openWritableDatabase();
 
 export const VALID_DEPARTMENT_TYPES: DepartmentType[] = [
   'ENERGY',

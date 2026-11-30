@@ -15,7 +15,49 @@ export type ReportType =
 
 export type DateRangePreset = '24H' | '7D' | '30D' | 'Custom';
 
-export type ReportDocumentFormat = 'pdf' | 'docx' | 'md';
+export type ReportDocumentFormat = 'pdf' | 'docx' | 'md' | 'csv';
+
+export interface TelemetryZoneOption {
+  id: string;
+  label: string;
+  subsystem: string;
+  critical?: boolean;
+}
+
+export const FACILITY_TELEMETRY_ZONES: readonly TelemetryZoneOption[] = [
+  {
+    id: 'HVAC Core',
+    label: 'HVAC Core',
+    subsystem: 'Chiller Plant, AHUs & VAV-B-04',
+    critical: true,
+  },
+  {
+    id: 'Server Room',
+    label: 'Server Room',
+    subsystem: 'IDF Racks, UPS & Precision Cooling',
+    critical: true,
+  },
+  {
+    id: 'Floor 1 Operations',
+    label: 'Floor 1 Operations',
+    subsystem: 'Main Turnstiles, Lobby & North Wing',
+  },
+  {
+    id: 'Floor 2 Engineering',
+    label: 'Floor 2 Engineering',
+    subsystem: 'Zone B Open Offices & Collaboration Bays',
+  },
+  {
+    id: 'East Cleanbench Lab',
+    label: 'East Cleanbench Lab',
+    subsystem: 'HEPA Cleanroom, Fume Hoods & Bench Plugs',
+  },
+  {
+    id: 'Loading Dock & Parking',
+    label: 'Loading Dock & Parking',
+    subsystem: 'EV Fleet Deck, Bay Gate & Perimeter',
+  },
+] as const;
 
 export interface FacilityRecord {
   facility_id: string;
@@ -91,6 +133,12 @@ export interface CompiledReportData {
   kpis: ReportKpiBadge[];
   tables: ReportTableSection[];
   recommendations: string[];
+  selectedZones?: string[];
+  csvRowCount?: number;
+  telemetryCsvPreview?: {
+    headers: string[];
+    rows: string[][];
+  };
 }
 
 export interface MaintenanceAlertItem {

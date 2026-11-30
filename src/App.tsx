@@ -17,6 +17,7 @@ import {
   useEnergyDashboard,
 } from './context/EnergyDashboardContext';
 import { MaintenanceDashboardView } from './views/MaintenanceDashboardView';
+import { OccupancySecurityView } from './views/OccupancySecurityView';
 
 function DashboardWorkspace() {
   const { activeMilestone, toast } = useEnergyDashboard();
@@ -25,7 +26,7 @@ function DashboardWorkspace() {
     <div className="min-h-screen flex flex-col">
       <DashboardHeader />
 
-      <main className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 flex-1">
+      <main className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-4 flex-1">
         {activeMilestone === 'M1' ? (
           <>
             <RowOneOverview />
@@ -36,8 +37,10 @@ function DashboardWorkspace() {
             <RowThreeOperations />
             <RecentDispatchedWidget />
           </>
-        ) : (
+        ) : activeMilestone === 'M2' ? (
           <MaintenanceDashboardView />
+        ) : (
+          <OccupancySecurityView />
         )}
       </main>
 

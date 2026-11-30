@@ -36,6 +36,7 @@ import {
   getSummaryKpis,
   getTelemetryHistory,
   initEnergyEngineTables,
+  normalizeTelemetryZones,
   runAnomalyBenchmark,
   runEnergyAudit,
   seedEnergyDatabase,
@@ -44,6 +45,7 @@ import {
 import { runFacilityAnalystGraph } from './src/server/facilityAgentGraph.ts';
 import {
   compileReportDataWithAi,
+  generateCsvText,
   generateDocxBuffer,
   generateMarkdownText,
   generatePdfBuffer,
@@ -57,6 +59,7 @@ import {
   getMaintenanceAsset,
   getMaintenanceKpis,
   getPipelineMetrics,
+  getPredictiveHealthForecast,
   getSensorHistory,
   getWorkOrder,
   initMaintenanceTables,
@@ -67,12 +70,26 @@ import {
   simulateFacilityTelemetry,
   updateMaintenanceAsset,
 } from './src/server/maintenanceEngine.ts';
+import {
+  createVisitorCheckIn,
+  getOccupancyForecastBenchmark,
+  getOccupancySecurityOverview,
+  initOccupancySecurityTables,
+  optimizeZoneSpaceAndHvac,
+  simulateOccupancySecurityTelemetry,
+  updateSecurityEventWorkflow,
+  updateVisitorStatus,
+} from './src/server/occupancySecurityEngine.ts';
 import type { TelemetrySnapshotPayload } from './src/types/facility.ts';
 import type {
   HealthTier,
   WorkOrderSeverity,
   WorkOrderStatus,
 } from './src/types/maintenance.ts';
+import type {
+  SecurityIncidentStatus,
+  VisitorStatus,
+} from './src/types/occupancySecurity.ts';
 import type {
   DateRangePreset,
   DepartmentType,
@@ -88,6 +105,7 @@ async function startServer() {
   initDatabase();
   initEnergyEngineTables();
   initMaintenanceTables();
+  initOccupancySecurityTables();
 
   const app = express();
   app.use(express.json({ limit: '2mb' }));
@@ -284,6 +302,32 @@ async function startServer() {
     });
   });
 
+  const parseZonesParam = (raw: unknown): string[] => {
+    if (Array.isArray(raw)) {
+      return normalizeTelemetryZones(raw.slice(0, 20).map((item) => String(item ?? '')));
+    }
+    if (typeof raw === 'string' && raw.trim().length > 0) {
+      return normalizeTelemetryZones(raw.split(',').slice(0, 20));
+    }
+    return [];
+  };
+
+  const buildReportSlug = (
+    reportType: string,
+    facilityId: string,
+    dateRange: string,
+    zones?: string[]
+  ): string => {
+    const base = `${reportType.toLowerCase()}-${facilityId.toLowerCase()}-${dateRange.toLowerCase()}`;
+    if (!zones || zones.length === 0) return base;
+    const zoneSlug = zones
+      .map((z) => z.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''))
+      .filter(Boolean)
+      .slice(0, 3)
+      .join('-');
+    return zoneSlug ? `${base}-${zoneSlug}` : base;
+  };
+
   app.get('/api/export/csv', (req, res) => {
     const facilityId =
       typeof req.query.facility_id === 'string'
@@ -291,11 +335,31 @@ async function startServer() {
         : typeof req.query.facilityId === 'string'
         ? req.query.facilityId
         : 'FAC-001';
-    const csvData = exportTelemetryCsv(facilityId);
+    const zones = parseZonesParam(req.query.zones ?? req.query.zone);
+    const dateRange =
+      typeof req.query.dateRange === 'string' ? req.query.dateRange : undefined;
+    const customStart =
+      typeof req.query.customStart === 'string' ? req.query.customStart : undefined;
+    const customEnd =
+      typeof req.query.customEnd === 'string' ? req.query.customEnd : undefined;
+
+    const csvData = exportTelemetryCsv(facilityId, {
+      zones,
+      dateRange,
+      customStart,
+      customEnd,
+    });
+    const zoneSuffix =
+      zones.length > 0
+        ? `_${zones
+            .map((z) => z.toLowerCase().replace(/[^a-z0-9]+/g, '_'))
+            .slice(0, 3)
+            .join('-')}`
+        : '';
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="FacilityOps_Energy_${facilityId}.csv"`
+      `attachment; filename="FacilityOps_Energy_${facilityId}${zoneSuffix}.csv"`
     );
     res.send(csvData);
   });
@@ -319,6 +383,16 @@ async function startServer() {
         ? req.query.facilityId
         : 'FAC-001';
     res.json(getFleetSummary(facilityId));
+  });
+
+  app.get('/api/m2/predictive-health', (req, res) => {
+    const facilityId =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : 'FAC-001';
+    res.json(getPredictiveHealthForecast(facilityId));
   });
 
   app.get('/api/m2/pipeline', (_req, res) => {
@@ -514,6 +588,126 @@ async function startServer() {
     });
   });
 
+  // Occupancy & Security Intelligence APIs (Milestone 3)
+  app.get('/api/m3/overview', (req, res) => {
+    const facilityId =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : 'ALL';
+    res.json(getOccupancySecurityOverview(facilityId));
+  });
+
+  app.get('/api/m3/benchmark', (req, res) => {
+    const facilityId =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : 'ALL';
+    res.json(getOccupancyForecastBenchmark(facilityId));
+  });
+
+  app.post('/api/m3/simulate', (req, res) => {
+    const body = (req.body || {}) as { facility_id?: string; facilityId?: string };
+    const facilityId =
+      body.facility_id ||
+      body.facilityId ||
+      (typeof req.query.facility_id === 'string' ? req.query.facility_id : 'ALL');
+    const result = simulateOccupancySecurityTelemetry(facilityId);
+    res.json({
+      status: 'simulated',
+      facility_id: facilityId,
+      ...result,
+    });
+  });
+
+  app.post('/api/m3/zones/:zoneId/optimize', (req, res) => {
+    const updated = optimizeZoneSpaceAndHvac(req.params.zoneId);
+    if (!updated) {
+      res.status(404).json({ error: `Zone ${req.params.zoneId} not found.` });
+      return;
+    }
+    res.json({ status: 'optimized', zone: updated });
+  });
+
+  app.patch('/api/m3/security-events/:secId', (req, res) => {
+    const secId = Number(req.params.secId);
+    if (!Number.isInteger(secId) || secId <= 0) {
+      res.status(400).json({ error: 'Valid security event ID is required.' });
+      return;
+    }
+    const body = (req.body || {}) as {
+      status?: SecurityIncidentStatus;
+      assigned_officer?: string;
+      investigation_notes?: string;
+    };
+    const validStatuses: SecurityIncidentStatus[] = [
+      'Open',
+      'Investigating',
+      'Escalated',
+      'Resolved',
+    ];
+    if (body.status && !validStatuses.includes(body.status)) {
+      res.status(400).json({ error: 'Invalid security event status.' });
+      return;
+    }
+    const updated = updateSecurityEventWorkflow(secId, body);
+    if (!updated) {
+      res.status(404).json({ error: `Security event ${secId} not found.` });
+      return;
+    }
+    res.json({ status: 'updated', security_event: updated });
+  });
+
+  app.post('/api/m3/visitors', (req, res) => {
+    const body = (req.body || {}) as {
+      facility_id?: string;
+      visitor_name?: string;
+      company?: string;
+      host_name?: string;
+      assigned_zone?: string;
+      expected_out_at?: string;
+    };
+    if (
+      !body.facility_id ||
+      !getFacility(body.facility_id) ||
+      !body.visitor_name?.trim() ||
+      !body.host_name?.trim() ||
+      !body.assigned_zone?.trim()
+    ) {
+      res.status(400).json({
+        error: 'Valid facility_id, visitor_name, host_name, and assigned_zone are required.',
+      });
+      return;
+    }
+    const visitor = createVisitorCheckIn({
+      facility_id: body.facility_id,
+      visitor_name: body.visitor_name,
+      company: body.company || 'External Guest',
+      host_name: body.host_name,
+      assigned_zone: body.assigned_zone,
+      expected_out_at: body.expected_out_at,
+    });
+    res.status(201).json({ status: 'checked_in', visitor });
+  });
+
+  app.patch('/api/m3/visitors/:visitorId', (req, res) => {
+    const body = (req.body || {}) as { status?: VisitorStatus };
+    const validStatuses: VisitorStatus[] = ['Active', 'Escorted', 'Flagged', 'Checked Out'];
+    if (!body.status || !validStatuses.includes(body.status)) {
+      res.status(400).json({ error: 'Valid visitor status is required.' });
+      return;
+    }
+    const updated = updateVisitorStatus(req.params.visitorId, body.status);
+    if (!updated) {
+      res.status(404).json({ error: `Visitor ${req.params.visitorId} not found.` });
+      return;
+    }
+    res.json({ status: 'updated', visitor: updated });
+  });
+
   app.get('/api/operations/feed', (req, res) => {
     const facilityId =
       typeof req.query.facilityId === 'string' && req.query.facilityId
@@ -685,13 +879,14 @@ async function startServer() {
   // Multi-Format Report & Document Generator
   app.post('/api/reports/preview', async (req, res) => {
     try {
-      const { reportType, facilityId, dateRange, customStart, customEnd, liveOverrides } =
+      const { reportType, facilityId, dateRange, customStart, customEnd, zones, liveOverrides } =
         req.body as {
           reportType?: ReportType;
           facilityId?: string;
           dateRange?: DateRangePreset;
           customStart?: string;
           customEnd?: string;
+          zones?: string[];
           liveOverrides?: {
             anomalyResolved?: boolean;
             hvacSetpoint?: number;
@@ -700,12 +895,14 @@ async function startServer() {
           };
         };
 
+      const parsedZones = parseZonesParam(zones);
       const report = await compileReportDataWithAi({
         reportType: reportType || 'ENERGY_SUSTAINABILITY',
         facilityId: facilityId || 'FAC-001',
         dateRange: dateRange || '24H',
         customStart,
         customEnd,
+        zones: parsedZones,
         liveOverrides,
       });
 
@@ -725,6 +922,7 @@ async function startServer() {
         dateRange,
         customStart,
         customEnd,
+        zones,
         format,
         liveOverrides,
       } = req.body as {
@@ -733,6 +931,7 @@ async function startServer() {
         dateRange?: DateRangePreset;
         customStart?: string;
         customEnd?: string;
+        zones?: string[];
         format?: ReportDocumentFormat;
         liveOverrides?: {
           anomalyResolved?: boolean;
@@ -742,17 +941,36 @@ async function startServer() {
         };
       };
 
+      const parsedZones = parseZonesParam(zones);
       const report = await compileReportDataWithAi({
         reportType: reportType || 'ENERGY_SUSTAINABILITY',
         facilityId: facilityId || 'FAC-001',
         dateRange: dateRange || '24H',
         customStart,
         customEnd,
+        zones: parsedZones,
         liveOverrides,
       });
 
       const docFormat = format || 'pdf';
-      const slug = `${report.reportType.toLowerCase()}-${report.facilityId.toLowerCase()}-${report.dateRange.toLowerCase()}`;
+      const slug = buildReportSlug(
+        report.reportType,
+        report.facilityId,
+        report.dateRange,
+        report.selectedZones
+      );
+
+      if (docFormat === 'csv') {
+        const csv = generateCsvText(report, {
+          zones: parsedZones,
+          customStart,
+          customEnd,
+        });
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="${slug}.csv"`);
+        res.send(csv);
+        return;
+      }
 
       if (docFormat === 'docx') {
         const buffer = await generateDocxBuffer(report);
@@ -793,6 +1011,7 @@ async function startServer() {
         dateRange,
         customStart,
         customEnd,
+        zones,
         format,
         explicitHeadId,
         recipientHeadIds,
@@ -805,6 +1024,7 @@ async function startServer() {
         dateRange?: DateRangePreset;
         customStart?: string;
         customEnd?: string;
+        zones?: string[];
         format?: ReportDocumentFormat;
         explicitHeadId?: number;
         recipientHeadIds?: number[];
@@ -820,20 +1040,40 @@ async function startServer() {
 
       const resolvedType = reportType || 'ENERGY_SUSTAINABILITY';
       const resolvedFacId = facilityId || 'FAC-001';
+      const parsedZones = parseZonesParam(zones);
       const report = await compileReportDataWithAi({
         reportType: resolvedType,
         facilityId: resolvedFacId,
         dateRange: dateRange || '24H',
         customStart,
         customEnd,
+        zones: parsedZones,
         liveOverrides,
       });
 
       const docFormat = format || 'pdf';
-      const slug = `${report.reportType.toLowerCase()}-${report.facilityId.toLowerCase()}-${report.dateRange.toLowerCase()}`;
+      const slug = buildReportSlug(
+        report.reportType,
+        report.facilityId,
+        report.dateRange,
+        report.selectedZones
+      );
 
       let attachment: { filename: string; content: Buffer; contentType: string };
-      if (docFormat === 'docx') {
+      if (docFormat === 'csv') {
+        attachment = {
+          filename: `${slug}.csv`,
+          content: Buffer.from(
+            generateCsvText(report, {
+              zones: parsedZones,
+              customStart,
+              customEnd,
+            }),
+            'utf-8'
+          ),
+          contentType: 'text/csv',
+        };
+      } else if (docFormat === 'docx') {
         attachment = {
           filename: `${slug}.docx`,
           content: await generateDocxBuffer(report),

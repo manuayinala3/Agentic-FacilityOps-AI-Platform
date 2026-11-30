@@ -1,7 +1,3 @@
-export type ScreenId = 'overview' | 'agent' | 'forecasting' | 'telemetry' | 'hvac';
-
-export type SiteId = 'all' | 'palo-alto' | 'munich' | 'austin' | 'tokyo';
-
 export type OperationalState =
   | 'Autonomous Nominal'
   | 'Active Optimization'
@@ -15,133 +11,6 @@ export interface SiteSetpoints {
   staticDuctPressurePa: number;
   economizerDamperPct: number;
   peakThrottleActive: boolean;
-}
-
-export interface ChillerUnit {
-  id: string;
-  name: string;
-  tag: string;
-  capacityTons: number;
-  loadPct: number;
-  powerKw: number;
-  cop: number;
-  leavingWaterTempC: number;
-  enteringWaterTempC: number;
-  status: 'Running' | 'Standby' | 'Locked Out';
-}
-
-export interface AhuZone {
-  id: string;
-  name: string;
-  building: string;
-  supplyAirTempC: number;
-  returnAirTempC: number;
-  staticPressurePa: number;
-  occupancyPct: number;
-  vfdSpeedPct: number;
-}
-
-export interface CampusSite {
-  id: Exclude<SiteId, 'all'>;
-  name: string;
-  shortCode: string;
-  location: string;
-  timezone: string;
-  areaSqFt: number;
-  occupancyPct: number;
-  basePowerKw: number;
-  livePowerKw: number;
-  waterReclaimPct: number;
-  dailyWaterKl: number;
-  carbonOffsetTco2: number;
-  gridIntensityGco2: number;
-  outsideTempC: number;
-  state: OperationalState;
-  setpoints: SiteSetpoints;
-  chillers: ChillerUnit[];
-  ahuZones: AhuZone[];
-}
-
-export interface SensorPoint {
-  id: string;
-  siteId: Exclude<SiteId, 'all'>;
-  register: string;
-  name: string;
-  location: string;
-  subsystem: Subsystem;
-  protocol: 'BACnet/IP' | 'Modbus TCP';
-  value: number;
-  unit: string;
-  minLimit: number;
-  maxLimit: number;
-  baselineValue: number;
-  deltaPct: number;
-  state: OperationalState;
-  lastUpdated: string;
-  history: number[];
-  diagnosticNote?: string;
-}
-
-export type SetpointTargetKey =
-  | 'chilledWaterTempC'
-  | 'staticDuctPressurePa'
-  | 'economizerDamperPct'
-  | 'peakThrottleActive';
-
-export interface AgentAction {
-  id: string;
-  siteId: Exclude<SiteId, 'all'>;
-  equipmentTag: string;
-  subsystem: Subsystem;
-  title: string;
-  rationale: string;
-  confidencePct: number;
-  proposedVector: string;
-  targetKey: SetpointTargetKey;
-  currentValue: number | boolean;
-  recommendedValue: number | boolean;
-  unit: string;
-  minAllowed?: number;
-  maxAllowed?: number;
-  step?: number;
-  projectedSavingsKw: number;
-  projectedCarbonTco2Yr: number;
-  projectedCostUsdYr: number;
-  status: 'Pending' | 'Approved' | 'Modified' | 'Dismissed';
-  createdAt: string;
-  resolvedAt?: string;
-  appliedValue?: number | boolean;
-}
-
-export interface AuditEntry {
-  id: string;
-  timestamp: string;
-  siteId: Exclude<SiteId, 'all'>;
-  actor: 'Autonomous Agent' | 'Facility Engineer';
-  actionTitle: string;
-  equipmentTag: string;
-  registerDiff: string;
-  outcome: 'Applied' | 'Modified' | 'Overridden' | 'Dismissed' | 'Reverted' | 'Cleared';
-  revertData?: {
-    targetKey: SetpointTargetKey;
-    previousValue: number | boolean;
-    agentActionId?: string;
-  };
-}
-
-export interface TelemetryHistoryPoint {
-  label: string;
-  powerKw: number;
-  baselineKw: number;
-  thermalLoadKw: number;
-  waterKl: number;
-}
-
-export interface ToastMessage {
-  id: string;
-  title: string;
-  detail: string;
-  tone: 'info' | 'success' | 'warning' | 'danger';
 }
 
 export interface LangGraphTraceStep {
@@ -159,10 +28,14 @@ export interface AiOptimizationSuggestion {
   rationale: string;
   estimatedSavingsKw: number;
   estimatedCarbonTco2Yr: number;
+  impactLabel?: string;
   priority: 'High' | 'Medium' | 'Low';
 }
 
 export interface TelemetrySnapshotPayload {
+  mode?: 'M1' | 'M2' | 'M3';
+  facilityScope?: string;
+  activeZone?: string;
   activeSiteId: string;
   timestamp: string;
   sites: {

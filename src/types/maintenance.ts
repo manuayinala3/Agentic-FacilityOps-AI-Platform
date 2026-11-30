@@ -133,3 +133,78 @@ export interface AssetDiagnosticReport {
   urgency: 'CRITICAL' | 'HIGH' | 'ROUTINE';
   sensor_history_48h: SensorReadingRecord[];
 }
+
+export interface PredictiveHealthFactor {
+  id: 'vibration' | 'thermal' | 'pressure' | 'lifecycle';
+  label: string;
+  score: number;
+  detail: string;
+  status: 'optimal' | 'watch' | 'risk';
+}
+
+export interface HealthTrajectoryPoint {
+  horizonLabel: string;
+  daysAhead: number;
+  unmitigatedScore: number;
+  mitigatedScore: number;
+}
+
+export interface EquipmentFailureForecast {
+  asset_id: string;
+  facility_id: string;
+  asset_name: string;
+  asset_type: AssetType;
+  location: string;
+  health_score: number;
+  health_tier: HealthTier;
+  vibration_mm_s: number;
+  temp_c: number;
+  pressure_psi: number;
+  vibration_trend_pct: number;
+  temp_trend_pct: number;
+  failure_probability_7d: number;
+  failure_probability_30d: number;
+  predicted_rul_hours: number;
+  estimated_failure_window: string;
+  primary_risk_driver: string;
+  anomaly_count_48h: number;
+  active_work_order_no: string | null;
+}
+
+export interface PreventativeTaskSuggestion {
+  task_id: string;
+  asset_id: string;
+  facility_id: string;
+  asset_name: string;
+  asset_type: AssetType;
+  location: string;
+  title: string;
+  rationale: string;
+  priority: WorkOrderSeverity;
+  recommended_window: string;
+  recommended_date: string;
+  estimated_score_gain: number;
+  downtime_avoided_hours: number;
+  estimated_cost_inr: number;
+  assigned_technician: string;
+  existing_work_order_no: string | null;
+}
+
+export interface PredictiveHealthResponse {
+  facility_id: string;
+  composite_score: number;
+  projected_score_7d: number;
+  projected_score_mitigated_7d: number;
+  score_delta_24h: number;
+  health_tier: HealthTier;
+  assets_analyzed: number;
+  telemetry_readings_analyzed: number;
+  high_risk_count: number;
+  warning_count: number;
+  factors: PredictiveHealthFactor[];
+  trajectory: HealthTrajectoryPoint[];
+  forecasts: EquipmentFailureForecast[];
+  preventative_tasks: PreventativeTaskSuggestion[];
+  generated_at: string;
+}
+

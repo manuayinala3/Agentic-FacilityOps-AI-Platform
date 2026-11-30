@@ -4,11 +4,16 @@ import type {
   AssetDiagnosticReport,
   AssetStatus,
   AssetType,
+  EquipmentFailureForecast,
   FleetSummaryResponse,
   HealthTier,
+  HealthTrajectoryPoint,
   MaintenanceAsset,
   MaintenanceKpis,
   PipelineBenchmarkMetrics,
+  PredictiveHealthFactor,
+  PredictiveHealthResponse,
+  PreventativeTaskSuggestion,
   SensorReadingRecord,
   VibrationZone,
   WorkOrderRecord,
@@ -1055,3 +1060,529 @@ export function getFleetSummary(facilityId = 'FAC-001'): FleetSummaryResponse {
     generated_at: new Date().toISOString(),
   };
 }
+
+function addDaysIso(days: number): string {
+  const dt = new Date();
+  dt.setDate(dt.getDate() + days);
+  return dt.toISOString().slice(0, 10);
+}
+
+function buildPreventativeTaskForAsset(
+  asset: MaintenanceAsset,
+  vibZone: VibrationZone,
+  tempStatus: 'normal' | 'warning' | 'critical',
+  failureProb7d: number,
+  anomalyCount48h: number
+): Omit<PreventativeTaskSuggestion, 'existing_work_order_no'> {
+  const isCritical = asset.health_score < 50 || failureProb7d >= 65;
+  const isHigh = !isCritical && (asset.health_score < 72 || failureProb7d >= 35);
+  const priority: WorkOrderSeverity = isCritical
+    ? 'CRITICAL'
+    : isHigh
+    ? 'HIGH'
+    : asset.health_score < 86
+    ? 'MEDIUM'
+    : 'LOW';
+
+  const recommended_window = isCritical
+    ? 'Within 24 hours'
+    : isHigh
+    ? 'Within 3–5 days'
+    : priority === 'MEDIUM'
+    ? 'Within 14 days'
+    : 'Next 30-day PM cycle';
+
+  const recommended_date = isCritical
+    ? addDaysIso(1)
+    : isHigh
+    ? addDaysIso(3)
+    : priority === 'MEDIUM'
+    ? addDaysIso(10)
+    : addDaysIso(21);
+
+  let title = '';
+  let assigned_technician = 'Marcus Vance (Lead Tech)';
+  let estimated_cost_inr = 18500;
+  let downtime_avoided_hours = 14;
+
+  switch (asset.asset_type) {
+    case 'Chiller':
+      if (vibZone === 'critical' || tempStatus === 'critical') {
+        title = 'Replace drive-end motor bearings & laser-align compressor shaft';
+        assigned_technician = 'Marcus Vance (Lead Tech)';
+        estimated_cost_inr = 58000;
+        downtime_avoided_hours = 48;
+      } else if (vibZone === 'warning' || tempStatus === 'warning') {
+        title = 'Inspect condenser approach delta-T, refrigerant charge & shaft balance';
+        assigned_technician = 'Elena Chen';
+        estimated_cost_inr = 26500;
+        downtime_avoided_hours = 24;
+      } else {
+        title = 'Perform quarterly condenser tube brush & oil analysis';
+        assigned_technician = 'Elena Chen';
+        estimated_cost_inr = 16200;
+        downtime_avoided_hours = 10;
+      }
+      break;
+    case 'AHU':
+      if (tempStatus !== 'normal' || vibZone === 'warning' || vibZone === 'critical') {
+        title = 'Calibrate cooling valve actuator, tension blower belt & balance impeller';
+        assigned_technician = 'Sarah Jenkins';
+        estimated_cost_inr = 24800;
+        downtime_avoided_hours = 20;
+      } else {
+        title = 'Replace MERV-13 filter bank & verify supply duct static pressure';
+        assigned_technician = 'Rajesh Nair';
+        estimated_cost_inr = 12400;
+        downtime_avoided_hours = 8;
+      }
+      break;
+    case 'Water Pump':
+      if (vibZone === 'warning' || vibZone === 'critical' || asset.pressure_psi > 56) {
+        title = 'Inspect impeller cavitation, flush suction strainer & replace mechanical seal';
+        assigned_technician = "David O'Connor";
+        estimated_cost_inr = 34200;
+        downtime_avoided_hours = 26;
+      } else {
+        title = 'Verify pump coupling alignment & bearing grease replenishment';
+        assigned_technician = 'Ananya Rao';
+        estimated_cost_inr = 14500;
+        downtime_avoided_hours = 10;
+      }
+      break;
+    case 'Cooling Tower':
+      if (vibZone === 'critical' || tempStatus === 'critical') {
+        title = 'Overhaul fan gearbox bearings, realign drive shaft & check fill media';
+        assigned_technician = 'Marcus Vance (Lead Tech)';
+        estimated_cost_inr = 54000;
+        downtime_avoided_hours = 42;
+      } else {
+        title = 'Balance fan blades, descale basin spray nozzles & check VFD harmonics';
+        assigned_technician = 'Vikram Patel';
+        estimated_cost_inr = 21500;
+        downtime_avoided_hours = 16;
+      }
+      break;
+    case 'Transformer':
+      title = 'Run infrared thermography scan & dissolved gas oil dielectric check';
+      assigned_technician = 'Priya Menon';
+      estimated_cost_inr = 19800;
+      downtime_avoided_hours = 18;
+      break;
+    case 'Backup Generator':
+      title = 'Execute 60-min load-bank test, fuel polish & coolant jacket inspection';
+      assigned_technician = 'Vikram Patel';
+      estimated_cost_inr = 22000;
+      downtime_avoided_hours = 16;
+      break;
+    case 'Elevator':
+    default:
+      title = 'Inspect traction sheave groove wear, brake caliper gap & hoistway guides';
+      assigned_technician = 'Rajesh Nair';
+      estimated_cost_inr = 17600;
+      downtime_avoided_hours = 12;
+      break;
+  }
+
+  const drivers: string[] = [];
+  if (vibZone === 'critical' || vibZone === 'warning') {
+    drivers.push(`vibration at ${asset.vibration_mm_s.toFixed(2)} mm/s RMS (ISO 10816 ${vibZone})`);
+  }
+  if (tempStatus !== 'normal') {
+    drivers.push(`operating temp ${asset.temp_c.toFixed(1)}°C (${tempStatus})`);
+  }
+  if (asset.pressure_psi > 58) {
+    drivers.push(`elevated pressure ${asset.pressure_psi.toFixed(1)} PSI`);
+  }
+  if (anomalyCount48h > 0) {
+    drivers.push(`${anomalyCount48h} telemetry anomalies in last 48h`);
+  }
+  if (drivers.length === 0) {
+    drivers.push(
+      `cumulative runtime ${Math.round(asset.runtime_hours).toLocaleString()} hrs with ${Math.round(
+        asset.predicted_failure_hours / 24
+      )}d projected horizon`
+    );
+  }
+
+  const rationale = `Triggered by ${drivers.join(', ')}.`;
+  const estimated_score_gain = Math.max(
+    4,
+    Math.min(44, Math.round((95 - asset.health_score) * 0.72))
+  );
+
+  return {
+    task_id: `PM-${asset.asset_id}`,
+    asset_id: asset.asset_id,
+    facility_id: asset.facility_id,
+    asset_name: asset.name,
+    asset_type: asset.asset_type,
+    location: asset.location,
+    title,
+    rationale,
+    priority,
+    recommended_window,
+    recommended_date,
+    estimated_score_gain,
+    downtime_avoided_hours,
+    estimated_cost_inr,
+    assigned_technician,
+  };
+}
+
+export function getPredictiveHealthForecast(facilityId = 'FAC-001'): PredictiveHealthResponse {
+  const assets = listMaintenanceAssets(facilityId);
+  const isAll = facilityId.toUpperCase() === 'ALL';
+
+  const readingsCount = isAll
+    ? (db.prepare(`SELECT COUNT(*) as c FROM SENSOR_READINGS`).get() as { c: number }).c
+    : (
+        db
+          .prepare(
+            `SELECT COUNT(*) as c FROM SENSOR_READINGS sr
+             JOIN ASSETS a ON sr.asset_id = a.asset_id
+             WHERE a.facility_id = ?`
+          )
+          .get(facilityId) as { c: number }
+      ).c;
+
+  if (assets.length === 0) {
+    return {
+      facility_id: facilityId,
+      composite_score: 100,
+      projected_score_7d: 100,
+      projected_score_mitigated_7d: 100,
+      score_delta_24h: 0,
+      health_tier: 'Excellent',
+      assets_analyzed: 0,
+      telemetry_readings_analyzed: readingsCount,
+      high_risk_count: 0,
+      warning_count: 0,
+      factors: [],
+      trajectory: [],
+      forecasts: [],
+      preventative_tasks: [],
+      generated_at: new Date().toISOString(),
+    };
+  }
+
+  let vibScoreSum = 0;
+  let thermalScoreSum = 0;
+  let pressureScoreSum = 0;
+  let lifecycleScoreSum = 0;
+  let weightedCompositeSum = 0;
+  let totalWeight = 0;
+  let totalAnomalies48h = 0;
+  let highRiskCount = 0;
+  let warningCount = 0;
+
+  const forecasts: EquipmentFailureForecast[] = [];
+  const tasks: PreventativeTaskSuggestion[] = [];
+
+  for (const asset of assets) {
+    const history48h = getSensorHistory(asset.asset_id, 48);
+    const anomalyCount48h = history48h.reduce((acc, r) => acc + (r.is_anomaly ? 1 : 0), 0);
+    totalAnomalies48h += anomalyCount48h;
+
+    let vibTrendPct = 0;
+    let tempTrendPct = 0;
+    if (history48h.length >= 12) {
+      const firstSlice = history48h.slice(0, 6);
+      const lastSlice = history48h.slice(-6);
+      const avgVibEarly =
+        firstSlice.reduce((s, r) => s + r.vibration_mm_s, 0) / firstSlice.length;
+      const avgVibLate =
+        lastSlice.reduce((s, r) => s + r.vibration_mm_s, 0) / lastSlice.length;
+      const avgTempEarly = firstSlice.reduce((s, r) => s + r.temp_c, 0) / firstSlice.length;
+      const avgTempLate = lastSlice.reduce((s, r) => s + r.temp_c, 0) / lastSlice.length;
+
+      vibTrendPct =
+        avgVibEarly > 0.05
+          ? Number((((avgVibLate - avgVibEarly) / avgVibEarly) * 100).toFixed(1))
+          : 0;
+      tempTrendPct =
+        avgTempEarly > 1
+          ? Number((((avgTempLate - avgTempEarly) / avgTempEarly) * 100).toFixed(1))
+          : 0;
+    }
+
+    const vibZone = checkVibrationZone(asset.vibration_mm_s);
+    const tempStatus = checkTemperatureStatus(asset.temp_c, asset.asset_type);
+    const thresholds = TEMP_THRESHOLDS[asset.asset_type] ?? { warning: 60, critical: 80 };
+
+    // Component sub-scores (0..100)
+    const vibSubScore = Math.max(
+      18,
+      Math.min(100, Math.round(100 - Math.max(0, asset.vibration_mm_s - 0.6) * 19.5))
+    );
+    const tempRatio = asset.temp_c / Math.max(1, thresholds.critical);
+    const thermalSubScore = Math.max(
+      20,
+      Math.min(100, Math.round(100 - Math.max(0, tempRatio - 0.45) * 115))
+    );
+    const pressurePenalty =
+      asset.asset_type === 'Elevator'
+        ? 0
+        : Math.max(0, asset.pressure_psi - 46) * 1.45;
+    const pressureSubScore = Math.max(
+      32,
+      Math.min(100, Math.round(100 - pressurePenalty - anomalyCount48h * 1.1))
+    );
+    const lifecycleSubScore = Math.max(
+      25,
+      Math.min(
+        100,
+        Math.round(
+          100 -
+            Math.max(0, asset.runtime_hours - 3000) / 170 -
+            (asset.predicted_failure_hours < 168 ? 28 : asset.predicted_failure_hours < 720 ? 12 : 0)
+        )
+      )
+    );
+
+    vibScoreSum += vibSubScore;
+    thermalScoreSum += thermalSubScore;
+    pressureScoreSum += pressureSubScore;
+    lifecycleScoreSum += lifecycleSubScore;
+
+    // Critical assets carry higher weight in composite facility reliability score
+    const assetWeight =
+      asset.health_tier === 'Critical'
+        ? 2.2
+        : asset.health_tier === 'Warning'
+        ? 1.5
+        : 1.0;
+    weightedCompositeSum += asset.health_score * assetWeight;
+    totalWeight += assetWeight;
+
+    // Failure probabilities derived from live telemetry & RUL
+    const rulFactor7d =
+      asset.predicted_failure_hours <= 48
+        ? 84
+        : asset.predicted_failure_hours <= 168
+        ? Math.round(78 - ((asset.predicted_failure_hours - 48) / 120) * 34)
+        : asset.predicted_failure_hours <= 720
+        ? Math.round(32 - ((asset.predicted_failure_hours - 168) / 552) * 18)
+        : Math.max(2, Math.round((100 - asset.health_score) * 0.4));
+
+    const trendBoost =
+      (vibTrendPct > 4 ? Math.min(10, Math.round(vibTrendPct * 0.45)) : 0) +
+      (tempTrendPct > 3 ? Math.min(6, Math.round(tempTrendPct * 0.4)) : 0);
+
+    const failureProb7d = Math.max(2, Math.min(96, rulFactor7d + trendBoost));
+    const failureProb30d = Math.max(
+      failureProb7d + 4,
+      Math.min(99, Math.round(failureProb7d * 1.28 + (100 - asset.health_score) * 0.22))
+    );
+
+    if (asset.health_tier === 'Critical' || failureProb7d >= 65) {
+      highRiskCount++;
+    } else if (asset.health_tier === 'Warning' || failureProb7d >= 30) {
+      warningCount++;
+    }
+
+    const estimatedFailureWindow =
+      asset.predicted_failure_hours <= 36
+        ? '18–36 Hours'
+        : asset.predicted_failure_hours <= 72
+        ? '2–3 Days'
+        : asset.predicted_failure_hours <= 168
+        ? `${Math.max(3, Math.round(asset.predicted_failure_hours / 24))}–${
+            Math.round(asset.predicted_failure_hours / 24) + 2
+          } Days`
+        : asset.predicted_failure_hours <= 720
+        ? `${Math.round(asset.predicted_failure_hours / 24)} Days`
+        : '> 30 Days';
+
+    let primaryRiskDriver = 'Nominal operating envelope';
+    if (vibZone === 'critical') {
+      primaryRiskDriver = `Critical vibration ${asset.vibration_mm_s.toFixed(2)} mm/s (>4.5 ISO limit)`;
+    } else if (tempStatus === 'critical') {
+      primaryRiskDriver = `Thermal breach ${asset.temp_c.toFixed(1)}°C (>=${thresholds.critical}°C)`;
+    } else if (vibZone === 'warning') {
+      primaryRiskDriver = `Bearing vibration drift ${asset.vibration_mm_s.toFixed(2)} mm/s (ISO warning)`;
+    } else if (tempStatus === 'warning') {
+      primaryRiskDriver = `Elevated temperature ${asset.temp_c.toFixed(1)}°C (warn >=${thresholds.warning}°C)`;
+    } else if (asset.pressure_psi > 58) {
+      primaryRiskDriver = `High discharge pressure (${asset.pressure_psi.toFixed(1)} PSI)`;
+    } else if (asset.runtime_hours > 8000) {
+      primaryRiskDriver = `High cumulative runtime (${Math.round(asset.runtime_hours).toLocaleString()} hrs)`;
+    }
+
+    forecasts.push({
+      asset_id: asset.asset_id,
+      facility_id: asset.facility_id,
+      asset_name: asset.name,
+      asset_type: asset.asset_type,
+      location: asset.location,
+      health_score: Math.round(asset.health_score),
+      health_tier: asset.health_tier,
+      vibration_mm_s: asset.vibration_mm_s,
+      temp_c: asset.temp_c,
+      pressure_psi: asset.pressure_psi,
+      vibration_trend_pct: vibTrendPct,
+      temp_trend_pct: tempTrendPct,
+      failure_probability_7d: failureProb7d,
+      failure_probability_30d: failureProb30d,
+      predicted_rul_hours: Math.round(asset.predicted_failure_hours),
+      estimated_failure_window: estimatedFailureWindow,
+      primary_risk_driver: primaryRiskDriver,
+      anomaly_count_48h: anomalyCount48h,
+      active_work_order_no: asset.active_work_order_no,
+    });
+
+    if (asset.health_score < 88 || failureProb7d >= 20) {
+      const taskBody = buildPreventativeTaskForAsset(
+        asset,
+        vibZone,
+        tempStatus,
+        failureProb7d,
+        anomalyCount48h
+      );
+      tasks.push({
+        ...taskBody,
+        existing_work_order_no: asset.active_work_order_no,
+      });
+    }
+  }
+
+  const count = assets.length;
+  const compositeScore = Math.max(
+    15,
+    Math.min(99, Math.round(weightedCompositeSum / Math.max(1, totalWeight)))
+  );
+
+  const vibAvg = Math.round(vibScoreSum / count);
+  const thermalAvg = Math.round(thermalScoreSum / count);
+  const pressureAvg = Math.round(pressureScoreSum / count);
+  const lifecycleAvg = Math.round(lifecycleScoreSum / count);
+
+  const highRiskRatio = highRiskCount / Math.max(1, count);
+  const warningRatio = warningCount / Math.max(1, count);
+  const anomalyDensity = totalAnomalies48h / Math.max(1, count * 48);
+
+  const dailyDegradationPts = Number(
+    Math.max(
+      0.25,
+      Math.min(2.4, highRiskRatio * 8.5 + warningRatio * 3.4 + anomalyDensity * 2.5)
+    ).toFixed(2)
+  );
+
+  const maxMitigatedGain = Math.min(14, Math.max(4, Math.round((highRiskRatio * 45 + warningRatio * 22) + 3)));
+
+  const trajectory: HealthTrajectoryPoint[] = [
+    {
+      horizonLabel: 'Now',
+      daysAhead: 0,
+      unmitigatedScore: compositeScore,
+      mitigatedScore: compositeScore,
+    },
+    {
+      horizonLabel: '+24h',
+      daysAhead: 1,
+      unmitigatedScore: Math.max(25, Math.round(compositeScore - dailyDegradationPts * 1)),
+      mitigatedScore: Math.min(98, Math.round(compositeScore + Math.max(1, maxMitigatedGain * 0.25))),
+    },
+    {
+      horizonLabel: '+3d',
+      daysAhead: 3,
+      unmitigatedScore: Math.max(22, Math.round(compositeScore - dailyDegradationPts * 3)),
+      mitigatedScore: Math.min(98, Math.round(compositeScore + Math.max(2, maxMitigatedGain * 0.55))),
+    },
+    {
+      horizonLabel: '+7d',
+      daysAhead: 7,
+      unmitigatedScore: Math.max(20, Math.round(compositeScore - dailyDegradationPts * 6.5)),
+      mitigatedScore: Math.min(98, Math.round(compositeScore + maxMitigatedGain * 0.85)),
+    },
+    {
+      horizonLabel: '+14d',
+      daysAhead: 14,
+      unmitigatedScore: Math.max(18, Math.round(compositeScore - dailyDegradationPts * 11.5)),
+      mitigatedScore: Math.min(98, Math.round(compositeScore + maxMitigatedGain)),
+    },
+  ];
+
+  const projectedScore7d = trajectory[3].unmitigatedScore;
+  const projectedScoreMitigated7d = trajectory[3].mitigatedScore;
+  const scoreDelta24h = Number((-dailyDegradationPts).toFixed(1));
+
+  const healthTier: HealthTier =
+    compositeScore >= 88
+      ? 'Excellent'
+      : compositeScore >= 72
+      ? 'Good'
+      : compositeScore >= 50
+      ? 'Warning'
+      : 'Critical';
+
+  const factors: PredictiveHealthFactor[] = [
+    {
+      id: 'vibration',
+      label: 'ISO 10816 Vibration',
+      score: vibAvg,
+      detail: `${highRiskCount} critical · harmonic RMS check`,
+      status: vibAvg >= 82 ? 'optimal' : vibAvg >= 66 ? 'watch' : 'risk',
+    },
+    {
+      id: 'thermal',
+      label: 'Thermal Stability',
+      score: thermalAvg,
+      detail: `Bearing & coil delta-T margins`,
+      status: thermalAvg >= 82 ? 'optimal' : thermalAvg >= 66 ? 'watch' : 'risk',
+    },
+    {
+      id: 'pressure',
+      label: 'Hydraulic & Load Stress',
+      score: pressureAvg,
+      detail: `${totalAnomalies48h} anomalies in 48h window`,
+      status: pressureAvg >= 82 ? 'optimal' : pressureAvg >= 66 ? 'watch' : 'risk',
+    },
+    {
+      id: 'lifecycle',
+      label: 'Runtime & RUL Margin',
+      score: lifecycleAvg,
+      detail: `${count} assets tracked continuously`,
+      status: lifecycleAvg >= 82 ? 'optimal' : lifecycleAvg >= 66 ? 'watch' : 'risk',
+    },
+  ];
+
+  forecasts.sort((a, b) => {
+    if (b.failure_probability_7d !== a.failure_probability_7d) {
+      return b.failure_probability_7d - a.failure_probability_7d;
+    }
+    return a.predicted_rul_hours - b.predicted_rul_hours;
+  });
+
+  const priorityRank: Record<WorkOrderSeverity, number> = {
+    CRITICAL: 4,
+    HIGH: 3,
+    MEDIUM: 2,
+    LOW: 1,
+  };
+  tasks.sort((a, b) => {
+    if (priorityRank[b.priority] !== priorityRank[a.priority]) {
+      return priorityRank[b.priority] - priorityRank[a.priority];
+    }
+    return b.estimated_score_gain - a.estimated_score_gain;
+  });
+
+  return {
+    facility_id: facilityId,
+    composite_score: compositeScore,
+    projected_score_7d: projectedScore7d,
+    projected_score_mitigated_7d: projectedScoreMitigated7d,
+    score_delta_24h: scoreDelta24h,
+    health_tier: healthTier,
+    assets_analyzed: count,
+    telemetry_readings_analyzed: readingsCount,
+    high_risk_count: highRiskCount,
+    warning_count: warningCount,
+    factors,
+    trajectory,
+    forecasts,
+    preventative_tasks: tasks,
+    generated_at: new Date().toISOString(),
+  };
+}
+

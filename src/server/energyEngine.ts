@@ -807,15 +807,193 @@ export function getEnergyHeatmap(facilityId = 'FAC-001') {
   return { facility_id: facilityId, heatmap };
 }
 
-export function exportTelemetryCsv(facilityId = 'FAC-001'): string {
-  const rows = db
-    .prepare(
-      'SELECT timestamp, electricity_usage, hvac_usage, lighting_usage, equipment_usage, other_usage, cost, carbon_kg, is_anomaly, anomaly_type FROM ENERGY_TELEMETRY WHERE facility_id = ? ORDER BY timestamp ASC'
-    )
-    .all(facilityId) as TelemetryRecord[];
+interface TelemetryZoneProfile {
+  name: string;
+  electricityWeight: number;
+  hvacWeight: number;
+  lightingWeight: number;
+  equipmentWeight: number;
+  otherWeight: number;
+  anomalyAffinity: string;
+}
 
-  const header = [
+export const TELEMETRY_ZONE_PROFILES: readonly TelemetryZoneProfile[] = [
+  {
+    name: 'HVAC Core',
+    electricityWeight: 0.30,
+    hvacWeight: 0.56,
+    lightingWeight: 0.06,
+    equipmentWeight: 0.14,
+    otherWeight: 0.28,
+    anomalyAffinity: 'HVAC',
+  },
+  {
+    name: 'Server Room',
+    electricityWeight: 0.22,
+    hvacWeight: 0.18,
+    lightingWeight: 0.06,
+    equipmentWeight: 0.44,
+    otherWeight: 0.16,
+    anomalyAffinity: 'EQUIPMENT',
+  },
+  {
+    name: 'Floor 1 Operations',
+    electricityWeight: 0.15,
+    hvacWeight: 0.09,
+    lightingWeight: 0.28,
+    equipmentWeight: 0.12,
+    otherWeight: 0.16,
+    anomalyAffinity: 'LIGHTING',
+  },
+  {
+    name: 'Floor 2 Engineering',
+    electricityWeight: 0.17,
+    hvacWeight: 0.10,
+    lightingWeight: 0.30,
+    equipmentWeight: 0.16,
+    otherWeight: 0.16,
+    anomalyAffinity: 'HVAC',
+  },
+  {
+    name: 'East Cleanbench Lab',
+    electricityWeight: 0.10,
+    hvacWeight: 0.05,
+    lightingWeight: 0.16,
+    equipmentWeight: 0.10,
+    otherWeight: 0.12,
+    anomalyAffinity: 'EQUIPMENT',
+  },
+  {
+    name: 'Loading Dock & Parking',
+    electricityWeight: 0.06,
+    hvacWeight: 0.02,
+    lightingWeight: 0.14,
+    equipmentWeight: 0.04,
+    otherWeight: 0.12,
+    anomalyAffinity: 'STANDBY',
+  },
+];
+
+export const VALID_TELEMETRY_ZONE_NAMES = TELEMETRY_ZONE_PROFILES.map((z) => z.name);
+
+export function normalizeTelemetryZones(zones?: string[]): string[] {
+  if (!Array.isArray(zones) || zones.length === 0) {
+    return [];
+  }
+  const byLower = new Map(TELEMETRY_ZONE_PROFILES.map((z) => [z.name.toLowerCase(), z.name]));
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of zones) {
+    const cleaned = String(raw ?? '').trim().toLowerCase();
+    if (!cleaned || cleaned === 'all' || cleaned === 'all zones') {
+      return [];
+    }
+    const canonical = byLower.get(cleaned);
+    if (canonical && !seen.has(canonical)) {
+      seen.add(canonical);
+      result.push(canonical);
+    }
+  }
+  return result;
+}
+
+export function sanitizeCsvCell(value: string | number | null | undefined): string {
+  const raw = value === null || value === undefined ? '' : String(value);
+  const formulaPrefix =
+    /^[=+\-@\t\r]/.test(raw) && !(typeof value === 'number') && !/^-\d+(\.\d+)?$/.test(raw)
+      ? `'${raw}`
+      : raw;
+  if (/[",\n\r]/.test(formulaPrefix)) {
+    return `"${formulaPrefix.replace(/"/g, '""')}"`;
+  }
+  return formulaPrefix;
+}
+
+export interface TelemetryCsvExportOptions {
+  zones?: string[];
+  dateRange?: string;
+  customStart?: string;
+  customEnd?: string;
+  limit?: number;
+}
+
+export interface TelemetryCsvTable {
+  headers: string[];
+  rows: string[][];
+  totalRows: number;
+  appliedZones: string[];
+}
+
+export function getTelemetryCsvRows(
+  facilityId = 'FAC-001',
+  options: TelemetryCsvExportOptions = {}
+): TelemetryCsvTable {
+  const normalizedZones = normalizeTelemetryZones(options.zones);
+  const activeProfiles =
+    normalizedZones.length > 0
+      ? TELEMETRY_ZONE_PROFILES.filter((z) => normalizedZones.includes(z.name))
+      : [...TELEMETRY_ZONE_PROFILES];
+
+  const isAllFacilities = facilityId.toUpperCase() === 'ALL';
+  const safeFac =
+    facilityId === 'FAC-002' || facilityId === 'FAC-003' ? facilityId : 'FAC-001';
+
+  const params: unknown[] = [];
+  const whereClauses: string[] = [];
+  if (!isAllFacilities) {
+    whereClauses.push('facility_id = ?');
+    params.push(safeFac);
+  }
+
+  const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+  if (
+    options.dateRange === 'Custom' &&
+    options.customStart &&
+    options.customEnd &&
+    datePattern.test(options.customStart) &&
+    datePattern.test(options.customEnd)
+  ) {
+    whereClauses.push('timestamp >= ? AND timestamp <= ?');
+    params.push(`${options.customStart} 00:00:00`, `${options.customEnd} 23:59:59`);
+  }
+
+  const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
+  const allRows = db
+    .prepare(
+      `SELECT facility_id, timestamp, electricity_usage, hvac_usage, lighting_usage, equipment_usage, other_usage, cost, carbon_kg, is_anomaly, anomaly_type FROM ENERGY_TELEMETRY ${whereSql} ORDER BY timestamp DESC, facility_id ASC`
+    )
+    .all(...params) as TelemetryRecord[];
+
+  const perFacWindow =
+    options.dateRange === '24H'
+      ? 96
+      : options.dateRange === '7D'
+      ? 672
+      : 1400;
+
+  const slicedByWindow = (() => {
+    if (options.dateRange === 'Custom') {
+      return allRows;
+    }
+    const counts = new Map<string, number>();
+    const kept: TelemetryRecord[] = [];
+    for (const row of allRows) {
+      const c = counts.get(row.facility_id) || 0;
+      if (c < perFacWindow) {
+        counts.set(row.facility_id, c + 1);
+        kept.push(row);
+      }
+    }
+    return kept;
+  })();
+
+  // Present chronological order for exported logs
+  const chronological = [...slicedByWindow].reverse();
+
+  const headers = [
     'Timestamp',
+    'Building_ID',
+    'Zone',
     'Electricity_kWh',
     'HVAC_kWh',
     'Lighting_kWh',
@@ -825,24 +1003,73 @@ export function exportTelemetryCsv(facilityId = 'FAC-001'): string {
     'Carbon_kgCO2',
     'Is_Anomaly',
     'Anomaly_Type',
-  ].join(',');
+  ];
 
-  const lines = rows.map((r) =>
-    [
-      r.timestamp,
-      r.electricity_usage,
-      r.hvac_usage,
-      r.lighting_usage,
-      r.equipment_usage,
-      r.other_usage,
-      r.cost,
-      r.carbon_kg,
-      r.is_anomaly,
-      r.anomaly_type || '',
-    ].join(',')
-  );
+  const totalRows = chronological.length * activeProfiles.length;
+  const maxRows =
+    typeof options.limit === 'number' && options.limit > 0
+      ? Math.min(options.limit, totalRows)
+      : totalRows;
 
-  return [header, ...lines].join('\n');
+  const outRows: string[][] = [];
+  // For preview (when limit is small), take latest rows so user sees most recent readings
+  const sourceRecords =
+    typeof options.limit === 'number' && options.limit > 0
+      ? [...slicedByWindow].slice(0, Math.ceil(maxRows / Math.max(1, activeProfiles.length)) + 1)
+      : chronological;
+
+  for (const r of sourceRecords) {
+    for (const z of activeProfiles) {
+      if (outRows.length >= maxRows) break;
+      const zElec = Number((r.electricity_usage * z.electricityWeight).toFixed(2));
+      const zHvac = Number((r.hvac_usage * z.hvacWeight).toFixed(2));
+      const zLight = Number((r.lighting_usage * z.lightingWeight).toFixed(2));
+      const zEquip = Number((r.equipment_usage * z.equipmentWeight).toFixed(2));
+      const zOther = Number((r.other_usage * z.otherWeight).toFixed(2));
+      const zCost = Number((r.cost * z.electricityWeight).toFixed(2));
+      const zCarbon = Number((r.carbon_kg * z.electricityWeight).toFixed(2));
+
+      const rawAnomaly = (r.anomaly_type || '').toUpperCase();
+      const zoneMatchesAnomaly =
+        r.is_anomaly === 1 &&
+        (rawAnomaly.includes(z.anomalyAffinity) ||
+          (z.name === 'HVAC Core' && !rawAnomaly.includes('LIGHT') && !rawAnomaly.includes('EQUIP')) ||
+          (z.name === 'Server Room' && rawAnomaly.includes('BASELOAD')));
+
+      outRows.push([
+        r.timestamp,
+        r.facility_id,
+        z.name,
+        zElec.toFixed(2),
+        zHvac.toFixed(2),
+        zLight.toFixed(2),
+        zEquip.toFixed(2),
+        zOther.toFixed(2),
+        zCost.toFixed(2),
+        zCarbon.toFixed(2),
+        zoneMatchesAnomaly ? '1' : '0',
+        zoneMatchesAnomaly ? r.anomaly_type || `${z.name} Load Anomaly` : '',
+      ]);
+    }
+    if (outRows.length >= maxRows) break;
+  }
+
+  return {
+    headers,
+    rows: outRows,
+    totalRows,
+    appliedZones: activeProfiles.map((z) => z.name),
+  };
+}
+
+export function exportTelemetryCsv(
+  facilityId = 'FAC-001',
+  options: TelemetryCsvExportOptions = {}
+): string {
+  const { headers, rows } = getTelemetryCsvRows(facilityId, options);
+  const headerLine = headers.map((h) => sanitizeCsvCell(h)).join(',');
+  const dataLines = rows.map((row) => row.map((cell) => sanitizeCsvCell(cell)).join(','));
+  return [headerLine, ...dataLines].join('\n');
 }
 
 const TARGET_HOUR_OFFSETS = [0, 2, 4, 6, 8, 10, 12, 14, 14.5, 16, 18, 20, 22, 24];

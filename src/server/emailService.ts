@@ -321,8 +321,13 @@ export async function dispatchNotificationBatch(
   const recipients = resolveRecipients(input);
   const { smtp, transporter } = createGmailTransporter();
 
-  const facility = getFacility(input.facilityId);
-  const facilityLabel = facility ? `${facility.facility_id} · ${facility.name}` : input.facilityId;
+  const facility = input.facilityId === 'ALL' ? undefined : getFacility(input.facilityId);
+  const facilityLabel =
+    input.facilityId === 'ALL'
+      ? 'ALL · All Buildings (Campus Portfolio)'
+      : facility
+      ? `${facility.facility_id} · ${facility.name}`
+      : input.facilityId;
   const severity = input.severity || 'INFO';
 
   const logs: NotificationLogRecord[] = [];

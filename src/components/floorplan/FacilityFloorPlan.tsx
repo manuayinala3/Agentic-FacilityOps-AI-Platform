@@ -1505,3 +1505,6 @@ export function FacilityFloorPlan({
     </section>
   );
 }
+
+export default FacilityFloorPlan;
+
