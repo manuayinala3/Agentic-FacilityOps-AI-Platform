@@ -88,6 +88,30 @@ export const SECURITY_RULES_CATALOG: SecurityRuleDefinition[] = [
     category: 'Access Control',
     severity: 'CRITICAL',
   },
+  {
+    rule_no: 8,
+    rule_code: 'R8',
+    rule_name: 'Tailgating / Piggybacking',
+    trigger_condition: 'Multiple entries detected on a single badge swipe (Tailgate Alert in access logs)',
+    category: 'Perimeter',
+    severity: 'HIGH',
+  },
+  {
+    rule_no: 9,
+    rule_code: 'R9',
+    rule_name: 'Visitor overstay / Unescorted',
+    trigger_condition: 'Visitor still Active or Flagged past expected_out_at',
+    category: 'Visitor Tracking',
+    severity: 'MEDIUM',
+  },
+  {
+    rule_no: 10,
+    rule_code: 'R10',
+    rule_name: 'Expired or revoked badge',
+    trigger_condition: 'Swipe attempt using an expired, suspended, or deactivated credential',
+    category: 'Access Control',
+    severity: 'CRITICAL',
+  },
 ];
 
 const CATEGORY_ORDER: ZoneCategory[] = [
@@ -352,7 +376,21 @@ export function initOccupancySecurityTables(): void {
     }
   }
 
-  // Backfill Security Rules Engine tags (R1..R7) onto existing SECURITY_EVENTS rows
+  // Backfill & align Security Rules Engine tags (R1..R10) onto SECURITY_EVENTS rows
+  db.prepare(
+    `UPDATE SECURITY_EVENTS SET rule_code = 'R8', rule_name = 'Tailgating / Piggybacking'
+     WHERE event_type LIKE '%Tailgate%' AND (rule_code IS NULL OR rule_code != 'R8')`
+  ).run();
+  db.prepare(
+    `UPDATE SECURITY_EVENTS SET rule_code = 'R9', rule_name = 'Visitor overstay / Unescorted'
+     WHERE (event_type LIKE '%Overstay%' OR event_type LIKE '%Unescorted%' OR event_type LIKE '%Escort Check%')
+       AND (rule_code IS NULL OR rule_code != 'R9')`
+  ).run();
+  db.prepare(
+    `UPDATE SECURITY_EVENTS SET rule_code = 'R10', rule_name = 'Expired or revoked badge'
+     WHERE (event_type LIKE '%Expired%' OR event_type LIKE '%Revoked%' OR event_type LIKE '%Suspended%' OR event_type LIKE '%Deactivated%')
+       AND (rule_code IS NULL OR rule_code != 'R10')`
+  ).run();
   db.prepare(
     `UPDATE SECURITY_EVENTS SET rule_code = 'R3', rule_name = 'Restricted-zone attempts'
      WHERE (rule_code IS NULL OR rule_code = '')
@@ -376,7 +414,7 @@ export function initOccupancySecurityTables(): void {
   ).run();
   db.prepare(
     `UPDATE SECURITY_EVENTS SET rule_code = 'R2', rule_name = 'After-hours access'
-     WHERE (rule_code IS NULL OR rule_code = '') AND (event_type LIKE '%After-Hours%' OR event_type LIKE '%Unescorted%')`
+     WHERE (rule_code IS NULL OR rule_code = '') AND event_type LIKE '%After-Hours%'`
   ).run();
 
   // Seed Visitor Logs
@@ -795,12 +833,20 @@ export function getOccupancySecurityOverview(
     });
   }
 
-  const securityRules = evaluateSecurityRules(facId, zones, securityEvents, accessLogs);
+  const securityRules = evaluateSecurityRules(
+    facId,
+    zones,
+    securityEvents,
+    accessLogs,
+    visitors
+  );
   const triggeredRules = securityRules.filter((r) => r.status === 'Triggered');
 
-  // Use the 7 backend security rules (R1-R7) to predict escalation & capacity breach risks
+  // Use the 10 backend security rules (R1-R10) to predict escalation & capacity breach risks
   const topCriticalRule = triggeredRules.find((r) => r.severity === 'CRITICAL');
   const repeatedDeniedRule = triggeredRules.find((r) => r.rule_code === 'R1');
+  const tailgateRule = triggeredRules.find((r) => r.rule_code === 'R8');
+  const overstayRule = triggeredRules.find((r) => r.rule_code === 'R9');
   const capacityForecastRisk = zones.find(
     (z) => z.forecast_next_4h_pct >= 92 || z.utilization_pct >= 95
   );
@@ -824,6 +870,30 @@ export function getOccupancySecurityOverview(
       title: 'Predicted Credential Lockout / Tailgating Risk (R1)',
       summary: `Repeated badge denials detected (${repeatedDeniedRule.trigger_condition}). Escalate before restricted doors experience follow-on bypass attempts.`,
       action_label: 'Review Access Logs',
+    });
+  }
+
+  if (tailgateRule && insights.length < 4) {
+    insights.push({
+      insight_id: 'INS-PRED-R8',
+      agent: 'Security Agent',
+      priority: 'High',
+      facility_id: facId === 'ALL' ? 'FAC-001' : facId,
+      title: 'Perimeter Tailgating Alert (R8: Tailgating / Piggybacking)',
+      summary: `${tailgateRule.matches_count} tailgate match(es) detected${tailgateRule.last_zone ? ` near ${tailgateRule.last_zone}` : ''}. Verify CCTV feed and enforce single-entry turnstile clearance.`,
+      action_label: 'Verify Perimeter',
+    });
+  }
+
+  if (overstayRule && insights.length < 4) {
+    insights.push({
+      insight_id: 'INS-PRED-R9',
+      agent: 'Security Agent',
+      priority: 'Medium',
+      facility_id: facId === 'ALL' ? 'FAC-001' : facId,
+      title: 'Visitor Overstay / Unescorted Watch (R9)',
+      summary: `${overstayRule.matches_count} active or flagged visitor pass(es) exceeded expected departure or escort policy${overstayRule.last_zone ? ` (${overstayRule.last_zone})` : ''}.`,
+      action_label: 'Audit Visitor Passes',
     });
   }
 
@@ -870,11 +940,37 @@ function isAfterHoursTimestamp(ts: string): boolean {
   return hr >= 20 || hr < 6 || day === 0 || day === 6;
 }
 
+function parseTimeMinutes(hhmm: string): number | null {
+  const m = /^\s*(\d{1,2}):(\d{2})/.exec(hhmm || '');
+  if (!m) return null;
+  const hrs = Number(m[1]);
+  const mins = Number(m[2]);
+  if (!Number.isFinite(hrs) || !Number.isFinite(mins) || hrs < 0 || hrs > 23 || mins < 0 || mins > 59) {
+    return null;
+  }
+  return hrs * 60 + mins;
+}
+
+function isVisitorOverstay(v: VisitorPassRecord, now: Date): boolean {
+  if (v.status !== 'Active' && v.status !== 'Flagged') return false;
+  const expMin = parseTimeMinutes(v.expected_out_at);
+  if (expMin === null) return false;
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const checkInMin = parseTimeMinutes(v.check_in_at);
+
+  if (checkInMin !== null && nowMin < checkInMin) {
+    // Current clock wrapped past midnight compared to daytime check-in
+    return expMin >= checkInMin || nowMin > expMin;
+  }
+  return nowMin > expMin;
+}
+
 function evaluateSecurityRules(
   _facId: string,
   zones: OccupancyZoneRecord[],
   securityEvents: SecurityEventRecord[],
-  accessLogs: AccessDoorLogRecord[]
+  accessLogs: AccessDoorLogRecord[],
+  visitors: VisitorPassRecord[]
 ): SecurityRuleEvaluation[] {
   const openEvents = securityEvents.filter((e) => e.status !== 'Resolved');
 
@@ -931,10 +1027,22 @@ function evaluateSecurityRules(
     }
   }
 
+  const now = new Date();
   const afterHoursLogs = accessLogs.filter(
     (l) => l.access_result === 'After-Hours' || (l.access_result !== 'Granted' && isAfterHoursTimestamp(l.timestamp))
   );
   const capacityBreachZones = zones.filter((z) => z.current_occupancy > z.capacity || z.utilization_pct >= 100);
+  const tailgateLogs = accessLogs.filter((l) => l.access_result === 'Tailgate Alert');
+  const overstayVisitors = visitors.filter((v) => isVisitorOverstay(v, now));
+  const expiredBadgeLogs = accessLogs.filter(
+    (l) =>
+      l.access_result !== 'Granted' &&
+      /(expired|revoked|suspended|deactivated)/i.test(
+        `${l.person_name} ${l.door_name} ${l.badge_id}`
+      )
+  );
+
+  const todayDateStr = formatSqlTs(now).slice(0, 10);
 
   return SECURITY_RULES_CATALOG.map((rule) => {
     const matchingEvents = openEvents.filter((e) => e.rule_code === rule.rule_code);
@@ -953,11 +1061,23 @@ function evaluateSecurityRules(
     } else if (rule.rule_code === 'R6' && capacityBreachZones.length > 0) {
       extraMatches = capacityBreachZones.length;
       extraZone = capacityBreachZones[0]?.zone_name || null;
-      extraAt = formatSqlTs(new Date());
+      extraAt = formatSqlTs(now);
     } else if (rule.rule_code === 'R7' && liveImpossibleTravelCount > 0) {
       extraMatches = liveImpossibleTravelCount;
       extraZone = lastTravelLog?.zone_name || null;
       extraAt = lastTravelLog?.timestamp || null;
+    } else if (rule.rule_code === 'R8' && tailgateLogs.length > 0) {
+      extraMatches = tailgateLogs.length;
+      extraZone = tailgateLogs[0]?.zone_name || null;
+      extraAt = tailgateLogs[0]?.timestamp || null;
+    } else if (rule.rule_code === 'R9' && overstayVisitors.length > 0) {
+      extraMatches = overstayVisitors.length;
+      extraZone = overstayVisitors[0]?.assigned_zone || null;
+      extraAt = `${todayDateStr} ${overstayVisitors[0].expected_out_at}:00`;
+    } else if (rule.rule_code === 'R10' && expiredBadgeLogs.length > 0) {
+      extraMatches = expiredBadgeLogs.length;
+      extraZone = expiredBadgeLogs[0]?.zone_name || null;
+      extraAt = expiredBadgeLogs[0]?.timestamp || null;
     }
 
     const totalMatches = Math.max(matchingEvents.length, extraMatches);
@@ -1037,8 +1157,15 @@ export function optimizeZoneSpaceAndHvac(zoneId: string): OccupancyZoneRecord | 
   const nextOcc =
     pct >= 90
       ? Math.max(Math.round(row.capacity * 0.78), row.current_occupancy - Math.round(row.capacity * 0.14))
+      : pct >= 75
+      ? Math.max(Math.round(row.capacity * 0.72), row.current_occupancy - Math.round(row.capacity * 0.08))
       : row.current_occupancy;
-  const nextSync = pct >= 90 ? 'Overflow Rebalanced + VAV Auto' : 'Eco Setback Active';
+  const nextSync =
+    pct >= 90
+      ? 'Overflow Rebalanced + VAV Auto'
+      : pct >= 75
+      ? 'VAV Fresh-Air Boost Active'
+      : 'Eco Setback Active';
 
   db.prepare(
     `UPDATE OCCUPANCY_ZONES SET current_occupancy = ?, hvac_sync_status = ?, updated_at = ? WHERE zone_id = ?`
@@ -1053,6 +1180,35 @@ export function optimizeZoneSpaceAndHvac(zoneId: string): OccupancyZoneRecord | 
     utilization_pct: updatedPct,
     status,
     recommended_action: buildRecommendedAction(status, row.category, row.zone_name),
+  };
+}
+
+export function optimizeCrowdedZones(facilityId = 'ALL'): {
+  zones_optimized: number;
+  zones: OccupancyZoneRecord[];
+} {
+  const { isAll, facId } = getScopeFilter(facilityId);
+  const rows = (
+    isAll
+      ? db.prepare(`SELECT zone_id, current_occupancy, capacity FROM OCCUPANCY_ZONES`).all()
+      : db
+          .prepare(`SELECT zone_id, current_occupancy, capacity FROM OCCUPANCY_ZONES WHERE facility_id = ?`)
+          .all(facId)
+  ) as Array<{ zone_id: string; current_occupancy: number; capacity: number }>;
+
+  const crowdedIds = rows
+    .filter((r) => Math.round((r.current_occupancy / Math.max(1, r.capacity)) * 100) >= 75)
+    .map((r) => r.zone_id);
+
+  const updatedZones: OccupancyZoneRecord[] = [];
+  for (const id of crowdedIds) {
+    const res = optimizeZoneSpaceAndHvac(id);
+    if (res) updatedZones.push(res);
+  }
+
+  return {
+    zones_optimized: updatedZones.length,
+    zones: updatedZones,
   };
 }
 
@@ -1146,8 +1302,8 @@ export function updateVisitorStatus(
   if (status === 'Flagged') {
     db.prepare(`
       INSERT INTO SECURITY_EVENTS
-      (facility_id, zone_name, event_type, camera_or_badge, severity, details, occurred_at, category, status, assigned_officer, investigation_notes)
-      VALUES (?, ?, 'Visitor Pass Flagged for Escort Check', ?, 'HIGH', ?, ?, 'Visitor Tracking', 'Open', 'Nadia Kouri', 'Visitor flagged via Operations Console.')
+      (facility_id, zone_name, event_type, camera_or_badge, severity, details, occurred_at, category, status, assigned_officer, investigation_notes, rule_code, rule_name)
+      VALUES (?, ?, 'Visitor Pass Flagged for Escort Check', ?, 'HIGH', ?, ?, 'Visitor Tracking', 'Open', 'Nadia Kouri', 'Visitor flagged via Operations Console.', 'R9', 'Visitor overstay / Unescorted')
     `).run(
       existing.facility_id,
       existing.assigned_zone,

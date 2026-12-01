@@ -197,13 +197,13 @@ async function collectTelemetryNode(state: FacilityGraphState) {
           )
         : ['- No open security alerts right now.']),
       '',
-      'Backend Security Rules Engine Predictions (R1-R7):',
+      'Backend Security Rules Engine Predictions (R1-R10):',
       ...(triggeredRules.length > 0
         ? triggeredRules.map(
             (r) =>
               `- [${r.rule_code} · ${r.severity}] ${r.rule_name}: ${r.matches_count} match(es) (${r.trigger_condition})`
           )
-        : ['- All 7 security rules armed with zero active triggers.']),
+        : ['- All 10 security rules armed with zero active triggers.']),
       '',
       'Flagged or Escorted Visitors:',
       ...(flaggedVisitors.length > 0

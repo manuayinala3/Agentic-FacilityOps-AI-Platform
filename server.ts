@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import {
@@ -75,6 +76,7 @@ import {
   getOccupancyForecastBenchmark,
   getOccupancySecurityOverview,
   initOccupancySecurityTables,
+  optimizeCrowdedZones,
   optimizeZoneSpaceAndHvac,
   simulateOccupancySecurityTelemetry,
   updateSecurityEventWorkflow,
@@ -618,6 +620,20 @@ async function startServer() {
     const result = simulateOccupancySecurityTelemetry(facilityId);
     res.json({
       status: 'simulated',
+      facility_id: facilityId,
+      ...result,
+    });
+  });
+
+  app.post('/api/m3/zones/optimize-crowded', (req, res) => {
+    const body = (req.body || {}) as { facility_id?: string; facilityId?: string };
+    const facilityId =
+      body.facility_id ||
+      body.facilityId ||
+      (typeof req.query.facility_id === 'string' ? req.query.facility_id : 'ALL');
+    const result = optimizeCrowdedZones(facilityId);
+    res.json({
+      status: 'optimized',
       facility_id: facilityId,
       ...result,
     });
@@ -1255,7 +1271,14 @@ async function startServer() {
     }
   });
 
-  const isProd = process.env.NODE_ENV === 'production';
+  const distPath = path.resolve(__dirname, 'dist');
+  const hasDistBuild = fs.existsSync(path.join(distPath, 'index.html'));
+  const isDevLifecycle =
+    process.env.NODE_ENV === 'development' ||
+    process.env.npm_lifecycle_event === 'dev' ||
+    process.execArgv.some((arg) => arg.includes('tsx'));
+  const isProd =
+    process.env.NODE_ENV === 'production' || (!isDevLifecycle && hasDistBuild);
 
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
@@ -1265,7 +1288,6 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.resolve(__dirname, 'dist');
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));

@@ -1,5 +1,8 @@
 export { OccupancyForecastCard } from './OccupancyForecastCard';
-export { OccupancyKpiCards } from './OccupancyKpiCards';
-export { SecurityWorkflowPanel } from './SecurityWorkflowPanel';
-export { VisitorTrackerCard } from './VisitorTrackerCard';
+export { OccupancyKpiCards, type OccupancyKpiTarget } from './OccupancyKpiCards';
+export {
+  SecurityWorkflowPanel,
+  type SecurityWorkflowExternalFilter,
+} from './SecurityWorkflowPanel';
+export { VisitorTrackerCard, type VisitorExternalFilter } from './VisitorTrackerCard';
 export { ZoneDistributionAndHeatmap } from './ZoneDistributionAndHeatmap';

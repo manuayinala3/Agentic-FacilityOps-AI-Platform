@@ -3,6 +3,7 @@ import {
   BarChart3,
   CheckCircle2,
   LineChart,
+  Pin,
   RefreshCw,
   Sparkles,
   TrendingUp,
@@ -20,6 +21,7 @@ interface OccupancyForecastCardProps {
   isSimulating: boolean;
   onRerunSimulation: () => void;
   onTriggerInsightAction: (insight: OccupancySecurityInsight) => void;
+  onFilterSecurityFromInsight?: (insight: OccupancySecurityInsight) => void;
 }
 
 export function OccupancyForecastCard({
@@ -29,8 +31,10 @@ export function OccupancyForecastCard({
   isSimulating,
   onRerunSimulation,
   onTriggerInsightAction,
+  onFilterSecurityFromInsight,
 }: OccupancyForecastCardProps) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [pinnedIdx, setPinnedIdx] = useState<number | null>(null);
   const [chartMode, setChartMode] = useState<'line' | 'bar'>('line');
 
   const chart = useMemo(() => {
@@ -52,6 +56,9 @@ export function OccupancyForecastCard({
         padT,
         padB,
         maxCap: 100,
+        ratedCap: 100,
+        capacityLineY: null as number | null,
+        peakIdx: -1,
         actualPath: '',
         forecastPath: '',
         areaPath: '',
@@ -68,17 +75,32 @@ export function OccupancyForecastCard({
       100,
       ...hourlyForecast.map((p) => Math.max(p.actual_occupancy, p.forecast_occupancy))
     );
-    const maxCap = Math.max(100, Math.ceil((peakOcc * 1.06) / 20) * 20);
+    const ratedCap = Math.max(
+      100,
+      Math.round(
+        hourlyForecast.reduce((acc, p) => acc + p.capacity, 0) / hourlyForecast.length
+      )
+    );
+    const maxCap = Math.max(100, Math.ceil((Math.max(peakOcc, ratedCap * 0.98) * 1.06) / 20) * 20);
 
     const stepX =
       hourlyForecast.length > 1 ? plotW / (hourlyForecast.length - 1) : plotW;
 
+    let peakIdx = 0;
+    let peakVal = -1;
     const points = hourlyForecast.map((p, idx) => {
+      if (p.actual_occupancy > peakVal) {
+        peakVal = p.actual_occupancy;
+        peakIdx = idx;
+      }
       const x = padL + idx * stepX;
       const yActual = padT + plotH - (p.actual_occupancy / maxCap) * plotH;
       const yForecast = padT + plotH - (p.forecast_occupancy / maxCap) * plotH;
       return { x, yActual, yForecast, point: p };
     });
+
+    const capacityLineY =
+      ratedCap <= maxCap ? padT + plotH - (ratedCap / maxCap) * plotH : null;
 
     const actualPath = points
       .map((pt, i) => `${i === 0 ? 'M' : 'L'}${pt.x.toFixed(1)},${pt.yActual.toFixed(1)}`)
@@ -100,6 +122,9 @@ export function OccupancyForecastCard({
       padT,
       padB,
       maxCap,
+      ratedCap,
+      capacityLineY,
+      peakIdx,
       actualPath,
       forecastPath,
       areaPath,
@@ -107,16 +132,23 @@ export function OccupancyForecastCard({
     };
   }, [hourlyForecast]);
 
-  const isHovering = hoverIdx !== null && Boolean(chart.points[hoverIdx]);
+  const effectiveIdx =
+    hoverIdx !== null && chart.points[hoverIdx]
+      ? hoverIdx
+      : pinnedIdx !== null && chart.points[pinnedIdx]
+      ? pinnedIdx
+      : null;
+  const showInspectTooltip = effectiveIdx !== null;
   const activePoint =
-    isHovering && hoverIdx !== null
-      ? chart.points[hoverIdx]
-      : chart.points[Math.min(13, Math.max(0, chart.points.length - 1))] || null;
+    effectiveIdx !== null
+      ? chart.points[effectiveIdx]
+      : chart.points[chart.peakIdx >= 0 ? chart.peakIdx : Math.min(13, Math.max(0, chart.points.length - 1))] || null;
+  const peakPoint = chart.peakIdx >= 0 ? chart.points[chart.peakIdx]?.point : null;
 
-  const handleSvgPointerMove = (e: React.MouseEvent<SVGSVGElement>) => {
-    if (chart.points.length === 0) return;
+  const findNearestIndex = (e: React.MouseEvent<SVGSVGElement>): number | null => {
+    if (chart.points.length === 0) return null;
     const rect = e.currentTarget.getBoundingClientRect();
-    if (rect.width <= 0) return;
+    if (rect.width <= 0) return null;
     const svgX = ((e.clientX - rect.left) / rect.width) * chart.width;
     let nearestIdx = 0;
     let minDist = Infinity;
@@ -127,7 +159,18 @@ export function OccupancyForecastCard({
         nearestIdx = i;
       }
     }
-    setHoverIdx(nearestIdx);
+    return nearestIdx;
+  };
+
+  const handleSvgPointerMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    const idx = findNearestIndex(e);
+    if (idx !== null) setHoverIdx(idx);
+  };
+
+  const handleSvgClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    const idx = findNearestIndex(e);
+    if (idx === null) return;
+    setPinnedIdx((prev) => (prev === idx ? null : idx));
   };
 
   return (
@@ -143,7 +186,7 @@ export function OccupancyForecastCard({
               </h2>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Actual building headcount vs Occupancy Agent time-series forecast across 24 hours
+              Actual building headcount vs Occupancy Agent time-series forecast (click chart to pin hour)
             </p>
           </div>
 
@@ -169,7 +212,7 @@ export function OccupancyForecastCard({
               <button
                 type="button"
                 onClick={() => setChartMode('line')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
                   chartMode === 'line'
                     ? 'bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-xs'
                     : 'text-slate-500 dark:text-slate-400 hover:text-slateDark dark:hover:text-white'
@@ -181,7 +224,7 @@ export function OccupancyForecastCard({
               <button
                 type="button"
                 onClick={() => setChartMode('bar')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
                   chartMode === 'bar'
                     ? 'bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-xs'
                     : 'text-slate-500 dark:text-slate-400 hover:text-slateDark dark:hover:text-white'
@@ -196,7 +239,7 @@ export function OccupancyForecastCard({
               type="button"
               disabled={isSimulating}
               onClick={onRerunSimulation}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-nocBorder bg-slate-50 dark:bg-nocCardElevated hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slateDark dark:text-white cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-nocBorder bg-slate-50 dark:bg-nocCardElevated hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slateDark dark:text-white cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSimulating ? 'animate-spin' : ''}`} />
               <span>{isSimulating ? 'Running...' : 'Re-run Agents & Benchmark'}</span>
@@ -219,15 +262,17 @@ export function OccupancyForecastCard({
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">Model Fit (R²)</div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">Peak Occupancy</div>
             <div className="font-mono font-bold text-sm text-royalBlue dark:text-blue-400 tabular-nums mt-0.5">
-              {benchmark.r2_score}
+              {peakPoint
+                ? `${peakPoint.hour_label} · ${peakPoint.actual_occupancy.toLocaleString('en-IN')}`
+                : '—'}
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">Telemetry Samples</div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">Model Fit / Samples</div>
             <div className="font-mono font-bold text-sm text-slateDark dark:text-white tabular-nums mt-0.5">
-              {benchmark.sample_points.toLocaleString('en-IN')} hrs
+              R² {benchmark.r2_score} · {benchmark.sample_points.toLocaleString('en-IN')}h
             </div>
           </div>
         </div>
@@ -242,6 +287,7 @@ export function OccupancyForecastCard({
             aria-label="24-hour actual vs forecast occupancy chart"
             onMouseMove={handleSvgPointerMove}
             onMouseLeave={() => setHoverIdx(null)}
+            onClick={handleSvgClick}
           >
             <defs>
               <linearGradient id="m3ActualFill" x1="0" y1="0" x2="0" y2="1">
@@ -275,6 +321,30 @@ export function OccupancyForecastCard({
               );
             })}
 
+            {/* Rated Capacity Threshold Line */}
+            {chart.capacityLineY !== null && (
+              <g>
+                <line
+                  x1={chart.padL}
+                  x2={chart.width - chart.padR}
+                  y1={chart.capacityLineY}
+                  y2={chart.capacityLineY}
+                  stroke="#F59E0B"
+                  strokeWidth="1.25"
+                  strokeDasharray="6 4"
+                  opacity="0.7"
+                />
+                <text
+                  x={chart.width - chart.padR - 4}
+                  y={Math.max(chart.padT + 10, chart.capacityLineY - 4)}
+                  textAnchor="end"
+                  className="fill-amber-600 dark:fill-amber-400 text-[9px] font-mono font-semibold"
+                >
+                  Rated Cap {chart.ratedCap.toLocaleString('en-IN')}
+                </text>
+              </g>
+            )}
+
             {chartMode === 'line' ? (
               <>
                 {chart.areaPath && <path d={chart.areaPath} fill="url(#m3ActualFill)" />}
@@ -298,7 +368,7 @@ export function OccupancyForecastCard({
                   />
                 )}
 
-                {/* Vertical crosshair guideline at active cursor point */}
+                {/* Vertical crosshair guideline at active cursor/pinned point */}
                 {activePoint && (
                   <line
                     x1={activePoint.x}
@@ -306,7 +376,7 @@ export function OccupancyForecastCard({
                     y1={chart.padT}
                     y2={chart.height - chart.padB}
                     className={
-                      isHovering
+                      showInspectTooltip
                         ? 'stroke-slate-400 dark:stroke-slate-500'
                         : 'stroke-slate-200 dark:stroke-slate-800'
                     }
@@ -318,6 +388,7 @@ export function OccupancyForecastCard({
                 {chart.points.map((pt, idx) => {
                   const showLabel = idx % 3 === 0 || idx === chart.points.length - 1;
                   const isSelected = activePoint?.point.hour_label === pt.point.hour_label;
+                  const isPeak = idx === chart.peakIdx;
                   return (
                     <g key={pt.point.hour_label}>
                       {showLabel && (
@@ -326,7 +397,7 @@ export function OccupancyForecastCard({
                           y={chart.height - 8}
                           textAnchor="middle"
                           className={`text-[10px] font-mono ${
-                            isSelected && isHovering
+                            isSelected && showInspectTooltip
                               ? 'fill-royalBlue dark:fill-blue-400 font-bold'
                               : 'fill-slate-400 dark:fill-slate-500'
                           }`}
@@ -346,13 +417,15 @@ export function OccupancyForecastCard({
                       <circle
                         cx={pt.x}
                         cy={pt.yActual}
-                        r={isSelected ? 4.5 : 2.5}
+                        r={isSelected ? 4.5 : isPeak ? 3.5 : 2.5}
                         className={
                           isSelected
                             ? 'fill-royalBlue stroke-white dark:stroke-nocCard'
+                            : isPeak
+                            ? 'fill-amber-500 stroke-white dark:stroke-nocCard'
                             : 'fill-royalBlue/70'
                         }
-                        strokeWidth={isSelected ? 2 : 0}
+                        strokeWidth={isSelected || isPeak ? 1.75 : 0}
                       />
                     </g>
                   );
@@ -371,7 +444,7 @@ export function OccupancyForecastCard({
 
                   return (
                     <g key={pt.point.hour_label}>
-                      {isSelected && isHovering && (
+                      {isSelected && showInspectTooltip && (
                         <rect
                           x={pt.x - barW - gap / 2 - 3}
                           y={chart.padT}
@@ -387,8 +460,8 @@ export function OccupancyForecastCard({
                         width={barW}
                         height={actualH}
                         rx="2"
-                        fill={isSelected && isHovering ? '#1D4ED8' : '#2563EB'}
-                        opacity={isSelected || !isHovering ? 1 : 0.78}
+                        fill={isSelected && showInspectTooltip ? '#1D4ED8' : '#2563EB'}
+                        opacity={isSelected || !showInspectTooltip ? 1 : 0.78}
                       />
                       <rect
                         x={pt.x + gap / 2}
@@ -397,7 +470,7 @@ export function OccupancyForecastCard({
                         height={forecastH}
                         rx="2"
                         fill="#10B981"
-                        opacity={isSelected || !isHovering ? 0.92 : 0.68}
+                        opacity={isSelected || !showInspectTooltip ? 0.92 : 0.68}
                       />
                       {showLabel && (
                         <text
@@ -405,7 +478,7 @@ export function OccupancyForecastCard({
                           y={chart.height - 8}
                           textAnchor="middle"
                           className={`text-[10px] font-mono ${
-                            isSelected && isHovering
+                            isSelected && showInspectTooltip
                               ? 'fill-royalBlue dark:fill-blue-400 font-bold'
                               : 'fill-slate-400 dark:fill-slate-500'
                           }`}
@@ -420,8 +493,8 @@ export function OccupancyForecastCard({
             )}
           </svg>
 
-          {/* Floating Cursor Details Tooltip */}
-          {isHovering && activePoint && (() => {
+          {/* Floating Cursor / Pinned Details Tooltip */}
+          {showInspectTooltip && activePoint && (() => {
             const leftPct = (activePoint.x / chart.width) * 100;
             const anchorRight = leftPct > 65;
             const topPct = Math.max(
@@ -434,6 +507,7 @@ export function OccupancyForecastCard({
             const delta =
               activePoint.point.actual_occupancy - activePoint.point.forecast_occupancy;
             const deltaLabel = delta >= 0 ? `+${delta} vs forecast` : `${delta} vs forecast`;
+            const isPinned = pinnedIdx !== null && hoverIdx === null;
 
             return (
               <div
@@ -446,7 +520,8 @@ export function OccupancyForecastCard({
                 }}
               >
                 <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-nocBorder/80 pb-1.5 mb-1.5">
-                  <span className="font-mono text-xs font-bold text-slateDark dark:text-white">
+                  <span className="inline-flex items-center gap-1 font-mono text-xs font-bold text-slateDark dark:text-white">
+                    {isPinned && <Pin className="w-3 h-3 text-royalBlue dark:text-blue-400" />}
                     {activePoint.point.hour_label}
                   </span>
                   <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
@@ -486,7 +561,7 @@ export function OccupancyForecastCard({
             );
           })()}
           <div className="mt-1.5 flex flex-wrap items-center justify-between gap-3 text-xs border-t border-slate-100 dark:border-nocBorder/80 pt-2">
-            <div className="flex items-center gap-4 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+            <div className="flex flex-wrap items-center gap-4 text-[11px] font-medium text-slate-600 dark:text-slate-300">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 h-0.5 bg-royalBlue inline-block" />
                 Actual Occupancy
@@ -495,6 +570,22 @@ export function OccupancyForecastCard({
                 <span className="w-3 h-0.5 border-t-2 border-dashed border-emerald-500 inline-block" />
                 Predicted Occupancy
               </span>
+              {chart.capacityLineY !== null && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-3 h-0.5 border-t-2 border-dashed border-amber-500 inline-block" />
+                  Rated Capacity
+                </span>
+              )}
+              {pinnedIdx !== null && (
+                <button
+                  type="button"
+                  onClick={() => setPinnedIdx(null)}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-royalBlue dark:text-blue-400 hover:underline cursor-pointer"
+                >
+                  <Pin className="w-3 h-3" />
+                  <span>Unpin {chart.points[pinnedIdx]?.point.hour_label}</span>
+                </button>
+              )}
             </div>
 
             {activePoint && (
@@ -529,40 +620,58 @@ export function OccupancyForecastCard({
         </div>
 
         <div className="flex-1 flex flex-col justify-between gap-2">
-          {insights.map((insight) => {
-            const priorityTone =
-              insight.priority === 'High'
-                ? 'text-roseRed dark:text-rose-400'
-                : insight.priority === 'Medium'
-                ? 'text-amber-600 dark:text-amber-400'
-                : 'text-emerald-600 dark:text-emerald-400';
-            return (
-              <div
-                key={insight.insight_id}
-                className="rounded-xl bg-slate-50/80 dark:bg-nocCardElevated/50 p-3"
-              >
-                <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
-                  <span className="font-semibold text-royalBlue dark:text-blue-400">
-                    {insight.agent}
-                  </span>
-                  <span className={`font-bold ${priorityTone}`}>{insight.priority} Priority</span>
-                </div>
-                <h3 className="font-display font-bold text-xs text-slateDark dark:text-white mt-0.5">
-                  {insight.title}
-                </h3>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 leading-snug">
-                  {insight.summary}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => onTriggerInsightAction(insight)}
-                  className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-royalBlue dark:text-blue-400 hover:underline cursor-pointer"
+          {insights.length === 0 ? (
+            <div className="flex-1 flex items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-nocBorder p-4 text-center text-xs text-slate-500 dark:text-slate-400">
+              All zones and security rules are operating within nominal thresholds.
+            </div>
+          ) : (
+            insights.map((insight) => {
+              const priorityTone =
+                insight.priority === 'High'
+                  ? 'text-roseRed dark:text-rose-400'
+                  : insight.priority === 'Medium'
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-emerald-600 dark:text-emerald-400';
+              const isSecurityInsight = insight.agent === 'Security Agent';
+              return (
+                <div
+                  key={insight.insight_id}
+                  className="rounded-xl bg-slate-50/80 dark:bg-nocCardElevated/50 p-3"
                 >
-                  <span>{insight.action_label} →</span>
-                </button>
-              </div>
-            );
-          })}
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+                    <span className="font-semibold text-royalBlue dark:text-blue-400">
+                      {insight.agent}
+                    </span>
+                    <span className={`font-bold ${priorityTone}`}>{insight.priority} Priority</span>
+                  </div>
+                  <h3 className="font-display font-bold text-xs text-slateDark dark:text-white mt-0.5">
+                    {insight.title}
+                  </h3>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 leading-snug">
+                    {insight.summary}
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => onTriggerInsightAction(insight)}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-royalBlue dark:text-blue-400 hover:underline cursor-pointer"
+                    >
+                      <span>{insight.action_label} →</span>
+                    </button>
+                    {isSecurityInsight && onFilterSecurityFromInsight && (
+                      <button
+                        type="button"
+                        onClick={() => onFilterSecurityFromInsight(insight)}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slateDark dark:hover:text-white hover:underline cursor-pointer"
+                      >
+                        <span>Filter Workflow</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
     </section>

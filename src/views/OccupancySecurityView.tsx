@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -10,7 +10,10 @@ import {
 import {
   OccupancyForecastCard,
   OccupancyKpiCards,
+  type OccupancyKpiTarget,
   SecurityWorkflowPanel,
+  type SecurityWorkflowExternalFilter,
+  type VisitorExternalFilter,
   VisitorTrackerCard,
   ZoneDistributionAndHeatmap,
 } from '../components/occupancy';
@@ -21,6 +24,7 @@ import type {
   OccupancyZoneRecord,
   SecurityEventRecord,
   SecurityIncidentStatus,
+  VisitorPassRecord,
   VisitorStatus,
 } from '../types/occupancySecurity';
 
@@ -40,16 +44,26 @@ export function OccupancySecurityView() {
     ? 'All Buildings'
     : BUILDING_PROFILES[occupancyBuildingId].shortName;
 
+  const zonesSectionRef = useRef<HTMLDivElement | null>(null);
+  const securitySectionRef = useRef<HTMLDivElement | null>(null);
+  const visitorsSectionRef = useRef<HTMLDivElement | null>(null);
+
   const [overview, setOverview] = useState<OccupancySecurityOverviewResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
   const [isSimulating, setIsSimulating] = useState<boolean>(false);
   const [optimizingZoneId, setOptimizingZoneId] = useState<string | null>(null);
+  const [isBatchOptimizing, setIsBatchOptimizing] = useState<boolean>(false);
   const [updatingEventId, setUpdatingEventId] = useState<number | null>(null);
   const [emailingEventId, setEmailingEventId] = useState<number | null>(null);
   const [creatingVisitor, setCreatingVisitor] = useState<boolean>(false);
   const [updatingVisitorId, setUpdatingVisitorId] = useState<string | null>(null);
+
+  const [securityExternalFilter, setSecurityExternalFilter] =
+    useState<SecurityWorkflowExternalFilter | null>(null);
+  const [visitorExternalFilter, setVisitorExternalFilter] =
+    useState<VisitorExternalFilter | null>(null);
 
   const loadOverview = useCallback(
     async (silent = false) => {
@@ -80,6 +94,39 @@ export function OccupancySecurityView() {
   useEffect(() => {
     void loadOverview(false);
   }, [loadOverview]);
+
+  const scrollToRef = (ref: React.RefObject<HTMLDivElement | null>) => {
+    ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleKpiSelect = (target: OccupancyKpiTarget) => {
+    if (target === 'zones') {
+      scrollToRef(zonesSectionRef);
+      return;
+    }
+    if (target === 'visitors') {
+      setVisitorExternalFilter({ status: 'ACTIVE_ONLY', nonce: Date.now() });
+      scrollToRef(visitorsSectionRef);
+      return;
+    }
+    if (target === 'unauthorized') {
+      setSecurityExternalFilter({
+        status: 'ALL',
+        category: 'Access Control',
+        ruleCode: null,
+        nonce: Date.now(),
+      });
+      scrollToRef(securitySectionRef);
+      return;
+    }
+    setSecurityExternalFilter({
+      status: 'ALL',
+      category: 'ALL',
+      ruleCode: null,
+      nonce: Date.now(),
+    });
+    scrollToRef(securitySectionRef);
+  };
 
   const handleRerunSimulation = async () => {
     setIsSimulating(true);
@@ -117,6 +164,27 @@ export function OccupancySecurityView() {
       showToast(err instanceof Error ? err.message : 'Optimization failed', true);
     } finally {
       setOptimizingZoneId(null);
+    }
+  };
+
+  const handleOptimizeCrowdedZones = async () => {
+    setIsBatchOptimizing(true);
+    try {
+      const res = await fetch('/api/m3/zones/optimize-crowded', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ facility_id: occupancyBuildingId }),
+      });
+      if (!res.ok) throw new Error('Batch zone rebalancing failed.');
+      const data = (await res.json()) as { zones_optimized?: number };
+      await loadOverview(true);
+      showToast(
+        `Rebalanced ${data.zones_optimized ?? 0} high-density zone(s) and activated VAV airflow boost.`
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Batch rebalancing failed', true);
+    } finally {
+      setIsBatchOptimizing(false);
     }
   };
 
@@ -180,6 +248,31 @@ export function OccupancySecurityView() {
     }
   };
 
+  const handleEmailFlaggedVisitor = (visitor: VisitorPassRecord) => {
+    const visBuilding =
+      BUILDING_PROFILES[visitor.facility_id as keyof typeof BUILDING_PROFILES]?.shortName ||
+      visitor.facility_id;
+    void escalateViaEmail({
+      facilityId: visitor.facility_id,
+      departmentType: 'SECURITY',
+      payloadType: 'ALERT',
+      severity: 'HIGH',
+      subject: `Flagged Visitor Alert: ${visitor.visitor_name} (${visitor.badge_id}) — ${visBuilding}`,
+      summaryText: `Visitor ${visitor.visitor_name} (${visitor.company}) assigned to ${visitor.assigned_zone} with host ${visitor.host_name} has been flagged for immediate escort verification.`,
+      kpis: [
+        { label: 'Badge ID', value: visitor.badge_id },
+        { label: 'Assigned Zone', value: visitor.assigned_zone },
+        { label: 'Host', value: visitor.host_name },
+        { label: 'Expected Out', value: visitor.expected_out_at },
+      ],
+      recommendations: [
+        `Contact host ${visitor.host_name} to confirm ${visitor.visitor_name}'s location.`,
+        `Dispatch nearest security officer to ${visitor.assigned_zone}.`,
+      ],
+      toastPrefix: `Visitor ${visitor.badge_id}`,
+    });
+  };
+
   const handleAskAiSecurityEvent = (ev: SecurityEventRecord) => {
     const prompt = [
       `Investigate Security Event #${ev.sec_id} (${ev.event_type}) in ${ev.zone_name} (${ev.facility_id}):`,
@@ -212,12 +305,24 @@ export function OccupancySecurityView() {
     void askFacilityAnalyst(prompt, true);
   };
 
+  const handleFilterSecurityFromInsight = (insight: OccupancySecurityInsight) => {
+    const ruleMatch = insight.insight_id.match(/INS-PRED-(R\d+)/);
+    setSecurityExternalFilter({
+      status: 'ALL',
+      category: 'ALL',
+      ruleCode: ruleMatch ? ruleMatch[1] : null,
+      nonce: Date.now(),
+    });
+    scrollToRef(securitySectionRef);
+  };
+
   const handleCreateVisitor = async (payload: {
     facility_id: string;
     visitor_name: string;
     company: string;
     host_name: string;
     assigned_zone: string;
+    expected_out_at?: string;
   }): Promise<boolean> => {
     setCreatingVisitor(true);
     try {
@@ -310,7 +415,11 @@ export function OccupancySecurityView() {
   return (
     <div className="space-y-4">
       {/* Row 1: 4 Milestone 3 KPI Cards */}
-      <OccupancyKpiCards kpis={overview.kpis} buildingName={scopeShortName} />
+      <OccupancyKpiCards
+        kpis={overview.kpis}
+        buildingName={scopeShortName}
+        onSelectTarget={handleKpiSelect}
+      />
 
       {/* Row 2: 24-Hour Occupancy Analytics & Forecasting (>= 80% Benchmark) + Agent Insights */}
       <OccupancyForecastCard
@@ -320,40 +429,53 @@ export function OccupancySecurityView() {
         isSimulating={isSimulating}
         onRerunSimulation={() => void handleRerunSimulation()}
         onTriggerInsightAction={handleTriggerInsightAction}
+        onFilterSecurityFromInsight={handleFilterSecurityFromInsight}
       />
 
       {/* Row 3: Zone Distribution + Occupancy Heatmap & HVAC Optimization */}
-      <ZoneDistributionAndHeatmap
-        distribution={overview.category_distribution}
-        zones={overview.zones}
-        showBuildingLabel={isAllBuildings}
-        optimizingZoneId={optimizingZoneId}
-        onOptimizeZone={(zoneId) => void handleOptimizeZone(zoneId)}
-        onAskAiZone={handleAskAiZone}
-      />
+      <div ref={zonesSectionRef} className="scroll-mt-20">
+        <ZoneDistributionAndHeatmap
+          distribution={overview.category_distribution}
+          zones={overview.zones}
+          showBuildingLabel={isAllBuildings}
+          optimizingZoneId={optimizingZoneId}
+          isBatchOptimizing={isBatchOptimizing}
+          onOptimizeZone={(zoneId) => void handleOptimizeZone(zoneId)}
+          onOptimizeCrowded={() => void handleOptimizeCrowdedZones()}
+          onAskAiZone={handleAskAiZone}
+        />
+      </div>
 
       {/* Row 4: Security Incident & Investigation Workflow */}
-      <SecurityWorkflowPanel
-        securityEvents={overview.security_events}
-        showBuildingLabel={isAllBuildings}
-        updatingEventId={updatingEventId}
-        emailingEventId={emailingEventId}
-        onUpdateEvent={handleUpdateSecurityEvent}
-        onEmailSecurityEvent={(ev) => void handleEmailSecurityEvent(ev)}
-        onAskAiSecurityEvent={handleAskAiSecurityEvent}
-      />
+      <div ref={securitySectionRef} className="scroll-mt-20">
+        <SecurityWorkflowPanel
+          securityEvents={overview.security_events}
+          securityRules={overview.security_rules}
+          showBuildingLabel={isAllBuildings}
+          updatingEventId={updatingEventId}
+          emailingEventId={emailingEventId}
+          externalFilter={securityExternalFilter}
+          onUpdateEvent={handleUpdateSecurityEvent}
+          onEmailSecurityEvent={(ev) => void handleEmailSecurityEvent(ev)}
+          onAskAiSecurityEvent={handleAskAiSecurityEvent}
+        />
+      </div>
 
       {/* Row 5: Active Visitor Check-In & Movement Tracker */}
-      <VisitorTrackerCard
-        visitors={overview.visitors}
-        zones={overview.zones}
-        activeFacilityScope={occupancyBuildingId}
-        showBuildingLabel={isAllBuildings}
-        creatingVisitor={creatingVisitor}
-        updatingVisitorId={updatingVisitorId}
-        onCreateVisitor={handleCreateVisitor}
-        onUpdateVisitorStatus={handleUpdateVisitorStatus}
-      />
+      <div ref={visitorsSectionRef} className="scroll-mt-20">
+        <VisitorTrackerCard
+          visitors={overview.visitors}
+          zones={overview.zones}
+          activeFacilityScope={occupancyBuildingId}
+          showBuildingLabel={isAllBuildings}
+          creatingVisitor={creatingVisitor}
+          updatingVisitorId={updatingVisitorId}
+          externalFilter={visitorExternalFilter}
+          onCreateVisitor={handleCreateVisitor}
+          onUpdateVisitorStatus={handleUpdateVisitorStatus}
+          onEmailFlaggedVisitor={handleEmailFlaggedVisitor}
+        />
+      </div>
 
       {/* Row 6: Recent Sent Security & Occupancy Emails */}
       <section className="bg-white dark:bg-nocCard rounded-2xl border border-slate-200/80 dark:border-nocBorder shadow-card p-4 transition-colors">
