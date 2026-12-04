@@ -35,13 +35,13 @@ interface VisitorTrackerCardProps {
 function visitorTone(status: VisitorStatus) {
   switch (status) {
     case 'Flagged':
-      return 'text-roseRed dark:text-rose-400';
+      return 'text-rose-600 dark:text-rose-400';
     case 'Escorted':
-      return 'text-royalBlue dark:text-blue-400';
+      return 'text-[#2B4C7E] dark:text-[#7BA6E0]';
     case 'Active':
-      return 'text-emerald-600 dark:text-emerald-400';
+      return 'text-emerald-700 dark:text-emerald-400';
     default:
-      return 'text-slate-500 dark:text-slate-400';
+      return 'text-neutral-500 dark:text-neutral-400';
   }
 }
 
@@ -134,37 +134,37 @@ export function VisitorTrackerCard({
   };
 
   return (
-    <section className="bg-white dark:bg-nocCard rounded-2xl border border-slate-200/80 dark:border-nocBorder shadow-card p-4 transition-colors">
-      <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+    <section className="bg-white dark:bg-[#141923] rounded-xl border border-neutral-200 dark:border-neutral-800 p-5 transition-colors">
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-3.5">
         <div>
           <div className="flex items-center gap-2">
-            <UserCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            <h2 className="font-display font-bold text-base text-slateDark dark:text-white">
+            <UserCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+            <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
               Visitor Tracking &amp; Badge Movement
             </h2>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
             Issue temporary visitor passes, track assigned zones, escort guests, or flag deviations
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search visitor, badge, host..."
               aria-label="Search visitors"
-              className="w-44 sm:w-48 rounded-lg border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCardElevated pl-7 pr-7 py-1.5 text-xs text-slateDark dark:text-white"
+              className="w-44 sm:w-48 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] pl-7 pr-7 py-1.5 text-xs text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#2B4C7E]"
             />
             {searchQuery && (
               <button
                 type="button"
                 aria-label="Clear visitor search"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slateDark dark:hover:text-white cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 cursor-pointer"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -174,15 +174,15 @@ export function VisitorTrackerCard({
           <div
             role="group"
             aria-label="Filter visitor list"
-            className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 dark:bg-nocCardElevated p-1"
+            className="inline-flex flex-wrap items-center gap-0.5 rounded-lg bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-0.5"
           >
             <button
               type="button"
               onClick={() => setStatusFilter('ALL')}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
                 statusFilter === 'ALL'
-                  ? 'bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400'
+                  ? 'bg-white dark:bg-[#1C2331] text-neutral-900 dark:text-neutral-100 border border-neutral-200 dark:border-neutral-700'
+                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
               }`}
             >
               All ({visitors.length})
@@ -190,10 +190,10 @@ export function VisitorTrackerCard({
             <button
               type="button"
               onClick={() => setStatusFilter('ACTIVE_ONLY')}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
                 statusFilter === 'ACTIVE_ONLY'
-                  ? 'bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400'
+                  ? 'bg-white dark:bg-[#1C2331] text-neutral-900 dark:text-neutral-100 border border-neutral-200 dark:border-neutral-700'
+                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
               }`}
             >
               On-Site ({onSiteCount})
@@ -201,12 +201,12 @@ export function VisitorTrackerCard({
             <button
               type="button"
               onClick={() => setStatusFilter('FLAGGED')}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
                 statusFilter === 'FLAGGED'
-                  ? 'bg-white dark:bg-nocCard text-roseRed dark:text-rose-400 shadow-sm'
+                  ? 'bg-white dark:bg-[#1C2331] text-rose-600 dark:text-rose-400 border border-neutral-200 dark:border-neutral-700'
                   : flaggedCount > 0
-                  ? 'text-roseRed dark:text-rose-400'
-                  : 'text-slate-600 dark:text-slate-400'
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : 'text-neutral-600 dark:text-neutral-400'
               }`}
             >
               Flagged ({flaggedCount})
@@ -214,10 +214,10 @@ export function VisitorTrackerCard({
             <button
               type="button"
               onClick={() => setStatusFilter('CHECKED_OUT')}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
                 statusFilter === 'CHECKED_OUT'
-                  ? 'bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400'
+                  ? 'bg-white dark:bg-[#1C2331] text-neutral-900 dark:text-neutral-100 border border-neutral-200 dark:border-neutral-700'
+                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
               }`}
             >
               Checked Out ({checkedOutCount})
@@ -229,11 +229,11 @@ export function VisitorTrackerCard({
       {/* Inline Visitor Check-In Form */}
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="rounded-xl bg-slate-50/80 dark:bg-nocCardElevated/50 p-3 mb-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5 items-end"
+        className="rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 p-3.5 mb-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5 items-end"
       >
         {activeFacilityScope === 'ALL' && (
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+            <label className="block text-[11px] font-medium text-neutral-700 dark:text-neutral-300 mb-1">
               Building
             </label>
             <select
@@ -242,7 +242,7 @@ export function VisitorTrackerCard({
                 setFormFacilityId(e.target.value);
                 setAssignedZone('');
               }}
-              className="w-full rounded-lg border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCard px-2.5 py-1.5 text-xs text-slateDark dark:text-white"
+              className="w-full rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] px-2.5 py-1.5 text-xs text-neutral-900 dark:text-neutral-100"
             >
               <option value="FAC-001">Building A</option>
               <option value="FAC-002">Building B</option>
@@ -252,7 +252,7 @@ export function VisitorTrackerCard({
         )}
 
         <div>
-          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+          <label className="block text-[11px] font-medium text-neutral-700 dark:text-neutral-300 mb-1">
             Visitor Name
           </label>
           <input
@@ -261,12 +261,12 @@ export function VisitorTrackerCard({
             value={visitorName}
             onChange={(e) => setVisitorName(e.target.value)}
             placeholder="e.g., Arjun Mehta"
-            className="w-full rounded-lg border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCard px-2.5 py-1.5 text-xs text-slateDark dark:text-white"
+            className="w-full rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] px-2.5 py-1.5 text-xs text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#2B4C7E]"
           />
         </div>
 
         <div>
-          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+          <label className="block text-[11px] font-medium text-neutral-700 dark:text-neutral-300 mb-1">
             Organization
           </label>
           <input
@@ -274,12 +274,12 @@ export function VisitorTrackerCard({
             value={company}
             onChange={(e) => setCompany(e.target.value)}
             placeholder="e.g., GridSync Audits"
-            className="w-full rounded-lg border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCard px-2.5 py-1.5 text-xs text-slateDark dark:text-white"
+            className="w-full rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] px-2.5 py-1.5 text-xs text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#2B4C7E]"
           />
         </div>
 
         <div>
-          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+          <label className="block text-[11px] font-medium text-neutral-700 dark:text-neutral-300 mb-1">
             Host Employee
           </label>
           <input
@@ -288,18 +288,18 @@ export function VisitorTrackerCard({
             value={hostName}
             onChange={(e) => setHostName(e.target.value)}
             placeholder="e.g., Priya Nair"
-            className="w-full rounded-lg border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCard px-2.5 py-1.5 text-xs text-slateDark dark:text-white"
+            className="w-full rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] px-2.5 py-1.5 text-xs text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#2B4C7E]"
           />
         </div>
 
         <div className={activeFacilityScope !== 'ALL' ? 'lg:col-span-2' : ''}>
-          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+          <label className="block text-[11px] font-medium text-neutral-700 dark:text-neutral-300 mb-1">
             Assigned Zone
           </label>
           <select
             value={resolvedZone}
             onChange={(e) => setAssignedZone(e.target.value)}
-            className="w-full rounded-lg border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCard px-2.5 py-1.5 text-xs text-slateDark dark:text-white"
+            className="w-full rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] px-2.5 py-1.5 text-xs text-neutral-900 dark:text-neutral-100"
           >
             {zoneChoices.map((z) => (
               <option key={z.zone_id} value={z.zone_name}>
@@ -310,14 +310,14 @@ export function VisitorTrackerCard({
         </div>
 
         <div>
-          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+          <label className="block text-[11px] font-medium text-neutral-700 dark:text-neutral-300 mb-1">
             Expected Out
           </label>
           <input
             type="time"
             value={expectedOutAt}
             onChange={(e) => setExpectedOutAt(e.target.value)}
-            className="w-full rounded-lg border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCard px-2.5 py-1.5 text-xs font-mono text-slateDark dark:text-white tabular-nums"
+            className="w-full rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] px-2.5 py-1.5 text-xs font-mono text-neutral-900 dark:text-neutral-100 tabular-nums focus:outline-none focus:ring-1 focus:ring-[#2B4C7E]"
           />
         </div>
 
@@ -325,7 +325,7 @@ export function VisitorTrackerCard({
           <button
             type="submit"
             disabled={creatingVisitor || !visitorName.trim() || !hostName.trim()}
-            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-royalBlue hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2B4C7E] hover:bg-[#223D66] text-white text-xs font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap transition-colors"
           >
             <UserPlus className="w-3.5 h-3.5" />
             <span>{creatingVisitor ? 'Issuing...' : 'Check In Visitor'}</span>
@@ -337,22 +337,22 @@ export function VisitorTrackerCard({
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs">
           <thead>
-            <tr className="border-b border-slate-200 dark:border-nocBorder text-slate-500 dark:text-slate-400">
-              <th className="py-2 pr-4 font-semibold">Badge ID</th>
-              <th className="py-2 pr-4 font-semibold">Visitor &amp; Organization</th>
-              <th className="py-2 pr-4 font-semibold">Host</th>
-              <th className="py-2 pr-4 font-semibold">Assigned Zone</th>
-              <th className="py-2 pr-4 font-semibold">Check-In / Out</th>
-              <th className="py-2 pr-4 font-semibold">Status</th>
-              <th className="py-2 text-right font-semibold">Actions</th>
+            <tr className="border-b border-neutral-200 dark:border-neutral-800 text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+              <th className="py-2 pr-4 font-medium">Badge ID</th>
+              <th className="py-2 pr-4 font-medium">Visitor &amp; Organization</th>
+              <th className="py-2 pr-4 font-medium">Host</th>
+              <th className="py-2 pr-4 font-medium">Assigned Zone</th>
+              <th className="py-2 pr-4 font-medium">Check-In / Out</th>
+              <th className="py-2 pr-4 font-medium">Status</th>
+              <th className="py-2 text-right font-medium">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+          <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800/80">
             {visibleVisitors.length === 0 ? (
               <tr>
                 <td
                   colSpan={7}
-                  className="py-5 text-center text-xs text-slate-500 dark:text-slate-400"
+                  className="py-6 text-center text-xs text-neutral-500 dark:text-neutral-400"
                 >
                   No visitors match the selected filter.
                 </td>
@@ -368,29 +368,29 @@ export function VisitorTrackerCard({
                     key={v.visitor_id}
                     className={
                       v.status === 'Flagged'
-                        ? 'bg-rose-50/40 dark:bg-rose-950/15 hover:bg-rose-50/70 dark:hover:bg-rose-950/25'
-                        : 'hover:bg-slate-50/70 dark:hover:bg-nocCardElevated/30'
+                        ? 'bg-rose-50/35 dark:bg-rose-950/15 hover:bg-rose-50/60 dark:hover:bg-rose-950/25 transition-colors'
+                        : 'hover:bg-neutral-50 dark:hover:bg-neutral-900/50 transition-colors'
                     }
                   >
-                    <td className="py-2.5 pr-4 font-mono text-[11px] font-semibold text-royalBlue dark:text-blue-400 whitespace-nowrap">
+                    <td className="py-2.5 pr-4 font-mono text-[11px] font-semibold text-[#2B4C7E] dark:text-[#7BA6E0] whitespace-nowrap">
                       {v.badge_id}
                     </td>
                     <td className="py-2.5 pr-4 whitespace-nowrap">
-                      <div className="font-semibold text-slateDark dark:text-white">
+                      <div className="font-medium text-neutral-900 dark:text-neutral-100">
                         {v.visitor_name}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
                         {v.company}
                       </div>
                     </td>
-                    <td className="py-2.5 pr-4 whitespace-nowrap text-slate-700 dark:text-slate-200">
+                    <td className="py-2.5 pr-4 whitespace-nowrap text-neutral-700 dark:text-neutral-300">
                       {v.host_name}
                     </td>
-                    <td className="py-2.5 pr-4 text-slate-700 dark:text-slate-200">
+                    <td className="py-2.5 pr-4 text-neutral-700 dark:text-neutral-300">
                       {showBuildingLabel ? `${buildingShort} · ` : ''}
                       {v.assigned_zone}
                     </td>
-                    <td className="py-2.5 pr-4 font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap tabular-nums">
+                    <td className="py-2.5 pr-4 font-mono text-[11px] text-neutral-500 dark:text-neutral-400 whitespace-nowrap tabular-nums">
                       {v.check_in_at.slice(11, 16) || v.check_in_at} → {v.expected_out_at}
                     </td>
                     <td className="py-2.5 pr-4 whitespace-nowrap">
@@ -404,7 +404,7 @@ export function VisitorTrackerCard({
                               type="button"
                               disabled={isUpdating}
                               onClick={() => void onUpdateVisitorStatus(v.visitor_id, 'Active')}
-                              className="px-2 py-1 rounded-md border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 cursor-pointer disabled:opacity-50"
+                              className="px-2 py-1 rounded-md border border-emerald-200 dark:border-emerald-800/60 bg-white dark:bg-[#141923] hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 cursor-pointer disabled:opacity-50 transition-colors"
                             >
                               Clear Flag
                             </button>
@@ -412,7 +412,7 @@ export function VisitorTrackerCard({
                               <button
                                 type="button"
                                 onClick={() => onEmailFlaggedVisitor(v)}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-roseRed hover:bg-rose-700 text-white text-[11px] font-semibold cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-medium cursor-pointer transition-colors"
                               >
                                 <Mail className="w-3 h-3" />
                                 <span>Alert</span>
@@ -425,7 +425,7 @@ export function VisitorTrackerCard({
                             type="button"
                             disabled={isUpdating}
                             onClick={() => void onUpdateVisitorStatus(v.visitor_id, 'Escorted')}
-                            className="px-2 py-1 rounded-md border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCardElevated hover:bg-slate-50 dark:hover:bg-slate-800 text-[11px] font-semibold text-royalBlue dark:text-blue-400 cursor-pointer disabled:opacity-50"
+                            className="px-2 py-1 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-[11px] font-medium text-[#2B4C7E] dark:text-[#7BA6E0] cursor-pointer disabled:opacity-50 transition-colors"
                           >
                             Escort
                           </button>
@@ -435,7 +435,7 @@ export function VisitorTrackerCard({
                             type="button"
                             disabled={isUpdating}
                             onClick={() => void onUpdateVisitorStatus(v.visitor_id, 'Flagged')}
-                            className="px-2 py-1 rounded-md border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCardElevated hover:bg-slate-50 dark:hover:bg-slate-800 text-[11px] font-semibold text-roseRed dark:text-rose-400 cursor-pointer disabled:opacity-50"
+                            className="px-2 py-1 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-[11px] font-medium text-rose-600 dark:text-rose-400 cursor-pointer disabled:opacity-50 transition-colors"
                           >
                             Flag
                           </button>
@@ -447,7 +447,7 @@ export function VisitorTrackerCard({
                             onClick={() =>
                               void onUpdateVisitorStatus(v.visitor_id, 'Checked Out')
                             }
-                            className="px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-semibold text-slateDark dark:text-slate-200 cursor-pointer disabled:opacity-50"
+                            className="px-2 py-1 rounded-md bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-[11px] font-medium text-neutral-800 dark:text-neutral-200 cursor-pointer disabled:opacity-50 transition-colors"
                           >
                             Check Out
                           </button>

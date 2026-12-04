@@ -1,21 +1,41 @@
 import 'dotenv/config';
-import express from 'express';
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+} from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import {
+  closeDatabase,
   createDepartmentHead,
+  db,
   deleteDepartmentHead,
   EMAIL_REGEX,
   getFacility,
   getFacilityAgentSnapshot,
   initDatabase,
   listDepartmentHeads,
+  listEnterpriseAuditLogs,
   listFacilities,
   listNotificationLogs,
   updateDepartmentHead,
   VALID_DEPARTMENT_TYPES,
 } from './src/server/db.ts';
+import {
+  executeCostRecommendation,
+  getCostExecutiveOverview,
+  getExecutiveAnalytics,
+  getRoiReport,
+  initCostExecutiveTables,
+  isValidM4FacilityScope,
+  listCostRecommendations,
+  listOrchestrationLogs,
+  listVendorContracts,
+  normalizeM4FacilityScope,
+  optimizeVendorContract,
+} from './src/server/costExecutiveEngine.ts';
 import {
   dispatchNotificationBatch,
   getSmtpStatus,
@@ -43,14 +63,27 @@ import {
   seedEnergyDatabase,
   updateRecommendationStatus,
 } from './src/server/energyEngine.ts';
-import { runFacilityAnalystGraph } from './src/server/facilityAgentGraph.ts';
+import {
+  createEnterpriseMiddleware,
+  getEnterpriseStatus,
+  getMetricsJson,
+  getMetricsText,
+} from './src/server/enterpriseMiddleware.ts';
+import {
+  runCostOptimizationGraph,
+  runCrossAgentOrchestrationGraph,
+  runFacilityAnalystGraph,
+} from './src/server/facilityAgentGraph.ts';
 import {
   compileReportDataWithAi,
   generateCsvText,
   generateDocxBuffer,
+  generateJsonReport,
   generateMarkdownText,
   generatePdfBuffer,
   getDepartmentForReportType,
+  listReportHistory,
+  saveReportHistory,
 } from './src/server/reportGenerator.ts';
 import {
   createWorkOrder,
@@ -82,6 +115,11 @@ import {
   updateSecurityEventWorkflow,
   updateVisitorStatus,
 } from './src/server/occupancySecurityEngine.ts';
+import type {
+  M4AgentCode,
+  ReadinessResponse,
+  VendorActionTag,
+} from './src/server/m4Types.ts';
 import type { TelemetrySnapshotPayload } from './src/types/facility.ts';
 import type {
   HealthTier,
@@ -103,17 +141,208 @@ import type {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const REQUIRED_READINESS_TABLES = [
+  'FACILITIES',
+  'ENERGY_TELEMETRY',
+  'ASSETS',
+  'OCCUPANCY_ZONES',
+  'M4_OPEX_LEDGER',
+  'M4_COST_RECOMMENDATIONS',
+  'M4_VENDOR_CONTRACTS',
+  'M4_ORCHESTRATION_LOG',
+] as const;
+
+const VALID_VENDOR_ACTIONS: readonly VendorActionTag[] = [
+  'Consolidate',
+  'Renegotiate',
+  'Optimal',
+  'Monitor',
+];
+
+const VALID_AGENT_CODES: readonly M4AgentCode[] = ['M1', 'M2', 'M3', 'M4'];
+
+const VALID_REPORT_FORMATS: readonly ReportDocumentFormat[] = [
+  'pdf',
+  'docx',
+  'md',
+  'csv',
+  'json',
+];
+
+const VALID_REPORT_TYPES: readonly ReportType[] = [
+  'ENERGY_SUSTAINABILITY',
+  'PREDICTIVE_MAINTENANCE',
+  'SECURITY_OCCUPANCY',
+  'EXECUTIVE_COST_ROI',
+  'FACILITY_INTELLIGENCE',
+];
+
+function round2(n: number): number {
+  return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
 async function startServer() {
   initDatabase();
   initEnergyEngineTables();
   initMaintenanceTables();
   initOccupancySecurityTables();
+  initCostExecutiveTables();
 
   const app = express();
+  const {
+    requestContextAndLogger,
+    securityHeaders,
+    rateLimiter,
+    authenticateAndAuthorize,
+  } = createEnterpriseMiddleware();
+
+  // CORS support (configurable via CORS_ORIGINS)
+  app.use((req, res, next) => {
+    const rawCors = process.env.CORS_ORIGINS?.trim();
+    const requestOrigin = req.header('origin');
+    if (!rawCors || rawCors === '*') {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+    } else if (requestOrigin) {
+      const allowed = rawCors
+        .split(',')
+        .map((o) => o.trim())
+        .filter(Boolean);
+      if (allowed.includes(requestOrigin)) {
+        res.setHeader('Access-Control-Allow-Origin', requestOrigin);
+        res.setHeader('Vary', 'Origin');
+      }
+    }
+    res.setHeader(
+      'Access-Control-Allow-Methods',
+      'GET, POST, PATCH, PUT, DELETE, OPTIONS'
+    );
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Content-Type, Authorization, X-API-Key, X-Request-ID'
+    );
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
+  app.use(securityHeaders);
+  app.use(requestContextAndLogger);
+  app.use(rateLimiter);
   app.use(express.json({ limit: '2mb' }));
 
+  // Malformed JSON body handler -> 400 JSON
+  app.use(
+    (err: unknown, _req: Request, res: Response, next: NextFunction) => {
+      if (
+        err instanceof SyntaxError &&
+        typeof (err as { status?: number }).status === 'number' &&
+        (err as { status?: number }).status === 400 &&
+        'body' in (err as object)
+      ) {
+        res.status(400).json({ error: 'Invalid JSON request body.' });
+        return;
+      }
+      next(err);
+    }
+  );
+
+  app.use(authenticateAndAuthorize);
+
+  // Enterprise Probes, Metrics & Governance Routes
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, engine: 'langgraph-gemini', database: 'sqlite' });
+    res.json({
+      ok: true,
+      status: 'healthy',
+      engine: 'langgraph-gemini',
+      database: 'sqlite',
+      uptime_sec: Math.round(process.uptime()),
+      version: '1.0.0',
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  app.get('/api/ready', (_req, res) => {
+    const timestamp = new Date().toISOString();
+    try {
+      db.prepare('SELECT 1').get();
+      const existingRows = db
+        .prepare(
+          `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${REQUIRED_READINESS_TABLES.map(() => '?').join(', ')})`
+        )
+        .all(...REQUIRED_READINESS_TABLES) as Array<{ name: string }>;
+      const existingSet = new Set(existingRows.map((r) => r.name));
+      const tablesVerified: string[] = [];
+      const missingTables: string[] = [];
+
+      for (const tbl of REQUIRED_READINESS_TABLES) {
+        if (!existingSet.has(tbl)) {
+          missingTables.push(tbl);
+        } else {
+          db.prepare(`SELECT 1 FROM ${tbl} LIMIT 1`).get();
+          tablesVerified.push(tbl);
+        }
+      }
+
+      if (missingTables.length > 0) {
+        const payload: ReadinessResponse = {
+          ready: false,
+          database: 'error',
+          missing_tables: missingTables,
+          timestamp,
+        };
+        res.status(503).json(payload);
+        return;
+      }
+
+      const payload: ReadinessResponse = {
+        ready: true,
+        database: 'connected',
+        tables_verified: tablesVerified,
+        timestamp,
+      };
+      res.json(payload);
+    } catch (err) {
+      const payload: ReadinessResponse = {
+        ready: false,
+        database: 'error',
+        missing_tables: [...REQUIRED_READINESS_TABLES],
+        error: err instanceof Error ? err.message : 'Database readiness check failed.',
+        timestamp,
+      };
+      res.status(503).json(payload);
+    }
+  });
+
+  app.get('/api/metrics', (req, res) => {
+    const formatParam =
+      typeof req.query.format === 'string'
+        ? req.query.format.trim().toLowerCase()
+        : '';
+    const acceptHeader = (req.headers.accept || '').toLowerCase();
+    if (formatParam === 'json' || acceptHeader.includes('application/json')) {
+      res.json(getMetricsJson());
+      return;
+    }
+    res.setHeader('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+    res.send(getMetricsText());
+  });
+
+  app.get('/api/enterprise/status', (_req, res) => {
+    res.json(getEnterpriseStatus());
+  });
+
+  app.get('/api/enterprise/audit-logs', (req, res) => {
+    const limit = Number(req.query.limit) || 50;
+    const facilityId =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : undefined;
+    const logs = listEnterpriseAuditLogs(limit, facilityId);
+    res.json({ count: logs.length, logs });
   });
 
   // Facilities & Agent Feed
@@ -724,6 +953,247 @@ async function startServer() {
     res.json({ status: 'updated', visitor: updated });
   });
 
+  // Cost Optimization, Executive Analytics & Cross-Agent Orchestration APIs (Milestone 4)
+  const getValidatedM4QueryScope = (
+    req: Request,
+    res: Response
+  ): string | null => {
+    const rawScope =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : undefined;
+    if (!isValidM4FacilityScope(rawScope)) {
+      res.status(400).json({
+        error: `Invalid facility_id '${rawScope}'. Expected one of: ALL, FAC-001, FAC-002, FAC-003.`,
+      });
+      return null;
+    }
+    return normalizeM4FacilityScope(rawScope);
+  };
+
+  app.get('/api/m4/overview', (req, res) => {
+    const scope = getValidatedM4QueryScope(req, res);
+    if (!scope) return;
+    res.json(getCostExecutiveOverview(scope));
+  });
+
+  app.get('/api/m4/analytics', (req, res) => {
+    const scope = getValidatedM4QueryScope(req, res);
+    if (!scope) return;
+    res.json(getExecutiveAnalytics(scope));
+  });
+
+  app.get('/api/m4/recommendations', (req, res) => {
+    const scope = getValidatedM4QueryScope(req, res);
+    if (!scope) return;
+    let statusFilter: 'Pending' | 'Executed' | undefined;
+    if (typeof req.query.status === 'string' && req.query.status.trim()) {
+      const lower = req.query.status.trim().toLowerCase();
+      if (lower === 'pending') statusFilter = 'Pending';
+      else if (lower === 'executed') statusFilter = 'Executed';
+      else if (lower !== 'all') {
+        res.status(400).json({
+          error: `Invalid recommendation status '${req.query.status}'. Expected Pending or Executed.`,
+        });
+        return;
+      }
+    }
+    const recommendations = listCostRecommendations(scope, statusFilter);
+    res.json({
+      facility_id: scope,
+      count: recommendations.length,
+      recommendations,
+    });
+  });
+
+  app.post('/api/m4/recommendations/:recId/execute', (req, res) => {
+    const body = (req.body || {}) as {
+      executed_by?: string;
+      executedBy?: string;
+    };
+    const executedBy =
+      typeof body.executed_by === 'string'
+        ? body.executed_by
+        : typeof body.executedBy === 'string'
+        ? body.executedBy
+        : undefined;
+    const result = executeCostRecommendation(req.params.recId, executedBy);
+    if (!result) {
+      res.status(404).json({
+        error: `Cost recommendation ${req.params.recId} not found.`,
+      });
+      return;
+    }
+    res.json(result);
+  });
+
+  app.get('/api/m4/vendors', (req, res) => {
+    const scope = getValidatedM4QueryScope(req, res);
+    if (!scope) return;
+    const vendors = listVendorContracts(scope);
+    const totalRetainerUsd = round2(
+      vendors.reduce((s, v) => s + v.monthly_retainer_usd, 0)
+    );
+    const totalReclaimableUsd = round2(
+      vendors.reduce((s, v) => s + v.reclaimable_usd, 0)
+    );
+    res.json({
+      facility_id: scope,
+      count: vendors.length,
+      total_retainer_usd: totalRetainerUsd,
+      total_reclaimable_usd: totalReclaimableUsd,
+      vendors,
+    });
+  });
+
+  app.post('/api/m4/vendors/:vendorId/optimize', (req, res) => {
+    const body = (req.body || {}) as { action?: unknown };
+    let action: VendorActionTag | undefined;
+    if (body.action !== undefined) {
+      if (
+        typeof body.action !== 'string' ||
+        !VALID_VENDOR_ACTIONS.includes(body.action as VendorActionTag)
+      ) {
+        res.status(400).json({
+          error: `Invalid vendor action '${String(
+            body.action
+          )}'. Expected one of: ${VALID_VENDOR_ACTIONS.join(', ')}.`,
+        });
+        return;
+      }
+      action = body.action as VendorActionTag;
+    }
+
+    const result = optimizeVendorContract(req.params.vendorId, action);
+    if (!result) {
+      res.status(404).json({
+        error: `Vendor contract ${req.params.vendorId} not found.`,
+      });
+      return;
+    }
+    res.json(result);
+  });
+
+  app.post('/api/m4/orchestrate', async (req, res) => {
+    try {
+      const body = (req.body || {}) as {
+        facility_id?: unknown;
+        facilityId?: unknown;
+        trigger_agent?: unknown;
+        focus?: unknown;
+      };
+      const rawFac = body.facility_id ?? body.facilityId;
+      if (
+        rawFac !== undefined &&
+        (typeof rawFac !== 'string' || !isValidM4FacilityScope(rawFac))
+      ) {
+        res.status(400).json({
+          error: `Invalid facility_id '${String(
+            rawFac
+          )}'. Expected ALL, FAC-001, FAC-002, or FAC-003.`,
+        });
+        return;
+      }
+
+      let triggerAgent: M4AgentCode | undefined;
+      if (body.trigger_agent !== undefined) {
+        if (
+          typeof body.trigger_agent !== 'string' ||
+          !VALID_AGENT_CODES.includes(body.trigger_agent as M4AgentCode)
+        ) {
+          res.status(400).json({
+            error: `Invalid trigger_agent '${String(
+              body.trigger_agent
+            )}'. Expected M1, M2, M3, or M4.`,
+          });
+          return;
+        }
+        triggerAgent = body.trigger_agent as M4AgentCode;
+      }
+
+      const scope = normalizeM4FacilityScope(
+        typeof rawFac === 'string' ? rawFac : undefined
+      );
+      const result = await runCrossAgentOrchestrationGraph({
+        facility_id: scope,
+        trigger_agent: triggerAgent,
+        focus: typeof body.focus === 'string' ? body.focus : undefined,
+      });
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Failed to run cross-agent orchestration.',
+      });
+    }
+  });
+
+  app.get('/api/m4/orchestration-logs', (req, res) => {
+    const scope = getValidatedM4QueryScope(req, res);
+    if (!scope) return;
+    const limit = Number(req.query.limit) || 20;
+    const logs = listOrchestrationLogs(scope, limit);
+    res.json({ facility_id: scope, count: logs.length, logs });
+  });
+
+  app.get('/api/m4/roi-report', (req, res) => {
+    const scope = getValidatedM4QueryScope(req, res);
+    if (!scope) return;
+    res.json(getRoiReport(scope));
+  });
+
+  app.post('/api/m4/analyze', async (req, res) => {
+    try {
+      const body = (req.body || {}) as {
+        question?: unknown;
+        facility_id?: unknown;
+        facilityId?: unknown;
+        history?: { role: 'user' | 'assistant'; content: string }[];
+      };
+
+      if (typeof body.question !== 'string' || !body.question.trim()) {
+        res.status(400).json({
+          error: 'A non-empty diagnostic question string is required.',
+        });
+        return;
+      }
+
+      const rawFac = body.facility_id ?? body.facilityId;
+      if (
+        rawFac !== undefined &&
+        (typeof rawFac !== 'string' || !isValidM4FacilityScope(rawFac))
+      ) {
+        res.status(400).json({
+          error: `Invalid facility_id '${String(
+            rawFac
+          )}'. Expected ALL, FAC-001, FAC-002, or FAC-003.`,
+        });
+        return;
+      }
+
+      const scope = normalizeM4FacilityScope(
+        typeof rawFac === 'string' ? rawFac : undefined
+      );
+      const result = await runCostOptimizationGraph({
+        question: body.question.trim(),
+        facility_id: scope,
+        history: Array.isArray(body.history) ? body.history : [],
+      });
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Failed to execute cost optimization analysis.',
+      });
+    }
+  });
+
   app.get('/api/operations/feed', (req, res) => {
     const facilityId =
       typeof req.query.facilityId === 'string' && req.query.facilityId
@@ -892,59 +1362,90 @@ async function startServer() {
     }
   });
 
-  // Multi-Format Report & Document Generator
+  // Multi-Format Report & Facility Intelligence Document Generator
   app.post('/api/reports/preview', async (req, res) => {
     try {
-      const { reportType, facilityId, dateRange, customStart, customEnd, zones, liveOverrides } =
-        req.body as {
-          reportType?: ReportType;
-          facilityId?: string;
-          dateRange?: DateRangePreset;
-          customStart?: string;
-          customEnd?: string;
-          zones?: string[];
-          liveOverrides?: {
-            anomalyResolved?: boolean;
-            hvacSetpoint?: number;
-            electricityKwh?: number;
-            peakKw?: number;
-          };
+      const body = (req.body || {}) as {
+        reportType?: ReportType;
+        report_type?: ReportType;
+        facilityId?: string;
+        facility_id?: string;
+        dateRange?: DateRangePreset;
+        date_range?: DateRangePreset;
+        customStart?: string;
+        customEnd?: string;
+        zones?: string[];
+        liveOverrides?: {
+          anomalyResolved?: boolean;
+          hvacSetpoint?: number;
+          electricityKwh?: number;
+          peakKw?: number;
         };
+      };
 
-      const parsedZones = parseZonesParam(zones);
+      const reportType = (body.reportType ||
+        body.report_type ||
+        'ENERGY_SUSTAINABILITY') as ReportType;
+      if (
+        typeof reportType !== 'string' ||
+        !VALID_REPORT_TYPES.includes(reportType)
+      ) {
+        res.status(400).json({
+          error: `Unsupported reportType '${String(
+            reportType
+          )}'. Expected one of: ${VALID_REPORT_TYPES.join(', ')}.`,
+        });
+        return;
+      }
+
+      const rawFac = body.facilityId ?? body.facility_id;
+      if (
+        rawFac !== undefined &&
+        (typeof rawFac !== 'string' || !isValidM4FacilityScope(rawFac))
+      ) {
+        res.status(400).json({
+          error: `Invalid facilityId '${String(
+            rawFac
+          )}'. Expected ALL, FAC-001, FAC-002, or FAC-003.`,
+        });
+        return;
+      }
+      const resolvedFacilityId =
+        typeof rawFac === 'string' && rawFac.trim()
+          ? normalizeM4FacilityScope(rawFac)
+          : 'FAC-001';
+
+      const parsedZones = parseZonesParam(body.zones);
       const report = await compileReportDataWithAi({
-        reportType: reportType || 'ENERGY_SUSTAINABILITY',
-        facilityId: facilityId || 'FAC-001',
-        dateRange: dateRange || '24H',
-        customStart,
-        customEnd,
+        reportType,
+        facilityId: resolvedFacilityId,
+        dateRange: body.dateRange || body.date_range || '24H',
+        customStart: body.customStart,
+        customEnd: body.customEnd,
         zones: parsedZones,
-        liveOverrides,
+        liveOverrides: body.liveOverrides,
       });
 
       res.json({ report });
     } catch (err) {
       res.status(500).json({
-        error: err instanceof Error ? err.message : 'Failed to compile report preview.',
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Failed to compile report preview.',
       });
     }
   });
 
   app.post('/api/reports/download', async (req, res) => {
     try {
-      const {
-        reportType,
-        facilityId,
-        dateRange,
-        customStart,
-        customEnd,
-        zones,
-        format,
-        liveOverrides,
-      } = req.body as {
+      const body = (req.body || {}) as {
         reportType?: ReportType;
+        report_type?: ReportType;
         facilityId?: string;
+        facility_id?: string;
         dateRange?: DateRangePreset;
+        date_range?: DateRangePreset;
         customStart?: string;
         customEnd?: string;
         zones?: string[];
@@ -957,18 +1458,61 @@ async function startServer() {
         };
       };
 
-      const parsedZones = parseZonesParam(zones);
+      const reportType = (body.reportType ||
+        body.report_type ||
+        'ENERGY_SUSTAINABILITY') as ReportType;
+      if (
+        typeof reportType !== 'string' ||
+        !VALID_REPORT_TYPES.includes(reportType)
+      ) {
+        res.status(400).json({
+          error: `Unsupported reportType '${String(
+            reportType
+          )}'. Expected one of: ${VALID_REPORT_TYPES.join(', ')}.`,
+        });
+        return;
+      }
+
+      const rawFac = body.facilityId ?? body.facility_id;
+      if (
+        rawFac !== undefined &&
+        (typeof rawFac !== 'string' || !isValidM4FacilityScope(rawFac))
+      ) {
+        res.status(400).json({
+          error: `Invalid facilityId '${String(
+            rawFac
+          )}'. Expected ALL, FAC-001, FAC-002, or FAC-003.`,
+        });
+        return;
+      }
+      const resolvedFacilityId =
+        typeof rawFac === 'string' && rawFac.trim()
+          ? normalizeM4FacilityScope(rawFac)
+          : 'FAC-001';
+
+      const docFormat = (body.format || 'pdf') as ReportDocumentFormat;
+      if (!VALID_REPORT_FORMATS.includes(docFormat)) {
+        res.status(400).json({
+          error: `Unsupported report format '${String(
+            docFormat
+          )}'. Expected pdf, docx, md, csv, or json.`,
+        });
+        return;
+      }
+
+      const parsedZones = parseZonesParam(body.zones);
       const report = await compileReportDataWithAi({
-        reportType: reportType || 'ENERGY_SUSTAINABILITY',
-        facilityId: facilityId || 'FAC-001',
-        dateRange: dateRange || '24H',
-        customStart,
-        customEnd,
+        reportType,
+        facilityId: resolvedFacilityId,
+        dateRange: body.dateRange || body.date_range || '24H',
+        customStart: body.customStart,
+        customEnd: body.customEnd,
         zones: parsedZones,
-        liveOverrides,
+        liveOverrides: body.liveOverrides,
       });
 
-      const docFormat = format || 'pdf';
+      saveReportHistory({ report, format: docFormat });
+
       const slug = buildReportSlug(
         report.reportType,
         report.facilityId,
@@ -976,14 +1520,28 @@ async function startServer() {
         report.selectedZones
       );
 
+      if (docFormat === 'json') {
+        const jsonText = generateJsonReport(report);
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          `attachment; filename="${slug}.json"`
+        );
+        res.send(jsonText);
+        return;
+      }
+
       if (docFormat === 'csv') {
         const csv = generateCsvText(report, {
           zones: parsedZones,
-          customStart,
-          customEnd,
+          customStart: body.customStart,
+          customEnd: body.customEnd,
         });
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-        res.setHeader('Content-Disposition', `attachment; filename="${slug}.csv"`);
+        res.setHeader(
+          'Content-Disposition',
+          `attachment; filename="${slug}.csv"`
+        );
         res.send(csv);
         return;
       }
@@ -994,7 +1552,10 @@ async function startServer() {
           'Content-Type',
           'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
         );
-        res.setHeader('Content-Disposition', `attachment; filename="${slug}.docx"`);
+        res.setHeader(
+          'Content-Disposition',
+          `attachment; filename="${slug}.docx"`
+        );
         res.send(buffer);
         return;
       }
@@ -1002,21 +1563,167 @@ async function startServer() {
       if (docFormat === 'md') {
         const md = generateMarkdownText(report);
         res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
-        res.setHeader('Content-Disposition', `attachment; filename="${slug}.md"`);
+        res.setHeader(
+          'Content-Disposition',
+          `attachment; filename="${slug}.md"`
+        );
         res.send(md);
         return;
       }
 
       const pdfBuffer = await generatePdfBuffer(report);
       res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `attachment; filename="${slug}.pdf"`);
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${slug}.pdf"`
+      );
       res.send(pdfBuffer);
     } catch (err) {
       console.error('[Report Download Error]', err);
       res.status(500).json({
-        error: err instanceof Error ? err.message : 'Failed to generate report document.',
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Failed to generate report document.',
       });
     }
+  });
+
+  app.post('/api/reports/facility-intelligence', async (req, res) => {
+    try {
+      const body = (req.body || {}) as {
+        facility_id?: string;
+        facilityId?: string;
+        date_range?: DateRangePreset;
+        dateRange?: DateRangePreset;
+        format?: ReportDocumentFormat;
+        zones?: string[];
+        customStart?: string;
+        customEnd?: string;
+      };
+
+      const rawFac = body.facility_id ?? body.facilityId;
+      if (rawFac !== undefined && !isValidM4FacilityScope(rawFac)) {
+        res.status(400).json({
+          error: `Invalid facility_id '${rawFac}'. Expected ALL, FAC-001, FAC-002, or FAC-003.`,
+        });
+        return;
+      }
+      const scope = normalizeM4FacilityScope(rawFac);
+      const docFormat = (body.format || 'json') as ReportDocumentFormat;
+      if (!VALID_REPORT_FORMATS.includes(docFormat)) {
+        res.status(400).json({
+          error: `Unsupported report format '${String(
+            docFormat
+          )}'. Expected json, pdf, docx, md, or csv.`,
+        });
+        return;
+      }
+
+      const parsedZones = parseZonesParam(body.zones);
+      const dateRange = body.dateRange || body.date_range || '7D';
+
+      const report = await compileReportDataWithAi({
+        reportType: 'FACILITY_INTELLIGENCE',
+        facilityId: scope,
+        dateRange,
+        customStart: body.customStart,
+        customEnd: body.customEnd,
+        zones: parsedZones,
+      });
+
+      const saved = saveReportHistory({ report, format: docFormat });
+      const slug = buildReportSlug(
+        report.reportType,
+        report.facilityId,
+        report.dateRange,
+        report.selectedZones
+      );
+
+      if (docFormat === 'json') {
+        res.json({
+          status: 'generated',
+          report_id: saved.report_id,
+          format: 'json',
+          report,
+        });
+        return;
+      }
+
+      if (docFormat === 'csv') {
+        const csv = generateCsvText(report, {
+          zones: parsedZones,
+          customStart: body.customStart,
+          customEnd: body.customEnd,
+        });
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          `attachment; filename="${slug}.csv"`
+        );
+        res.send(csv);
+        return;
+      }
+
+      if (docFormat === 'docx') {
+        const buffer = await generateDocxBuffer(report);
+        res.setHeader(
+          'Content-Type',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        );
+        res.setHeader(
+          'Content-Disposition',
+          `attachment; filename="${slug}.docx"`
+        );
+        res.send(buffer);
+        return;
+      }
+
+      if (docFormat === 'md') {
+        const md = generateMarkdownText(report);
+        res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          `attachment; filename="${slug}.md"`
+        );
+        res.send(md);
+        return;
+      }
+
+      const pdfBuffer = await generatePdfBuffer(report);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${slug}.pdf"`
+      );
+      res.send(pdfBuffer);
+    } catch (err) {
+      res.status(500).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Failed to generate Facility Intelligence report.',
+      });
+    }
+  });
+
+  app.get('/api/reports/history', (req, res) => {
+    const rawFac =
+      typeof req.query.facility_id === 'string'
+        ? req.query.facility_id
+        : typeof req.query.facilityId === 'string'
+        ? req.query.facilityId
+        : undefined;
+    if (rawFac !== undefined && !isValidM4FacilityScope(rawFac)) {
+      res.status(400).json({
+        error: `Invalid facility_id '${rawFac}'. Expected ALL, FAC-001, FAC-002, or FAC-003.`,
+      });
+      return;
+    }
+    const scope = rawFac ? normalizeM4FacilityScope(rawFac) : undefined;
+    const limit = Number(req.query.limit) || 20;
+    const reports = listReportHistory(scope, limit);
+    res.json({ count: reports.length, reports });
   });
 
   app.post('/api/reports/email', async (req, res) => {
@@ -1054,7 +1761,7 @@ async function startServer() {
         };
       };
 
-      const resolvedType = reportType || 'ENERGY_SUSTAINABILITY';
+      const resolvedType: ReportType = reportType || 'ENERGY_SUSTAINABILITY';
       const resolvedFacId = facilityId || 'FAC-001';
       const parsedZones = parseZonesParam(zones);
       const report = await compileReportDataWithAi({
@@ -1067,7 +1774,7 @@ async function startServer() {
         liveOverrides,
       });
 
-      const docFormat = format || 'pdf';
+      const docFormat: ReportDocumentFormat = format || 'pdf';
       const slug = buildReportSlug(
         report.reportType,
         report.facilityId,
@@ -1076,7 +1783,13 @@ async function startServer() {
       );
 
       let attachment: { filename: string; content: Buffer; contentType: string };
-      if (docFormat === 'csv') {
+      if (docFormat === 'json') {
+        attachment = {
+          filename: `${slug}.json`,
+          content: Buffer.from(generateJsonReport(report), 'utf-8'),
+          contentType: 'application/json',
+        };
+      } else if (docFormat === 'csv') {
         attachment = {
           filename: `${slug}.csv`,
           content: Buffer.from(
@@ -1110,9 +1823,10 @@ async function startServer() {
         };
       }
 
+      const routingFacilityId = resolvedFacId.toUpperCase() === 'ALL' ? 'FAC-001' : resolvedFacId;
       const targetDepartment = getDepartmentForReportType(resolvedType);
       const result = await dispatchNotificationBatch({
-        facilityId: resolvedFacId,
+        facilityId: routingFacilityId,
         departmentType: targetDepartment,
         payloadType: 'REPORT',
         subject:
@@ -1125,7 +1839,9 @@ async function startServer() {
         explicitHeadId,
         recipientHeadIds,
         attachment,
-        bypassOptIn: Boolean(explicitHeadId || (recipientHeadIds && recipientHeadIds.length > 0)),
+        bypassOptIn: Boolean(
+          explicitHeadId || (recipientHeadIds && recipientHeadIds.length > 0)
+        ),
       });
 
       res.json({
@@ -1138,7 +1854,10 @@ async function startServer() {
       });
     } catch (err) {
       res.status(400).json({
-        error: err instanceof Error ? err.message : 'Failed to email facility report.',
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Failed to email facility report.',
       });
     }
   });
@@ -1271,6 +1990,11 @@ async function startServer() {
     }
   });
 
+  // JSON 404 for unknown /api/* routes (never HTML catch-all)
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
   const distPath = path.resolve(__dirname, 'dist');
   const hasDistBuild = fs.existsSync(path.join(distPath, 'index.html'));
   const isDevLifecycle =
@@ -1295,9 +2019,31 @@ async function startServer() {
   }
 
   const port = Number(process.env.PORT) || 3000;
-  app.listen(port, '0.0.0.0', () => {
+  const server = app.listen(port, '0.0.0.0', () => {
     console.log(`FacilityOps server listening on http://0.0.0.0:${port}`);
   });
+
+  const gracefulShutdown = (signal: string) => {
+    console.log(
+      JSON.stringify({
+        timestamp: new Date().toISOString(),
+        level: 'info',
+        event: 'shutdown_initiated',
+        signal,
+      })
+    );
+    server.close(() => {
+      closeDatabase();
+      process.exit(0);
+    });
+    setTimeout(() => {
+      closeDatabase();
+      process.exit(0);
+    }, 5000).unref();
+  };
+
+  process.once('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.once('SIGINT', () => gracefulShutdown('SIGINT'));
 }
 
 startServer().catch((err) => {

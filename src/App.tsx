@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { DashboardHeader } from './components/dashboard/DashboardHeader';
-import { RecentDispatchedWidget } from './components/dashboard/RecentDispatchedWidget';
+import { EnergyActivityLogsPanel } from './components/dashboard/EnergyActivityLogsPanel';
 import { RowFourAnalytics } from './components/dashboard/RowFourAnalytics';
 import { RowOneOverview } from './components/dashboard/RowOneOverview';
 import { RowThreeBenchmark } from './components/dashboard/RowThreeBenchmark';
@@ -12,35 +12,48 @@ import { DepartmentDirectoryModal } from './components/modals/DepartmentDirector
 import { EmailConfirmationModal } from './components/modals/EmailConfirmationModal';
 import { IsoReportModal } from './components/modals/IsoReportModal';
 import { ZoneDrillDownModal } from './components/modals/ZoneDrillDownModal';
+import { MilestoneToolbar } from './components/navigation/MilestoneToolbar';
 import {
   EnergyDashboardProvider,
   useEnergyDashboard,
 } from './context/EnergyDashboardContext';
 import { MaintenanceDashboardView } from './views/MaintenanceDashboardView';
 import { OccupancySecurityView } from './views/OccupancySecurityView';
+import { CostExecutiveView } from './views/CostExecutiveView';
 
 function DashboardWorkspace() {
-  const { activeMilestone, toast } = useEnergyDashboard();
+  const { activeMilestone, activeSubView, toast } = useEnergyDashboard();
 
   return (
     <div className="min-h-screen flex flex-col">
       <DashboardHeader />
 
-      <main className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-4 flex-1">
+      <main className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 flex-1">
+        <MilestoneToolbar />
+
         {activeMilestone === 'M1' ? (
-          <>
-            <RowOneOverview />
-            <RowTwoTelemetry />
-            <RowThreeBenchmark />
-            <RowFourAnalytics />
+          activeSubView === 'charts' ? (
+            <>
+              <RowTwoTelemetry />
+              <RowThreeBenchmark />
+              <RowFourAnalytics />
+            </>
+          ) : activeSubView === 'spatial' ? (
             <FacilityFloorPlan defaultOverlay="energy" />
-            <RowThreeOperations />
-            <RecentDispatchedWidget />
-          </>
+          ) : activeSubView === 'logs' ? (
+            <>
+              <RowThreeOperations />
+              <EnergyActivityLogsPanel />
+            </>
+          ) : (
+            <RowOneOverview />
+          )
         ) : activeMilestone === 'M2' ? (
           <MaintenanceDashboardView />
-        ) : (
+        ) : activeMilestone === 'M3' ? (
           <OccupancySecurityView />
+        ) : (
+          <CostExecutiveView />
         )}
       </main>
 
@@ -55,16 +68,16 @@ function DashboardWorkspace() {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed bottom-5 right-5 z-50 max-w-sm rounded-xl border px-4 py-3 shadow-tooltip flex items-center gap-2.5 text-xs font-medium transition-all ${
+          className={`fixed bottom-5 right-5 z-50 max-w-sm rounded-lg border px-4 py-3 flex items-center gap-2.5 text-xs font-medium shadow-elevated transition-all ${
             toast.isError
               ? 'border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950 text-rose-900 dark:text-rose-200'
-              : 'border-slate-200 dark:border-nocBorder bg-slateDark dark:bg-nocCardElevated text-white'
+              : 'border-neutral-800 dark:border-neutral-700 bg-neutral-900 dark:bg-neutral-800 text-white'
           }`}
         >
           {toast.isError ? (
-            <AlertTriangle className="w-4 h-4 text-roseRed shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
           ) : (
-            <CheckCircle2 className="w-4 h-4 text-emeraldAccent shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           )}
           <span>{toast.text}</span>
         </div>

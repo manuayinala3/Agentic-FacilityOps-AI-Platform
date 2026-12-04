@@ -9,8 +9,24 @@ import type {
   NotificationLogRecord,
   PayloadType,
 } from '../types/operations';
+import type { EnterpriseAuditLogRecord } from './m4Types.ts';
 
 function openWritableDatabase(): Database.Database {
+  const configuredPath = process.env.FACILITYOPS_DB_PATH?.trim();
+  if (configuredPath) {
+    if (configuredPath === ':memory:') {
+      const instance = new Database(':memory:');
+      instance.pragma('foreign_keys = ON');
+      return instance;
+    }
+    const resolvedPath = path.resolve(configuredPath);
+    fs.mkdirSync(path.dirname(resolvedPath), { recursive: true });
+    const instance = new Database(resolvedPath);
+    instance.pragma('journal_mode = WAL');
+    instance.pragma('foreign_keys = ON');
+    return instance;
+  }
+
   const primaryPath = path.resolve(process.cwd(), 'facilityops.db');
   try {
     fs.accessSync(process.cwd(), fs.constants.W_OK);
@@ -164,6 +180,31 @@ export function initDatabase() {
       metric_summary TEXT NOT NULL,
       created_at TEXT NOT NULL,
       FOREIGN KEY (facility_id) REFERENCES FACILITIES(facility_id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS M4_ENTERPRISE_AUDIT_LOGS (
+      audit_id INTEGER PRIMARY KEY AUTOINCREMENT,
+      request_id TEXT NOT NULL,
+      actor_role TEXT NOT NULL,
+      method TEXT NOT NULL,
+      path TEXT NOT NULL,
+      status_code INTEGER NOT NULL,
+      facility_id TEXT DEFAULT NULL,
+      action TEXT NOT NULL,
+      details TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS M4_REPORT_HISTORY (
+      report_id TEXT PRIMARY KEY,
+      report_type TEXT NOT NULL,
+      facility_id TEXT NOT NULL,
+      date_range TEXT NOT NULL,
+      format TEXT NOT NULL,
+      title TEXT NOT NULL,
+      executive_summary TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      created_at TEXT NOT NULL
     );
   `);
 
@@ -915,4 +956,74 @@ export function getFacilityAgentSnapshot(facilityId: string) {
     cost,
     alerts,
   };
+}
+
+export function closeDatabase(): void {
+  try {
+    if (db.open) {
+      db.close();
+    }
+  } catch {
+    // Ignore close errors during shutdown
+  }
+}
+
+export function insertEnterpriseAuditLog(entry: {
+  request_id: string;
+  actor_role: string;
+  method: string;
+  path: string;
+  status_code: number;
+  facility_id?: string | null;
+  action: string;
+  details?: string | null;
+}): void {
+  if (!db.open) return;
+  const createdAt = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO M4_ENTERPRISE_AUDIT_LOGS
+     (request_id, actor_role, method, path, status_code, facility_id, action, details, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    entry.request_id,
+    entry.actor_role,
+    entry.method,
+    entry.path,
+    entry.status_code,
+    entry.facility_id ?? null,
+    entry.action,
+    entry.details ?? null,
+    createdAt
+  );
+}
+
+export function listEnterpriseAuditLogs(
+  limit = 50,
+  facilityId?: string
+): EnterpriseAuditLogRecord[] {
+  const safeLimit = Math.max(1, Math.min(500, Math.floor(Number(limit) || 50)));
+  const cleanFac = facilityId?.trim();
+  const rows =
+    cleanFac && cleanFac.toUpperCase() !== 'ALL'
+      ? (db
+          .prepare(
+            'SELECT * FROM M4_ENTERPRISE_AUDIT_LOGS WHERE facility_id = ? ORDER BY audit_id DESC LIMIT ?'
+          )
+          .all(cleanFac, safeLimit) as Record<string, unknown>[])
+      : (db
+          .prepare('SELECT * FROM M4_ENTERPRISE_AUDIT_LOGS ORDER BY audit_id DESC LIMIT ?')
+          .all(safeLimit) as Record<string, unknown>[]);
+
+  return rows.map((row) => ({
+    audit_id: Number(row.audit_id),
+    request_id: String(row.request_id),
+    actor_role: String(row.actor_role),
+    method: String(row.method),
+    path: String(row.path),
+    status_code: Number(row.status_code),
+    facility_id: row.facility_id != null ? String(row.facility_id) : null,
+    action: String(row.action),
+    details: row.details != null ? String(row.details) : null,
+    created_at: String(row.created_at),
+  }));
 }

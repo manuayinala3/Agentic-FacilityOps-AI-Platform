@@ -176,25 +176,25 @@ export function OccupancyForecastCard({
   return (
     <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
       {/* Occupancy Analytics & Forecasting Chart */}
-      <div className="lg:col-span-8 bg-white dark:bg-nocCard rounded-2xl border border-slate-200/80 dark:border-nocBorder shadow-card p-4 transition-colors flex flex-col">
-        <div className="flex flex-wrap items-start justify-between gap-2.5 mb-2">
+      <div className="lg:col-span-8 bg-white dark:bg-[#141923] rounded-xl border border-neutral-200 dark:border-neutral-800 p-5 transition-colors flex flex-col">
+        <div className="flex flex-wrap items-start justify-between gap-2.5 mb-3">
           <div>
             <div className="flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-royalBlue dark:text-blue-400" />
-              <h2 className="font-display font-bold text-base text-slateDark dark:text-white">
+              <TrendingUp className="w-4 h-4 text-[#2B4C7E] dark:text-[#7BA6E0]" />
+              <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
                 Occupancy Analytics &amp; 24-Hour Forecasting
               </h2>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
               Actual building headcount vs Occupancy Agent time-series forecast (click chart to pin hour)
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+              className={`inline-flex items-center gap-1.5 text-xs font-medium ${
                 benchmark.meets_milestone_criteria
-                  ? 'text-emerald-600 dark:text-emerald-400'
+                  ? 'text-emerald-700 dark:text-emerald-400'
                   : 'text-amber-600 dark:text-amber-400'
               }`}
             >
@@ -207,15 +207,15 @@ export function OccupancyForecastCard({
             <div
               role="group"
               aria-label="Forecast chart representation"
-              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-nocCardElevated p-0.5 border border-slate-200/70 dark:border-nocBorder"
+              className="inline-flex items-center gap-0.5 rounded-lg bg-neutral-100 dark:bg-neutral-900 p-0.5 border border-neutral-200 dark:border-neutral-800"
             >
               <button
                 type="button"
                 onClick={() => setChartMode('line')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
                   chartMode === 'line'
-                    ? 'bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-xs'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slateDark dark:hover:text-white'
+                    ? 'bg-white dark:bg-[#1C2331] text-neutral-900 dark:text-neutral-100 border border-neutral-200 dark:border-neutral-700'
+                    : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
                 }`}
               >
                 <LineChart className="w-3.5 h-3.5" />
@@ -224,10 +224,10 @@ export function OccupancyForecastCard({
               <button
                 type="button"
                 onClick={() => setChartMode('bar')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
                   chartMode === 'bar'
-                    ? 'bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-xs'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slateDark dark:hover:text-white'
+                    ? 'bg-white dark:bg-[#1C2331] text-neutral-900 dark:text-neutral-100 border border-neutral-200 dark:border-neutral-700'
+                    : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
                 }`}
               >
                 <BarChart3 className="w-3.5 h-3.5" />
@@ -239,7 +239,7 @@ export function OccupancyForecastCard({
               type="button"
               disabled={isSimulating}
               onClick={onRerunSimulation}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-nocBorder bg-slate-50 dark:bg-nocCardElevated hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slateDark dark:text-white cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-800 dark:text-neutral-200 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-colors"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSimulating ? 'animate-spin' : ''}`} />
               <span>{isSimulating ? 'Running...' : 'Re-run Agents & Benchmark'}</span>
@@ -248,30 +248,30 @@ export function OccupancyForecastCard({
         </div>
 
         {/* Benchmark Metric Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-1.5 rounded-xl bg-slate-50/80 dark:bg-nocCardElevated/50 px-3 py-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/50 px-3.5 py-2.5">
           <div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">Forecast Accuracy</div>
-            <div className="font-mono font-bold text-sm text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5">
+            <div className="text-[11px] text-neutral-500 dark:text-neutral-400">Forecast Accuracy</div>
+            <div className="font-mono font-semibold text-sm text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">
               {benchmark.accuracy_pct}%
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">MAPE / MAE</div>
-            <div className="font-mono font-bold text-sm text-slateDark dark:text-white tabular-nums mt-0.5">
+            <div className="text-[11px] text-neutral-500 dark:text-neutral-400">MAPE / MAE</div>
+            <div className="font-mono font-semibold text-sm text-neutral-900 dark:text-neutral-100 tabular-nums mt-0.5">
               {benchmark.mape_pct}% · ±{benchmark.mae_people} ppl
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">Peak Occupancy</div>
-            <div className="font-mono font-bold text-sm text-royalBlue dark:text-blue-400 tabular-nums mt-0.5">
+            <div className="text-[11px] text-neutral-500 dark:text-neutral-400">Peak Occupancy</div>
+            <div className="font-mono font-semibold text-sm text-[#2B4C7E] dark:text-[#7BA6E0] tabular-nums mt-0.5">
               {peakPoint
                 ? `${peakPoint.hour_label} · ${peakPoint.actual_occupancy.toLocaleString('en-IN')}`
                 : '—'}
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">Model Fit / Samples</div>
-            <div className="font-mono font-bold text-sm text-slateDark dark:text-white tabular-nums mt-0.5">
+            <div className="text-[11px] text-neutral-500 dark:text-neutral-400">Model Fit / Samples</div>
+            <div className="font-mono font-semibold text-sm text-neutral-900 dark:text-neutral-100 tabular-nums mt-0.5">
               R² {benchmark.r2_score} · {benchmark.sample_points.toLocaleString('en-IN')}h
             </div>
           </div>
@@ -291,8 +291,8 @@ export function OccupancyForecastCard({
           >
             <defs>
               <linearGradient id="m3ActualFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#1D4ED8" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="#1D4ED8" stopOpacity="0.01" />
+                <stop offset="0%" stopColor="#2B4C7E" stopOpacity="0.16" />
+                <stop offset="100%" stopColor="#2B4C7E" stopOpacity="0.01" />
               </linearGradient>
             </defs>
 
@@ -306,14 +306,14 @@ export function OccupancyForecastCard({
                     x2={chart.width - chart.padR}
                     y1={y}
                     y2={y}
-                    className="stroke-slate-200 dark:stroke-slate-800"
+                    className="stroke-neutral-200 dark:stroke-neutral-800"
                     strokeDasharray="3 3"
                   />
                   <text
                     x={chart.padL - 8}
                     y={y + 3}
                     textAnchor="end"
-                    className="fill-slate-400 dark:fill-slate-500 text-[10px] font-mono"
+                    className="fill-neutral-400 dark:fill-neutral-500 text-[10px] font-mono"
                   >
                     {val}
                   </text>
@@ -329,7 +329,7 @@ export function OccupancyForecastCard({
                   x2={chart.width - chart.padR}
                   y1={chart.capacityLineY}
                   y2={chart.capacityLineY}
-                  stroke="#F59E0B"
+                  stroke="#D97706"
                   strokeWidth="1.25"
                   strokeDasharray="6 4"
                   opacity="0.7"
@@ -338,7 +338,7 @@ export function OccupancyForecastCard({
                   x={chart.width - chart.padR - 4}
                   y={Math.max(chart.padT + 10, chart.capacityLineY - 4)}
                   textAnchor="end"
-                  className="fill-amber-600 dark:fill-amber-400 text-[9px] font-mono font-semibold"
+                  className="fill-amber-700 dark:fill-amber-400 text-[9px] font-mono font-medium"
                 >
                   Rated Cap {chart.ratedCap.toLocaleString('en-IN')}
                 </text>
@@ -361,8 +361,8 @@ export function OccupancyForecastCard({
                   <path
                     d={chart.actualPath}
                     fill="none"
-                    stroke="#1D4ED8"
-                    strokeWidth="2.5"
+                    stroke="#2B4C7E"
+                    strokeWidth="2.25"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
@@ -377,8 +377,8 @@ export function OccupancyForecastCard({
                     y2={chart.height - chart.padB}
                     className={
                       showInspectTooltip
-                        ? 'stroke-slate-400 dark:stroke-slate-500'
-                        : 'stroke-slate-200 dark:stroke-slate-800'
+                        ? 'stroke-neutral-400 dark:stroke-neutral-500'
+                        : 'stroke-neutral-200 dark:stroke-neutral-800'
                     }
                     strokeWidth={1.25}
                     strokeDasharray="3 3"
@@ -398,8 +398,8 @@ export function OccupancyForecastCard({
                           textAnchor="middle"
                           className={`text-[10px] font-mono ${
                             isSelected && showInspectTooltip
-                              ? 'fill-royalBlue dark:fill-blue-400 font-bold'
-                              : 'fill-slate-400 dark:fill-slate-500'
+                              ? 'fill-[#2B4C7E] dark:fill-[#7BA6E0] font-semibold'
+                              : 'fill-neutral-400 dark:fill-neutral-500'
                           }`}
                         >
                           {pt.point.hour_label}
@@ -410,7 +410,7 @@ export function OccupancyForecastCard({
                           cx={pt.x}
                           cy={pt.yForecast}
                           r={4}
-                          className="fill-emerald-500 stroke-white dark:stroke-nocCard"
+                          className="fill-emerald-500 stroke-white dark:stroke-[#141923]"
                           strokeWidth={1.75}
                         />
                       )}
@@ -420,10 +420,10 @@ export function OccupancyForecastCard({
                         r={isSelected ? 4.5 : isPeak ? 3.5 : 2.5}
                         className={
                           isSelected
-                            ? 'fill-royalBlue stroke-white dark:stroke-nocCard'
+                            ? 'fill-[#2B4C7E] dark:fill-[#7BA6E0] stroke-white dark:stroke-[#141923]'
                             : isPeak
-                            ? 'fill-amber-500 stroke-white dark:stroke-nocCard'
-                            : 'fill-royalBlue/70'
+                            ? 'fill-amber-500 stroke-white dark:stroke-[#141923]'
+                            : 'fill-[#2B4C7E]/75 dark:fill-[#7BA6E0]/75'
                         }
                         strokeWidth={isSelected || isPeak ? 1.75 : 0}
                       />
@@ -451,7 +451,7 @@ export function OccupancyForecastCard({
                           width={barW * 2 + gap + 6}
                           height={baseLineY - chart.padT}
                           rx="4"
-                          className="fill-slate-100/90 dark:fill-slate-800/60"
+                          className="fill-neutral-100/90 dark:fill-neutral-800/60"
                         />
                       )}
                       <rect
@@ -460,8 +460,8 @@ export function OccupancyForecastCard({
                         width={barW}
                         height={actualH}
                         rx="2"
-                        fill={isSelected && showInspectTooltip ? '#1D4ED8' : '#2563EB'}
-                        opacity={isSelected || !showInspectTooltip ? 1 : 0.78}
+                        fill={isSelected && showInspectTooltip ? '#223D66' : '#2B4C7E'}
+                        opacity={isSelected || !showInspectTooltip ? 1 : 0.8}
                       />
                       <rect
                         x={pt.x + gap / 2}
@@ -470,7 +470,7 @@ export function OccupancyForecastCard({
                         height={forecastH}
                         rx="2"
                         fill="#10B981"
-                        opacity={isSelected || !showInspectTooltip ? 0.92 : 0.68}
+                        opacity={isSelected || !showInspectTooltip ? 0.9 : 0.68}
                       />
                       {showLabel && (
                         <text
@@ -479,8 +479,8 @@ export function OccupancyForecastCard({
                           textAnchor="middle"
                           className={`text-[10px] font-mono ${
                             isSelected && showInspectTooltip
-                              ? 'fill-royalBlue dark:fill-blue-400 font-bold'
-                              : 'fill-slate-400 dark:fill-slate-500'
+                              ? 'fill-[#2B4C7E] dark:fill-[#7BA6E0] font-semibold'
+                              : 'fill-neutral-400 dark:fill-neutral-500'
                           }`}
                         >
                           {pt.point.hour_label}
@@ -512,47 +512,47 @@ export function OccupancyForecastCard({
             return (
               <div
                 role="status"
-                className="pointer-events-none absolute z-20 w-56 rounded-xl border border-slate-200/90 dark:border-nocBorder bg-white/95 dark:bg-nocCardElevated/95 backdrop-blur-sm px-3 py-2.5 shadow-tooltip transition-all duration-75"
+                className="pointer-events-none absolute z-20 w-56 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#1C2331] px-3 py-2.5 shadow-tooltip transition-all duration-75"
                 style={{
                   left: anchorRight ? undefined : `calc(${leftPct.toFixed(1)}% + 12px)`,
                   right: anchorRight ? `calc(${(100 - leftPct).toFixed(1)}% + 12px)` : undefined,
                   top: `${topPct.toFixed(1)}%`,
                 }}
               >
-                <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-nocBorder/80 pb-1.5 mb-1.5">
-                  <span className="inline-flex items-center gap-1 font-mono text-xs font-bold text-slateDark dark:text-white">
-                    {isPinned && <Pin className="w-3 h-3 text-royalBlue dark:text-blue-400" />}
+                <div className="flex items-center justify-between gap-2 border-b border-neutral-100 dark:border-neutral-800 pb-1.5 mb-1.5">
+                  <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-neutral-900 dark:text-neutral-100">
+                    {isPinned && <Pin className="w-3 h-3 text-[#2B4C7E] dark:text-[#7BA6E0]" />}
                     {activePoint.point.hour_label}
                   </span>
-                  <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
+                  <span className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400 tabular-nums">
                     {deltaLabel}
                   </span>
                 </div>
 
                 <div className="space-y-1 text-[11px] font-mono tabular-nums">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                      <span className="w-2 h-2 rounded-full bg-royalBlue inline-block" />
+                    <span className="inline-flex items-center gap-1.5 text-neutral-600 dark:text-neutral-300">
+                      <span className="w-2 h-2 rounded-full bg-[#2B4C7E] inline-block" />
                       Actual
                     </span>
-                    <span className="font-bold text-slateDark dark:text-white">
+                    <span className="font-semibold text-neutral-900 dark:text-neutral-100">
                       {activePoint.point.actual_occupancy.toLocaleString('en-IN')} ({activePoint.point.actual_pct}%)
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                    <span className="inline-flex items-center gap-1.5 text-neutral-600 dark:text-neutral-300">
                       <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
                       Predicted
                     </span>
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                       {activePoint.point.forecast_occupancy.toLocaleString('en-IN')} ({activePoint.point.forecast_pct}%)
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-nocBorder/60 text-slate-500 dark:text-slate-400">
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-neutral-100 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400">
                     <span>Capacity / Visitors</span>
-                    <span className="font-semibold text-slateDark dark:text-slate-200">
+                    <span className="font-medium text-neutral-800 dark:text-neutral-200">
                       {activePoint.point.capacity.toLocaleString('en-IN')} · {activePoint.point.visitors} vis
                     </span>
                   </div>
@@ -560,10 +560,11 @@ export function OccupancyForecastCard({
               </div>
             );
           })()}
-          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-3 text-xs border-t border-slate-100 dark:border-nocBorder/80 pt-2">
-            <div className="flex flex-wrap items-center gap-4 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-3 text-xs border-t border-neutral-100 dark:border-neutral-800 pt-2.5">
+            <div className="flex flex-wrap items-center gap-4 text-[11px] font-medium text-neutral-600 dark:text-neutral-400">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-royalBlue inline-block" />
+                <span className="w-3 h-0.5 bg-[#2B4C7E] inline-block" />
                 Actual Occupancy
               </span>
               <span className="inline-flex items-center gap-1.5">
@@ -572,7 +573,7 @@ export function OccupancyForecastCard({
               </span>
               {chart.capacityLineY !== null && (
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-3 h-0.5 border-t-2 border-dashed border-amber-500 inline-block" />
+                  <span className="w-3 h-0.5 border-t-2 border-dashed border-amber-600 inline-block" />
                   Rated Capacity
                 </span>
               )}
@@ -580,7 +581,7 @@ export function OccupancyForecastCard({
                 <button
                   type="button"
                   onClick={() => setPinnedIdx(null)}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-royalBlue dark:text-blue-400 hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2B4C7E] dark:text-[#7BA6E0] hover:underline cursor-pointer"
                 >
                   <Pin className="w-3 h-3" />
                   <span>Unpin {chart.points[pinnedIdx]?.point.hour_label}</span>
@@ -589,13 +590,13 @@ export function OccupancyForecastCard({
             </div>
 
             {activePoint && (
-              <div className="font-mono text-[11px] text-slateDark dark:text-slate-200 tabular-nums">
+              <div className="font-mono text-[11px] text-neutral-700 dark:text-neutral-300 tabular-nums">
                 {activePoint.point.hour_label}: Actual{' '}
-                <span className="font-bold">
+                <span className="font-semibold text-neutral-900 dark:text-neutral-100">
                   {activePoint.point.actual_occupancy} ({activePoint.point.actual_pct}%)
                 </span>{' '}
                 · Forecast{' '}
-                <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                   {activePoint.point.forecast_occupancy} ({activePoint.point.forecast_pct}%)
                 </span>{' '}
                 · {activePoint.point.visitors} visitors
@@ -606,55 +607,57 @@ export function OccupancyForecastCard({
       </div>
 
       {/* Autonomous Occupancy & Security Agent Insights */}
-      <div className="lg:col-span-4 bg-white dark:bg-nocCard rounded-2xl border border-slate-200/80 dark:border-nocBorder shadow-card p-4 transition-colors flex flex-col">
-        <div className="flex items-center justify-between gap-2 mb-2.5">
+      <div className="lg:col-span-4 bg-white dark:bg-[#141923] rounded-xl border border-neutral-200 dark:border-neutral-800 p-5 transition-colors flex flex-col">
+        <div className="flex items-center justify-between gap-2 mb-3">
           <div>
-            <h2 className="font-display font-bold text-base text-slateDark dark:text-white">
+            <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
               Agent Recommendations
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
               Live Occupancy &amp; Security Agent findings
             </p>
           </div>
-          <Sparkles className="w-4 h-4 text-royalBlue dark:text-blue-400 shrink-0" />
+          <span className="w-8 h-8 rounded-lg bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 flex items-center justify-center shrink-0">
+            <Sparkles className="w-4 h-4 text-[#2B4C7E] dark:text-[#7BA6E0]" />
+          </span>
         </div>
 
-        <div className="flex-1 flex flex-col justify-between gap-2">
+        <div className="flex-1 flex flex-col justify-between gap-2.5">
           {insights.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-nocBorder p-4 text-center text-xs text-slate-500 dark:text-slate-400">
+            <div className="flex-1 flex items-center justify-center rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 p-4 text-center text-xs text-neutral-500 dark:text-neutral-400">
               All zones and security rules are operating within nominal thresholds.
             </div>
           ) : (
             insights.map((insight) => {
               const priorityTone =
                 insight.priority === 'High'
-                  ? 'text-roseRed dark:text-rose-400'
+                  ? 'text-rose-600 dark:text-rose-400'
                   : insight.priority === 'Medium'
                   ? 'text-amber-600 dark:text-amber-400'
-                  : 'text-emerald-600 dark:text-emerald-400';
+                  : 'text-emerald-700 dark:text-emerald-400';
               const isSecurityInsight = insight.agent === 'Security Agent';
               return (
                 <div
                   key={insight.insight_id}
-                  className="rounded-xl bg-slate-50/80 dark:bg-nocCardElevated/50 p-3"
+                  className="rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 p-3"
                 >
                   <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
-                    <span className="font-semibold text-royalBlue dark:text-blue-400">
+                    <span className="font-semibold text-[#2B4C7E] dark:text-[#7BA6E0]">
                       {insight.agent}
                     </span>
-                    <span className={`font-bold ${priorityTone}`}>{insight.priority} Priority</span>
+                    <span className={`font-semibold ${priorityTone}`}>{insight.priority} Priority</span>
                   </div>
-                  <h3 className="font-display font-bold text-xs text-slateDark dark:text-white mt-0.5">
+                  <h3 className="font-display font-semibold text-xs text-neutral-900 dark:text-neutral-100 mt-1">
                     {insight.title}
                   </h3>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 leading-snug">
+                  <p className="text-[11px] text-neutral-600 dark:text-neutral-300 mt-1 leading-relaxed">
                     {insight.summary}
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-3">
                     <button
                       type="button"
                       onClick={() => onTriggerInsightAction(insight)}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-royalBlue dark:text-blue-400 hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2B4C7E] dark:text-[#7BA6E0] hover:underline cursor-pointer"
                     >
                       <span>{insight.action_label} →</span>
                     </button>
@@ -662,7 +665,7 @@ export function OccupancyForecastCard({
                       <button
                         type="button"
                         onClick={() => onFilterSecurityFromInsight(insight)}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slateDark dark:hover:text-white hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-neutral-100 hover:underline cursor-pointer"
                       >
                         <span>Filter Workflow</span>
                       </button>

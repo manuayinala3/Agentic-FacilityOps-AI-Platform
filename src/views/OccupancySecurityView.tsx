@@ -1,12 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ArrowUpRight,
-  CheckCircle2,
-  FileText,
-  Mail,
-  RefreshCw,
-  XCircle,
-} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ClipboardList, Mail, RefreshCw, Search, X } from 'lucide-react';
 import {
   OccupancyForecastCard,
   OccupancyKpiCards,
@@ -30,23 +23,20 @@ import type {
 
 export function OccupancySecurityView() {
   const {
+    activeSubView,
+    setActiveSubView,
     occupancyBuildingId,
+    notificationLogs,
+    openDeptDirectory,
     showToast,
     escalateViaEmail,
     askFacilityAnalyst,
-    notificationLogs,
-    openDeptDirectory,
-    setReportModalOpen,
   } = useEnergyDashboard();
 
   const isAllBuildings = occupancyBuildingId === 'ALL';
   const scopeShortName = isAllBuildings
     ? 'All Buildings'
     : BUILDING_PROFILES[occupancyBuildingId].shortName;
-
-  const zonesSectionRef = useRef<HTMLDivElement | null>(null);
-  const securitySectionRef = useRef<HTMLDivElement | null>(null);
-  const visitorsSectionRef = useRef<HTMLDivElement | null>(null);
 
   const [overview, setOverview] = useState<OccupancySecurityOverviewResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -64,6 +54,20 @@ export function OccupancySecurityView() {
     useState<SecurityWorkflowExternalFilter | null>(null);
   const [visitorExternalFilter, setVisitorExternalFilter] =
     useState<VisitorExternalFilter | null>(null);
+  const [securityLogSearch, setSecurityLogSearch] = useState<string>('');
+
+  const securityEmailLogs = useMemo(() => {
+    const base = notificationLogs.filter(
+      (l) => l.department_type === 'SECURITY' || l.department_type === 'OCCUPANCY'
+    );
+    const q = securityLogSearch.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter((l) =>
+      `${l.subject} ${l.recipient_name} ${l.recipient_email} ${l.payload_type} ${l.sent_at}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [notificationLogs, securityLogSearch]);
 
   const loadOverview = useCallback(
     async (silent = false) => {
@@ -95,18 +99,14 @@ export function OccupancySecurityView() {
     void loadOverview(false);
   }, [loadOverview]);
 
-  const scrollToRef = (ref: React.RefObject<HTMLDivElement | null>) => {
-    ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
   const handleKpiSelect = (target: OccupancyKpiTarget) => {
     if (target === 'zones') {
-      scrollToRef(zonesSectionRef);
+      setActiveSubView('overview');
       return;
     }
     if (target === 'visitors') {
       setVisitorExternalFilter({ status: 'ACTIVE_ONLY', nonce: Date.now() });
-      scrollToRef(visitorsSectionRef);
+      setActiveSubView('visitors');
       return;
     }
     if (target === 'unauthorized') {
@@ -116,7 +116,7 @@ export function OccupancySecurityView() {
         ruleCode: null,
         nonce: Date.now(),
       });
-      scrollToRef(securitySectionRef);
+      setActiveSubView('logs');
       return;
     }
     setSecurityExternalFilter({
@@ -125,7 +125,7 @@ export function OccupancySecurityView() {
       ruleCode: null,
       nonce: Date.now(),
     });
-    scrollToRef(securitySectionRef);
+    setActiveSubView('logs');
   };
 
   const handleRerunSimulation = async () => {
@@ -313,7 +313,7 @@ export function OccupancySecurityView() {
       ruleCode: ruleMatch ? ruleMatch[1] : null,
       nonce: Date.now(),
     });
-    scrollToRef(securitySectionRef);
+    setActiveSubView('logs');
   };
 
   const handleCreateVisitor = async (payload: {
@@ -369,15 +369,6 @@ export function OccupancySecurityView() {
     }
   };
 
-  const recentSecurityLogs = notificationLogs
-    .filter(
-      (l) =>
-        l.department_type === 'SECURITY' ||
-        l.subject.toLowerCase().includes('security') ||
-        l.subject.toLowerCase().includes('occupancy')
-    )
-    .slice(0, 6);
-
   if (loading && !overview) {
     return (
       <div className="space-y-4">
@@ -385,25 +376,25 @@ export function OccupancySecurityView() {
           {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className="h-28 rounded-2xl border border-slate-200/80 dark:border-nocBorder bg-white dark:bg-nocCard animate-pulse"
+              className="h-28 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141923] animate-pulse"
             />
           ))}
         </div>
-        <div className="h-72 rounded-2xl border border-slate-200/80 dark:border-nocBorder bg-white dark:bg-nocCard animate-pulse" />
+        <div className="h-72 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141923] animate-pulse" />
       </div>
     );
   }
 
   if (error || !overview) {
     return (
-      <div className="rounded-2xl border border-rose-200 dark:border-rose-900 bg-rose-50/70 dark:bg-rose-950/30 p-8 text-center space-y-3">
-        <p className="text-sm font-semibold text-rose-800 dark:text-rose-200">
+      <div className="rounded-xl border border-rose-200 dark:border-rose-900 bg-white dark:bg-[#141923] p-8 text-center space-y-3">
+        <p className="text-sm font-medium text-rose-700 dark:text-rose-300">
           {error || 'Unable to load Occupancy & Security Intelligence workspace.'}
         </p>
         <button
           type="button"
           onClick={() => void loadOverview(false)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-royalBlue text-white text-xs font-semibold cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2B4C7E] hover:bg-[#223D66] text-white text-xs font-medium cursor-pointer transition-colors"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Retry Loading</span>
@@ -413,56 +404,126 @@ export function OccupancySecurityView() {
   }
 
   return (
-    <div className="space-y-4">
-      {/* Row 1: 4 Milestone 3 KPI Cards */}
-      <OccupancyKpiCards
-        kpis={overview.kpis}
-        buildingName={scopeShortName}
-        onSelectTarget={handleKpiSelect}
-      />
-
-      {/* Row 2: 24-Hour Occupancy Analytics & Forecasting (>= 80% Benchmark) + Agent Insights */}
-      <OccupancyForecastCard
-        hourlyForecast={overview.hourly_forecast}
-        benchmark={overview.benchmark}
-        insights={overview.insights}
-        isSimulating={isSimulating}
-        onRerunSimulation={() => void handleRerunSimulation()}
-        onTriggerInsightAction={handleTriggerInsightAction}
-        onFilterSecurityFromInsight={handleFilterSecurityFromInsight}
-      />
-
-      {/* Row 3: Zone Distribution + Occupancy Heatmap & HVAC Optimization */}
-      <div ref={zonesSectionRef} className="scroll-mt-20">
-        <ZoneDistributionAndHeatmap
-          distribution={overview.category_distribution}
-          zones={overview.zones}
-          showBuildingLabel={isAllBuildings}
-          optimizingZoneId={optimizingZoneId}
-          isBatchOptimizing={isBatchOptimizing}
-          onOptimizeZone={(zoneId) => void handleOptimizeZone(zoneId)}
-          onOptimizeCrowded={() => void handleOptimizeCrowdedZones()}
-          onAskAiZone={handleAskAiZone}
+    <div className="space-y-5">
+      {activeSubView === 'charts' ? (
+        <OccupancyForecastCard
+          hourlyForecast={overview.hourly_forecast}
+          benchmark={overview.benchmark}
+          insights={overview.insights}
+          isSimulating={isSimulating}
+          onRerunSimulation={() => void handleRerunSimulation()}
+          onTriggerInsightAction={handleTriggerInsightAction}
+          onFilterSecurityFromInsight={handleFilterSecurityFromInsight}
         />
-      </div>
+      ) : activeSubView === 'logs' ? (
+        <>
+          <SecurityWorkflowPanel
+            securityEvents={overview.security_events}
+            securityRules={overview.security_rules}
+            showBuildingLabel={isAllBuildings}
+            updatingEventId={updatingEventId}
+            emailingEventId={emailingEventId}
+            externalFilter={securityExternalFilter}
+            onUpdateEvent={handleUpdateSecurityEvent}
+            onEmailSecurityEvent={(ev) => void handleEmailSecurityEvent(ev)}
+            onAskAiSecurityEvent={handleAskAiSecurityEvent}
+          />
 
-      {/* Row 4: Security Incident & Investigation Workflow */}
-      <div ref={securitySectionRef} className="scroll-mt-20">
-        <SecurityWorkflowPanel
-          securityEvents={overview.security_events}
-          securityRules={overview.security_rules}
-          showBuildingLabel={isAllBuildings}
-          updatingEventId={updatingEventId}
-          emailingEventId={emailingEventId}
-          externalFilter={securityExternalFilter}
-          onUpdateEvent={handleUpdateSecurityEvent}
-          onEmailSecurityEvent={(ev) => void handleEmailSecurityEvent(ev)}
-          onAskAiSecurityEvent={handleAskAiSecurityEvent}
-        />
-      </div>
+          <section className="bg-white dark:bg-[#141923] rounded-xl border border-neutral-200 dark:border-neutral-800 p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <ClipboardList className="w-4 h-4 text-[#2B4C7E] dark:text-[#7BA6E0]" />
+                  <h3 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
+                    Security Escalation &amp; Alert Email Log ({securityEmailLogs.length})
+                  </h3>
+                </div>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+                  History of R1–R10 incident escalations and flagged visitor notifications sent to Security Managers
+                </p>
+              </div>
 
-      {/* Row 5: Active Visitor Check-In & Movement Tracker */}
-      <div ref={visitorsSectionRef} className="scroll-mt-20">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={securityLogSearch}
+                    onChange={(e) => setSecurityLogSearch(e.target.value)}
+                    placeholder="Search security emails..."
+                    aria-label="Search security alert emails"
+                    className="h-8 pl-8 pr-7 w-48 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] text-xs text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#2B4C7E]"
+                  />
+                  {securityLogSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setSecurityLogSearch('')}
+                      aria-label="Clear security log search"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => openDeptDirectory('logs')}
+                  className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-800 dark:text-neutral-200 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Mail className="w-3.5 h-3.5 text-[#2B4C7E] dark:text-[#7BA6E0]" />
+                  <span>Full Email Audit</span>
+                </button>
+              </div>
+            </div>
+
+            {securityEmailLogs.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 p-5 text-center text-xs text-neutral-500 dark:text-neutral-400">
+                No security or occupancy alert emails logged yet.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-neutral-50 dark:bg-neutral-900/70 border-b border-neutral-200 dark:border-neutral-800 text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                      <th className="py-2.5 px-3 font-medium">Sent At</th>
+                      <th className="py-2.5 px-3 font-medium">Recipient</th>
+                      <th className="py-2.5 px-3 font-medium">Subject</th>
+                      <th className="py-2.5 px-3 font-medium text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
+                    {securityEmailLogs.slice(0, 15).map((log) => (
+                      <tr
+                        key={log.log_id}
+                        className="hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40"
+                      >
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-neutral-500 dark:text-neutral-400 whitespace-nowrap tabular-nums">
+                          {log.sent_at.slice(0, 19).replace('T', ' ')}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <div className="font-medium text-neutral-900 dark:text-neutral-100">
+                            {log.recipient_name}
+                          </div>
+                          <div className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400">
+                            {log.recipient_email}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 text-neutral-700 dark:text-neutral-200 max-w-md truncate">
+                          {log.subject}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                          {log.status}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </>
+      ) : activeSubView === 'visitors' ? (
         <VisitorTrackerCard
           visitors={overview.visitors}
           zones={overview.zones}
@@ -475,116 +536,26 @@ export function OccupancySecurityView() {
           onUpdateVisitorStatus={handleUpdateVisitorStatus}
           onEmailFlaggedVisitor={handleEmailFlaggedVisitor}
         />
-      </div>
+      ) : (
+        <>
+          <OccupancyKpiCards
+            kpis={overview.kpis}
+            buildingName={scopeShortName}
+            onSelectTarget={handleKpiSelect}
+          />
 
-      {/* Row 6: Recent Sent Security & Occupancy Emails */}
-      <section className="bg-white dark:bg-nocCard rounded-2xl border border-slate-200/80 dark:border-nocBorder shadow-card p-4 transition-colors">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-          <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-royalBlue dark:text-blue-400 flex items-center justify-center">
-              <Mail className="w-4 h-4" />
-            </span>
-            <div>
-              <h2 className="font-display font-bold text-base text-slateDark dark:text-white">
-                Recent Sent Security &amp; Occupancy Emails
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Security incident escalations and occupancy audit reports emailed to Manager Mails
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setReportModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-royalBlue hover:bg-blue-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <FileText className="w-3.5 h-3.5" />
-              <span>Create &amp; Email Report</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => openDeptDirectory('logs')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-nocBorder bg-slate-50 dark:bg-nocCardElevated hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-royalBlue dark:text-blue-400 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <span>View All Sent Emails</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-
-        {recentSecurityLogs.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-200 dark:border-nocBorder p-4 text-center text-xs text-slate-500 dark:text-slate-400">
-            No security or occupancy emails sent yet. Click &ldquo;Email&rdquo; on any security incident or generate a Security &amp; Occupancy Report.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-nocBorder text-slate-500 dark:text-slate-400">
-                  <th className="py-2 pr-4 font-semibold">Time Sent</th>
-                  <th className="py-2 pr-4 font-semibold">Sent To</th>
-                  <th className="py-2 pr-4 font-semibold">Type</th>
-                  <th className="py-2 pr-4 font-semibold">Subject &amp; File</th>
-                  <th className="py-2 text-right font-semibold">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {recentSecurityLogs.map((log) => (
-                  <tr
-                    key={log.log_id}
-                    onClick={() => openDeptDirectory('logs')}
-                    className="hover:bg-slate-50 dark:hover:bg-nocCardElevated/40 cursor-pointer transition-colors"
-                  >
-                    <td className="py-2.5 pr-4 font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap tabular-nums">
-                      {log.sent_at.slice(0, 19).replace('T', ' ')}
-                    </td>
-                    <td className="py-2.5 pr-4 whitespace-nowrap">
-                      <span className="font-semibold text-slateDark dark:text-white">
-                        {log.recipient_name}
-                      </span>
-                      <span className="ml-1.5 font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                        {log.recipient_email}
-                      </span>
-                    </td>
-                    <td className="py-2.5 pr-4 whitespace-nowrap font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                      {log.payload_type === 'REPORT' ? 'Report' : 'Security Alert'}
-                    </td>
-                    <td className="py-2.5 pr-4 text-slate-700 dark:text-slate-200 max-w-md">
-                      <div className="truncate">{log.subject}</div>
-                      {log.attachment_name && (
-                        <div className="font-mono text-[10px] text-royalBlue dark:text-blue-400 truncate">
-                          File: {log.attachment_name}
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-2.5 text-right whitespace-nowrap">
-                      <span
-                        className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
-                          log.status === 'SENT'
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-roseRed dark:text-rose-400'
-                        }`}
-                      >
-                        {log.status === 'SENT' ? (
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                        ) : (
-                          <XCircle className="w-3.5 h-3.5" />
-                        )}
-                        <span>
-                          {log.status === 'SENT' ? 'Sent' : 'Failed'} ·{' '}
-                          {log.delivery_mode === 'SANDBOX' ? 'Test Mode' : 'Gmail SMTP'}
-                        </span>
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+          <ZoneDistributionAndHeatmap
+            distribution={overview.category_distribution}
+            zones={overview.zones}
+            showBuildingLabel={isAllBuildings}
+            optimizingZoneId={optimizingZoneId}
+            isBatchOptimizing={isBatchOptimizing}
+            onOptimizeZone={(zoneId) => void handleOptimizeZone(zoneId)}
+            onOptimizeCrowded={() => void handleOptimizeCrowdedZones()}
+            onAskAiZone={handleAskAiZone}
+          />
+        </>
+      )}
     </div>
   );
 }

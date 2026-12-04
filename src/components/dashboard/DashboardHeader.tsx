@@ -1,17 +1,12 @@
+import { useState } from 'react';
 import {
   AlertTriangle,
   Bot,
-  Building2,
-  FileSpreadsheet,
   FileText,
   Mail,
-  Moon,
-  ShieldCheck,
-  Sun,
+  Menu,
   Users,
-  Wrench,
   X,
-  Zap,
 } from 'lucide-react';
 import {
   BUILDING_LIST,
@@ -19,6 +14,11 @@ import {
   useEnergyDashboard,
   ZoneContextName,
 } from '../../context/EnergyDashboardContext';
+import {
+  MILESTONE_DEFINITIONS,
+  MILESTONE_ORDER,
+} from '../navigation/milestoneViews';
+import { NavigationDrawer } from '../navigation/NavigationDrawer';
 
 const ZONES: ZoneContextName[] = [
   'All Areas',
@@ -31,6 +31,8 @@ const ZONES: ZoneContextName[] = [
 const HORIZONS: TimeHorizon[] = ['Now', '24 Hours', '7 Days', '30-Day Plan'];
 
 export function DashboardHeader() {
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
   const {
     activeMilestone,
     setActiveMilestone,
@@ -38,11 +40,10 @@ export function DashboardHeader() {
     setMaintenanceBuildingId,
     occupancyBuildingId,
     setOccupancyBuildingId,
-    themeMode,
-    setThemeMode,
+    costBuildingId,
+    setCostBuildingId,
     activeBuildingId,
     setActiveBuildingId,
-    activeBuildingMeta,
     activeZone,
     setActiveZone,
     activeHorizon,
@@ -65,17 +66,32 @@ export function DashboardHeader() {
     !anomalyResolved &&
     !bannerDismissed;
 
+  const currentBuildingScope =
+    activeMilestone === 'M2'
+      ? maintenanceBuildingId
+      : activeMilestone === 'M3'
+      ? occupancyBuildingId
+      : activeMilestone === 'M4'
+      ? costBuildingId
+      : activeBuildingId;
+
+  const setBuildingScope = (val: 'ALL' | 'FAC-001' | 'FAC-002' | 'FAC-003') => {
+    if (activeMilestone === 'M2') setMaintenanceBuildingId(val);
+    else if (activeMilestone === 'M3') setOccupancyBuildingId(val);
+    else if (activeMilestone === 'M4') setCostBuildingId(val);
+    else if (val !== 'ALL') setActiveBuildingId(val);
+  };
+
   return (
     <>
       {showAnomalyBanner && (
-        <div className="bg-rose-600 dark:bg-rose-700 text-white px-4 py-2 text-xs font-medium flex flex-wrap items-center justify-between gap-2 transition-all">
-          <div className="flex items-center gap-2 max-w-[1440px] mx-auto w-full justify-between flex-wrap">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-2 w-2 rounded-full bg-white animate-ping shrink-0" />
-              <AlertTriangle className="w-4 h-4 shrink-0" />
+        <div className="border-b border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/60 text-neutral-900 dark:text-neutral-100 px-4 py-2 text-xs">
+          <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
               <span>
-                <strong>HIGH POWER ALERT (Building A):</strong> Zone B cooling used too much
-                electricity at <strong>2:30 PM (452 kW — 18% higher than normal)</strong>.
+                <strong className="font-semibold">High Power Alert (Building A):</strong> Zone B cooling reached{' '}
+                <strong className="font-mono">452 kW</strong> at 2:30 PM (18% above normal).
               </span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -103,7 +119,7 @@ export function DashboardHeader() {
                     toastPrefix: 'High Power Alert',
                   })
                 }
-                className="inline-flex items-center gap-1 bg-rose-800/70 hover:bg-rose-900 text-white border border-rose-300/40 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 border border-rose-300 dark:border-rose-800 bg-white dark:bg-neutral-900 hover:bg-rose-100/60 dark:hover:bg-rose-900/50 text-rose-800 dark:text-rose-200 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Mail className="w-3 h-3" />
                 <span>Email Energy Manager</span>
@@ -111,7 +127,7 @@ export function DashboardHeader() {
               <button
                 type="button"
                 onClick={() => remediateAnomaly('Zone B Cooling')}
-                className="bg-white text-rose-700 hover:bg-rose-50 px-3 py-1 rounded-md text-[11px] font-bold shadow-sm transition-colors cursor-pointer whitespace-nowrap"
+                className="bg-rose-700 hover:bg-rose-800 text-white px-3 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap"
               >
                 Lower Cooling by 12%
               </button>
@@ -119,7 +135,7 @@ export function DashboardHeader() {
                 type="button"
                 onClick={dismissAnomalyBanner}
                 aria-label="Hide alert banner"
-                className="text-rose-200 hover:text-white p-1 cursor-pointer"
+                className="text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100 p-1 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -128,286 +144,169 @@ export function DashboardHeader() {
         </div>
       )}
 
-      <header className="bg-white/95 dark:bg-nocCard/95 backdrop-blur-md border-b border-slate-200 dark:border-nocBorder sticky top-0 z-30 transition-colors">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3 space-y-2.5">
-          {/* Top Row: Platform Branding, Milestone Switcher, and Primary Actions */}
-          <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
-            {/* Branding + Active Building Context */}
-            <div className="flex items-center justify-between gap-4 flex-wrap">
-              <div className="flex items-center gap-3 shrink-0">
-                <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-royalBlue to-tealAccent flex items-center justify-center text-white shadow-sm shrink-0">
-                  {activeMilestone === 'M1' ? (
-                    <Zap className="w-5 h-5" />
-                  ) : activeMilestone === 'M2' ? (
-                    <Wrench className="w-5 h-5" />
-                  ) : (
-                    <ShieldCheck className="w-5 h-5" />
-                  )}
-                </div>
-                <div>
-                  <h1 className="font-display font-bold text-lg text-slateDark dark:text-white tracking-tight leading-none whitespace-nowrap">
-                    Agentic FacilityOps AI Platform
-                  </h1>
-                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-1 whitespace-nowrap">
-                    {activeMilestone === 'M1'
-                      ? `${activeBuildingMeta.label} (${activeBuildingId}) · ${activeZone}`
-                      : activeMilestone === 'M2'
-                      ? maintenanceBuildingId === 'ALL'
-                        ? 'All Buildings (FAC-001 – FAC-003) · Predictive Asset & Vibration Monitoring'
-                        : `${activeBuildingMeta.label} (${activeBuildingId}) · Predictive Asset & Vibration Monitoring`
-                      : occupancyBuildingId === 'ALL'
-                      ? 'All Buildings (FAC-001 – FAC-003) · Occupancy & Security Intelligence'
-                      : `${activeBuildingMeta.label} (${activeBuildingId}) · Occupancy & Security Intelligence`}
-                  </p>
-                </div>
-              </div>
+      <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#0D1117]/95 backdrop-blur-sm border-b border-neutral-200 dark:border-neutral-800">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
+          {/* Left Zone: Existing Hamburger Drawer Trigger + Brand Title */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Open navigation menu"
+              aria-expanded={drawerOpen}
+              className="p-2 -ml-2 rounded-lg border border-transparent hover:border-neutral-200 dark:hover:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-900 text-neutral-700 dark:text-neutral-200 transition-colors cursor-pointer shrink-0"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
 
-              {/* Milestone Switcher Tabs */}
-              <nav
-                aria-label="Platform Modules"
-                className="flex items-center bg-slate-100/90 dark:bg-nocCardElevated p-1 rounded-xl border border-slate-200/80 dark:border-nocBorder shrink-0 overflow-x-auto"
-              >
-                <button
-                  type="button"
-                  onClick={() => setActiveMilestone('M1')}
-                  className={
-                    activeMilestone === 'M1'
-                      ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-sm border border-slate-200/70 dark:border-slate-700 whitespace-nowrap shrink-0 transition-all cursor-pointer'
-                      : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slateDark dark:hover:text-white whitespace-nowrap shrink-0 transition-all cursor-pointer'
-                  }
-                >
-                  <Zap className="w-3.5 h-3.5 shrink-0" />
-                  <span>Energy Intelligence</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveMilestone('M2')}
-                  className={
-                    activeMilestone === 'M2'
-                      ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-sm border border-slate-200/70 dark:border-slate-700 whitespace-nowrap shrink-0 transition-all cursor-pointer'
-                      : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slateDark dark:hover:text-white whitespace-nowrap shrink-0 transition-all cursor-pointer'
-                  }
-                >
-                  <Wrench className="w-3.5 h-3.5 shrink-0" />
-                  <span>Predictive Maintenance</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveMilestone('M3')}
-                  className={
-                    activeMilestone === 'M3'
-                      ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-sm border border-slate-200/70 dark:border-slate-700 whitespace-nowrap shrink-0 transition-all cursor-pointer'
-                      : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slateDark dark:hover:text-white whitespace-nowrap shrink-0 transition-all cursor-pointer'
-                  }
-                >
-                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                  <span>Occupancy &amp; Security</span>
-                </button>
-              </nav>
-            </div>
-
-            {/* Theme Switcher, Team Emails, Ask AI Helper & Reports */}
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* Light / Dark Mode Switcher */}
-              <div
-                className="flex items-center bg-slate-100 dark:bg-nocCardElevated p-1 rounded-lg border border-slate-200/70 dark:border-nocBorder"
-                title="Switch Light or Dark Mode"
-              >
-                <button
-                  type="button"
-                  onClick={() => setThemeMode('light')}
-                  className={
-                    themeMode === 'light'
-                      ? 'flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-white text-slateDark shadow-sm whitespace-nowrap shrink-0 transition-all cursor-pointer'
-                      : 'flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slateDark dark:hover:text-white whitespace-nowrap shrink-0 transition-all cursor-pointer'
-                  }
-                >
-                  <Sun className="w-3.5 h-3.5" />
-                  <span>Light</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setThemeMode('dark')}
-                  className={
-                    themeMode === 'dark'
-                      ? 'flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-nocCard text-white shadow-sm whitespace-nowrap shrink-0 transition-all cursor-pointer'
-                      : 'flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slateDark dark:hover:text-white whitespace-nowrap shrink-0 transition-all cursor-pointer'
-                  }
-                >
-                  <Moon className="w-3.5 h-3.5" />
-                  <span>Dark</span>
-                </button>
-              </div>
-
-              {/* Team Manager Emails & Alerts Directory */}
-              <button
-                type="button"
-                onClick={() => openDeptDirectory('directory')}
-                className="inline-flex items-center gap-1.5 border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCardElevated hover:bg-slate-50 dark:hover:bg-slate-800 text-slateDark dark:text-white text-xs font-semibold px-3 py-2 rounded-lg shadow-xs transition-all whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Users className="w-3.5 h-3.5 text-royalBlue dark:text-blue-400" />
-                <span>
-                  {activeMilestone === 'M1'
-                    ? 'Energy Manager Emails'
-                    : activeMilestone === 'M2'
-                    ? 'Maintenance Team Emails'
-                    : 'Security & Occupancy Emails'}
-                </span>
-              </button>
-
-              {/* AI Helper Trigger */}
-              <button
-                type="button"
-                onClick={() => setAiDrawerOpen(true)}
-                className="inline-flex items-center gap-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow-sm transition-all active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Bot className="w-3.5 h-3.5" />
-                <span>Ask AI Helper</span>
-              </button>
-
-              {/* Export CSV */}
-              <button
-                type="button"
-                onClick={() => openReportModal('csv')}
-                className="inline-flex items-center gap-1.5 border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCardElevated hover:bg-slate-50 dark:hover:bg-slate-800 text-slateDark dark:text-white text-xs font-semibold px-3 py-2 rounded-lg shadow-xs transition-all whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span>Export CSV</span>
-              </button>
-
-              {/* Create Report */}
-              <button
-                type="button"
-                onClick={() => openReportModal('pdf')}
-                className="inline-flex items-center gap-1.5 bg-royalBlue hover:bg-blue-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg shadow-sm transition-all active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <FileText className="w-3.5 h-3.5" />
-                <span>Create Report</span>
-              </button>
-            </div>
+            <span className="font-display text-[15px] font-semibold text-neutral-900 dark:text-neutral-100 tracking-tight whitespace-nowrap shrink-0">
+              FacilityOps
+            </span>
           </div>
 
-          {/* Second Row: Aligned Buildings List + Contextual Selectors */}
-          <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5 pt-2 border-t border-slate-100 dark:border-nocBorder/80">
-            <div className="flex flex-wrap items-center gap-2.5">
-              {/* Unified Building Switcher (with All Buildings portfolio tab in M2) */}
-              <div
-                className="flex items-center bg-slate-100/90 dark:bg-nocCardElevated/80 p-1 rounded-xl border border-slate-200/70 dark:border-nocBorder shrink-0"
-                role="group"
-                aria-label="Choose Building"
-              >
-                <Building2 className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 ml-2 mr-1.5 shrink-0" />
-                {(activeMilestone === 'M2' || activeMilestone === 'M3') && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      activeMilestone === 'M2'
-                        ? setMaintenanceBuildingId('ALL')
-                        : setOccupancyBuildingId('ALL')
-                    }
-                    className={
-                      (activeMilestone === 'M2'
-                        ? maintenanceBuildingId === 'ALL'
-                        : occupancyBuildingId === 'ALL')
-                        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-sm border border-slate-200/60 dark:border-slate-700 whitespace-nowrap shrink-0 transition-all cursor-pointer'
-                        : 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slateDark dark:hover:text-white whitespace-nowrap shrink-0 transition-all cursor-pointer'
-                    }
-                  >
-                    All Buildings
-                  </button>
-                )}
-                {BUILDING_LIST.map((bldg) => {
-                  const isActive =
-                    activeMilestone === 'M2'
-                      ? maintenanceBuildingId === bldg.id
-                      : activeMilestone === 'M3'
-                      ? occupancyBuildingId === bldg.id
-                      : activeBuildingId === bldg.id;
-                  return (
-                    <button
-                      key={bldg.id}
-                      type="button"
-                      onClick={() =>
-                        activeMilestone === 'M2'
-                          ? setMaintenanceBuildingId(bldg.id)
-                          : activeMilestone === 'M3'
-                          ? setOccupancyBuildingId(bldg.id)
-                          : setActiveBuildingId(bldg.id)
-                      }
-                      className={
-                        isActive
-                          ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-sm border border-slate-200/60 dark:border-slate-700 whitespace-nowrap shrink-0 transition-all cursor-pointer'
-                          : 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slateDark dark:hover:text-white whitespace-nowrap shrink-0 transition-all cursor-pointer'
-                      }
-                    >
-                      {bldg.shortName}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Building Area Selector (Milestone 1) */}
-              {activeMilestone === 'M1' ? (
-                <nav
-                  className="flex items-center bg-slate-100/90 dark:bg-nocCardElevated/80 p-1 rounded-xl border border-slate-200/70 dark:border-nocBorder overflow-x-auto"
-                  aria-label="Building Area Selector"
+          {/* Center Zone (Desktop xl+): Top-Level Module Switcher */}
+          <nav
+            aria-label="Modules"
+            className="hidden xl:flex items-center gap-1 rounded-lg bg-neutral-100/80 dark:bg-neutral-900/80 p-1 border border-neutral-200/80 dark:border-neutral-800 shrink-0"
+          >
+            {MILESTONE_ORDER.map((mKey) => {
+              const def = MILESTONE_DEFINITIONS[mKey];
+              const isActive = activeMilestone === mKey;
+              return (
+                <button
+                  key={mKey}
+                  type="button"
+                  onClick={() => setActiveMilestone(mKey)}
+                  aria-current={isActive ? 'page' : undefined}
+                  title={def.subtitle}
+                  className={`px-3 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    isActive
+                      ? 'bg-[#2B4C7E] text-white font-semibold'
+                      : 'text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-white/70 dark:hover:bg-neutral-800/70'
+                  }`}
                 >
-                  {ZONES.map((zone) => {
-                    const isActive = activeZone === zone;
-                    return (
-                      <button
-                        key={zone}
-                        type="button"
-                        onClick={() => setActiveZone(zone)}
-                        className={
-                          isActive
-                            ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-sm border border-slate-200/50 dark:border-slate-700 whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-all cursor-pointer'
-                            : 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slateDark dark:hover:text-white whitespace-nowrap shrink-0 transition-all cursor-pointer'
-                        }
-                      >
-                        {isActive && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-emeraldAccent pulse-dot" />
-                        )}
-                        <span>{zone}</span>
-                      </button>
-                    );
-                  })}
-                </nav>
-              ) : activeMilestone === 'M2' ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400 px-1">
-                  ISO 10816 Vibration &amp; Thermal Diagnostics · RUL Failure Prediction · Autonomous Work Orders
-                </p>
-              ) : (
-                <p className="text-xs text-slate-500 dark:text-slate-400 px-1">
-                  Occupancy Heatmaps &amp; Space Analytics · Access Control &amp; CCTV Alerts · Usage Forecasting
-                </p>
-              )}
-            </div>
+                  {def.title}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Right Zone: Scope Selector + Primary Actions */}
+          <div className="flex items-center gap-2 shrink-0">
+            <label className="sr-only" htmlFor="header-building-select">
+              Select building scope
+            </label>
+            <select
+              id="header-building-select"
+              value={currentBuildingScope}
+              onChange={(e) =>
+                setBuildingScope(
+                  e.target.value as 'ALL' | 'FAC-001' | 'FAC-002' | 'FAC-003'
+                )
+              }
+              className="h-8 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141923] px-2.5 text-xs font-medium text-neutral-800 dark:text-neutral-200 focus:outline-none focus:border-[#2B4C7E] cursor-pointer"
+            >
+              {activeMilestone !== 'M1' && <option value="ALL">All Buildings</option>}
+              {BUILDING_LIST.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.shortName}
+                </option>
+              ))}
+            </select>
 
             {activeMilestone === 'M1' && (
-              <div className="flex items-center bg-slate-100 dark:bg-nocCardElevated p-1 rounded-xl border border-slate-200/70 dark:border-nocBorder self-start xl:self-auto">
-                {HORIZONS.map((horizon) => {
-                  const isActive = activeHorizon === horizon;
-                  return (
-                    <button
-                      key={horizon}
-                      type="button"
-                      onClick={() => setActiveHorizon(horizon)}
-                      className={
-                        isActive
-                          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-nocCard text-slateDark dark:text-white shadow-sm whitespace-nowrap shrink-0 transition-all cursor-pointer'
-                          : 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slateDark dark:hover:text-white whitespace-nowrap shrink-0 transition-all cursor-pointer'
-                      }
-                    >
-                      {horizon}
-                    </button>
-                  );
-                })}
-              </div>
+              <>
+                <label className="sr-only" htmlFor="header-zone-select">
+                  Select building zone
+                </label>
+                <select
+                  id="header-zone-select"
+                  value={activeZone}
+                  onChange={(e) => setActiveZone(e.target.value as ZoneContextName)}
+                  className="hidden 2xl:block h-8 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141923] px-2.5 text-xs font-medium text-neutral-800 dark:text-neutral-200 focus:outline-none focus:border-[#2B4C7E] cursor-pointer"
+                >
+                  {ZONES.map((z) => (
+                    <option key={z} value={z}>
+                      {z}
+                    </option>
+                  ))}
+                </select>
+
+                <label className="sr-only" htmlFor="header-horizon-select">
+                  Select time horizon
+                </label>
+                <select
+                  id="header-horizon-select"
+                  value={activeHorizon}
+                  onChange={(e) => setActiveHorizon(e.target.value as TimeHorizon)}
+                  className="hidden 2xl:block h-8 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141923] px-2.5 text-xs font-medium text-neutral-800 dark:text-neutral-200 focus:outline-none focus:border-[#2B4C7E] cursor-pointer"
+                >
+                  {HORIZONS.map((h) => (
+                    <option key={h} value={h}>
+                      {h}
+                    </option>
+                  ))}
+                </select>
+              </>
             )}
+
+            <button
+              type="button"
+              onClick={() => openDeptDirectory('directory')}
+              className="hidden md:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-700 dark:text-neutral-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              title="Manager Emails"
+            >
+              <Users className="w-3.5 h-3.5 text-neutral-500" />
+              <span className="hidden xl:inline">Emails</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAiDrawerOpen(true)}
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-700 dark:text-neutral-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Bot className="w-3.5 h-3.5 text-neutral-500" />
+              <span className="hidden sm:inline">Ask AI</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openReportModal('pdf')}
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#2B4C7E] hover:bg-[#223D66] text-white text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Create Report</span>
+            </button>
           </div>
         </div>
+
+        {/* Tablet & Mobile Module Strip (always visible across top bar below xl) */}
+        <nav
+          aria-label="Modules"
+          className="xl:hidden border-t border-neutral-100 dark:border-neutral-800 px-4 py-1.5 flex items-center gap-1.5 overflow-x-auto"
+        >
+          {MILESTONE_ORDER.map((mKey) => {
+            const def = MILESTONE_DEFINITIONS[mKey];
+            const isActive = activeMilestone === mKey;
+            return (
+              <button
+                key={mKey}
+                type="button"
+                onClick={() => setActiveMilestone(mKey)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  isActive
+                    ? 'bg-[#2B4C7E] text-white font-semibold'
+                    : 'text-neutral-600 dark:text-neutral-300 bg-neutral-100/80 dark:bg-neutral-900 hover:text-neutral-900 dark:hover:text-neutral-100'
+                }`}
+              >
+                {def.title}
+              </button>
+            );
+          })}
+        </nav>
       </header>
+
+      <NavigationDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </>
   );
 }

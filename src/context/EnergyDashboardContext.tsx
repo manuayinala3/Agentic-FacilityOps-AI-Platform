@@ -22,6 +22,7 @@ import type {
   ReportDocumentFormat,
   SmtpStatusInfo,
 } from '../types/operations';
+import type { MilestoneSubViewKey } from '../components/navigation/milestoneViews';
 
 export type BuildingId = 'FAC-001' | 'FAC-002' | 'FAC-003';
 
@@ -191,16 +192,20 @@ export interface RealTelemetryPointClient {
   anomaly_type: string | null;
 }
 
-export type MilestoneTab = 'M1' | 'M2' | 'M3';
+export type MilestoneTab = 'M1' | 'M2' | 'M3' | 'M4';
 export type MaintenanceBuildingScope = 'ALL' | BuildingId;
 
 interface EnergyDashboardContextValue {
   activeMilestone: MilestoneTab;
   setActiveMilestone: (m: MilestoneTab) => void;
+  activeSubView: MilestoneSubViewKey;
+  setActiveSubView: (view: MilestoneSubViewKey) => void;
   maintenanceBuildingId: MaintenanceBuildingScope;
   setMaintenanceBuildingId: (scope: MaintenanceBuildingScope) => void;
   occupancyBuildingId: MaintenanceBuildingScope;
   setOccupancyBuildingId: (scope: MaintenanceBuildingScope) => void;
+  costBuildingId: MaintenanceBuildingScope;
+  setCostBuildingId: (scope: MaintenanceBuildingScope) => void;
   themeMode: 'light' | 'dark';
   setThemeMode: (mode: 'light' | 'dark') => void;
   activeBuildingId: BuildingId;
@@ -343,12 +348,20 @@ export interface PendingEmailDraft {
 const EnergyDashboardContext = createContext<EnergyDashboardContextValue | null>(null);
 
 export function EnergyDashboardProvider({ children }: { children: React.ReactNode }) {
-  const [activeMilestone, setActiveMilestone] = useState<MilestoneTab>('M1');
+  const [activeMilestone, setActiveMilestoneState] = useState<MilestoneTab>('M1');
+  const [activeSubView, setActiveSubView] = useState<MilestoneSubViewKey>('overview');
+
+  const setActiveMilestone = useCallback((m: MilestoneTab) => {
+    setActiveMilestoneState(m);
+    setActiveSubView('overview');
+  }, []);
   const [themeMode, setThemeModeState] = useState<'light' | 'dark'>('light');
   const [activeBuildingId, setActiveBuildingIdState] = useState<BuildingId>('FAC-001');
   const [maintenanceBuildingId, setMaintenanceBuildingIdState] =
     useState<MaintenanceBuildingScope>('ALL');
   const [occupancyBuildingId, setOccupancyBuildingIdState] =
+    useState<MaintenanceBuildingScope>('ALL');
+  const [costBuildingId, setCostBuildingIdState] =
     useState<MaintenanceBuildingScope>('ALL');
   const [liveTickCount, setLiveTickCount] = useState<number>(0);
   const [secondsSinceUpdate, setSecondsSinceUpdate] = useState<number>(0);
@@ -397,7 +410,8 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
     M1: AiAnalystTurn[];
     M2: AiAnalystTurn[];
     M3: AiAnalystTurn[];
-  }>({ M1: [], M2: [], M3: [] });
+    M4: AiAnalystTurn[];
+  }>({ M1: [], M2: [], M3: [], M4: [] });
   const aiTurnsByModeRef = useRef(aiTurnsByMode);
   aiTurnsByModeRef.current = aiTurnsByMode;
   const aiTurns = aiTurnsByMode[activeMilestone];
@@ -824,6 +838,7 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
       setActiveBuildingIdState(id);
       setMaintenanceBuildingIdState(id);
       setOccupancyBuildingIdState(id);
+      setCostBuildingIdState(id);
       const profile = BUILDING_PROFILES[id];
       showToast(`Switched dashboard to ${profile.label}`);
     },
@@ -849,6 +864,20 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
       setOccupancyBuildingIdState(scope);
       if (scope === 'ALL') {
         showToast('Switched Occupancy & Security to All Buildings (Campus Portfolio)');
+      } else {
+        setActiveBuildingIdState(scope);
+        const profile = BUILDING_PROFILES[scope];
+        showToast(`Switched dashboard to ${profile.label}`);
+      }
+    },
+    [showToast]
+  );
+
+  const setCostBuildingId = useCallback(
+    (scope: MaintenanceBuildingScope) => {
+      setCostBuildingIdState(scope);
+      if (scope === 'ALL') {
+        showToast('Switched Cost & Executive View to All Buildings (Campus Portfolio)');
       } else {
         setActiveBuildingIdState(scope);
         const profile = BUILDING_PROFILES[scope];
@@ -1099,6 +1128,7 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
     setIsPlaying(false);
     setScrubberIndex(8);
     setBannerDismissed(false);
+    setActiveSubView('charts');
     showToast(
       activeBuildingId === 'FAC-001'
         ? 'Jumped to 2:30 PM high power alert in Building A'
@@ -1183,6 +1213,8 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
           ? maintenanceBuildingId
           : targetMode === 'M3'
           ? occupancyBuildingId
+          : targetMode === 'M4'
+          ? costBuildingId
           : activeBuildingId;
       const scopeProfile =
         targetScope === 'ALL'
@@ -1311,15 +1343,26 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
       };
 
       try {
-        const res = await fetch('/api/agent/analyze', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            question: trimmed,
-            history: historyPayload,
-            snapshot,
-          }),
-        });
+        const res =
+          targetMode === 'M4'
+            ? await fetch('/api/m4/analyze', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  question: trimmed,
+                  facility_id: targetScope,
+                  history: historyPayload,
+                }),
+              })
+            : await fetch('/api/agent/analyze', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  question: trimmed,
+                  history: historyPayload,
+                  snapshot,
+                }),
+              });
         const data = (await res.json()) as {
           answer?: string;
           suggestions?: AiOptimizationSuggestion[];
@@ -1371,6 +1414,7 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
       activeZone,
       actualElectricity,
       anomalyResolved,
+      costBuildingId,
       forecastElectricity,
       hvacSetpoint,
       isAnalyzingAi,
@@ -1389,10 +1433,14 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
       value={{
         activeMilestone,
         setActiveMilestone,
+        activeSubView,
+        setActiveSubView,
         maintenanceBuildingId,
         setMaintenanceBuildingId,
         occupancyBuildingId,
         setOccupancyBuildingId,
+        costBuildingId,
+        setCostBuildingId,
         themeMode,
         setThemeMode,
         activeBuildingId,

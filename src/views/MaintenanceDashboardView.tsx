@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ArrowUpRight,
-  CheckCircle2,
+  ClipboardList,
   FileText,
   Mail,
   RefreshCw,
+  Search,
   Send,
   Users,
-  XCircle,
+  X,
 } from 'lucide-react';
 import {
   AssetFleetGrid,
@@ -33,11 +33,12 @@ import type {
 
 export function MaintenanceDashboardView() {
   const {
+    activeSubView,
     maintenanceBuildingId,
+    notificationLogs,
     showToast,
     escalateViaEmail,
     askFacilityAnalyst,
-    notificationLogs,
     openDeptDirectory,
     setReportModalOpen,
   } = useEnergyDashboard();
@@ -64,6 +65,22 @@ export function MaintenanceDashboardView() {
   const [dispatchingNo, setDispatchingNo] = useState<string | null>(null);
   const [emailingNo, setEmailingNo] = useState<string | null>(null);
   const [emailingSummary, setEmailingSummary] = useState<boolean>(false);
+  const [logSearchQuery, setLogSearchQuery] = useState<string>('');
+
+  const maintenanceEmailLogs = useMemo(() => {
+    const base = notificationLogs.filter(
+      (l) =>
+        l.department_type === 'MAINTENANCE' ||
+        l.payload_type === 'MAINTENANCE_TICKET'
+    );
+    const q = logSearchQuery.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter((l) =>
+      `${l.subject} ${l.recipient_name} ${l.recipient_email} ${l.payload_type} ${l.sent_at}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [notificationLogs, logSearchQuery]);
 
   const loadFleet = useCallback(
     async (silent = false) => {
@@ -362,13 +379,6 @@ export function MaintenanceDashboardView() {
     }
   };
 
-  const recentMaintenanceLogs = notificationLogs
-    .filter(
-      (l) =>
-        l.department_type === 'MAINTENANCE' || l.payload_type === 'MAINTENANCE_TICKET'
-    )
-    .slice(0, 6);
-
   if (loading && !fleet) {
     return (
       <div className="space-y-6">
@@ -376,25 +386,25 @@ export function MaintenanceDashboardView() {
           {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className="h-28 rounded-2xl border border-slate-200/80 dark:border-nocBorder bg-white dark:bg-nocCard animate-pulse"
+              className="h-28 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141923] animate-pulse"
             />
           ))}
         </div>
-        <div className="h-64 rounded-2xl border border-slate-200/80 dark:border-nocBorder bg-white dark:bg-nocCard animate-pulse" />
+        <div className="h-64 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141923] animate-pulse" />
       </div>
     );
   }
 
   if (error || !fleet) {
     return (
-      <div className="rounded-2xl border border-rose-200 dark:border-rose-900 bg-rose-50/70 dark:bg-rose-950/30 p-8 text-center space-y-3">
-        <p className="text-sm font-semibold text-rose-800 dark:text-rose-200">
+      <div className="rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/70 dark:bg-rose-950/30 p-8 text-center space-y-3">
+        <p className="text-sm font-medium text-rose-800 dark:text-rose-200">
           {error || 'Unable to load Predictive Maintenance workspace.'}
         </p>
         <button
           type="button"
           onClick={() => void loadFleet(false)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-royalBlue text-white text-xs font-semibold cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2B4C7E] hover:bg-[#223D66] text-white text-xs font-medium cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Retry Loading</span>
@@ -405,242 +415,228 @@ export function MaintenanceDashboardView() {
 
   return (
     <div className="space-y-6">
-      {/* Reporting & Manager Mail Action Bar */}
-      <div className="bg-white dark:bg-nocCard rounded-2xl border border-slate-200/80 dark:border-nocBorder shadow-card px-4 py-3 flex flex-wrap items-center justify-between gap-3 transition-colors">
-        <div className="min-w-0">
-          <div className="text-xs font-bold text-slateDark dark:text-white truncate">
-            {scopeFullLabel} · Predictive Reports &amp; Manager Mails
-          </div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400">
-            Generate PDF, Word, or Markdown health reports and send maintenance alerts to your team
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            disabled={emailingSummary}
-            onClick={() => void handleEmailFleetSummary()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-nocBorder bg-slate-50 dark:bg-nocCardElevated hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slateDark dark:text-white whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
-          >
-            <Send className="w-3.5 h-3.5 text-royalBlue dark:text-blue-400" />
-            <span>{emailingSummary ? 'Preparing...' : 'Email Fleet Summary'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => openDeptDirectory('directory')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCardElevated hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slateDark dark:text-white whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Users className="w-3.5 h-3.5 text-royalBlue dark:text-blue-400" />
-            <span>Manager Mails</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setReportModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-royalBlue hover:bg-blue-700 text-white text-xs font-semibold shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>Create Maintenance Report</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Row 1: 4 Milestone 2 KPI Cards */}
-      <MaintenanceKpiCards
-        kpis={fleet.kpis}
-        buildingName={scopeShortName}
-      />
-
-      {/* Row 2: Health Distribution + Predictive Pipeline */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-5">
-          <AssetHealthDistribution
-            distribution={fleet.kpis.health_distribution}
-            totalAssets={fleet.kpis.assets_monitored}
-            selectedTier={selectedTier}
-            onSelectTier={setSelectedTier}
-          />
-        </div>
-        <div className="lg:col-span-7">
-          <PredictivePipelineCard
-            metrics={fleet.pipeline_metrics}
-            isRefreshing={isRefreshing}
-            isSimulating={isSimulating}
-            isRetraining={isRetraining}
-            onRefreshHealth={() => void handleRefreshHealth()}
-            onSimulateTelemetry={() => void handleSimulateTelemetry()}
-            onRetrainModel={() => void handleRetrainModel()}
-          />
-        </div>
-      </div>
-
-      {/* Interactive Facility Floor Plan & Zone Overlays */}
-      <FacilityFloorPlan
-        defaultOverlay="maintenance"
-        assets={fleet.assets}
-        buildingScope={maintenanceBuildingId}
-        onInspectAsset={(id) => setInspectAssetId(id)}
-      />
-
-      {/* Row 3: 14-Day Asset Degradation Trend + RUL Failure Risk Timeline */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:items-start">
-        <div className="lg:col-span-8">
-          <DegradationTrendChart
-            assets={fleet.assets}
-            selectedAssetId={trendAssetId}
-            onSelectAssetId={setTrendAssetId}
-            onInspectAsset={(id) => setInspectAssetId(id)}
-            showBuildingLabel={isAllBuildings}
-          />
-        </div>
-        <div className="lg:col-span-4">
-          <FailureRiskTimeline
-            assets={fleet.assets}
-            onInspectAsset={(id) => setInspectAssetId(id)}
-            showBuildingLabel={isAllBuildings}
-          />
-        </div>
-      </div>
-
-      {/* Row 4: Predictive Work Orders & Autonomous Dispatch Table */}
-      <WorkOrderTable
-        workOrders={fleet.work_orders}
-        dispatchingNo={dispatchingNo}
-        emailingNo={emailingNo}
-        onDispatch={(no, status, tech) => void handleDispatchWorkOrder(no, status, tech)}
-        onEmailManager={(wo) => void handleEmailWorkOrder(wo)}
-        onInspectAsset={(id) => setInspectAssetId(id)}
-        showBuildingLabel={isAllBuildings}
-      />
-
-      {/* Row 5: Monitored Equipment Fleet Grid */}
-      <AssetFleetGrid
-        assets={fleet.assets}
-        selectedTier={selectedTier}
-        onSelectTier={setSelectedTier}
-        onInspectAsset={(id) => setInspectAssetId(id)}
-        showBuildingLabel={isAllBuildings}
-      />
-
-      {/* Row 6: Recent Sent Maintenance Emails, Reports & Repair Tickets */}
-      <section className="bg-white dark:bg-nocCard rounded-2xl border border-slate-200/80 dark:border-nocBorder shadow-card p-5 transition-colors">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-royalBlue dark:text-blue-400 flex items-center justify-center">
-              <Mail className="w-4 h-4" />
-            </span>
-            <div>
-              <h2 className="font-display font-bold text-base text-slateDark dark:text-white">
-                Recent Sent Maintenance Emails, Reports &amp; Repair Tickets
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Reports, escalations, and work orders emailed to your Maintenance Manager team
-              </p>
+      {activeSubView === 'charts' ? (
+        <>
+          {/* Row 3: 14-Day Asset Degradation Trend + RUL Failure Risk Timeline */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:items-start">
+            <div className="lg:col-span-8">
+              <DegradationTrendChart
+                assets={fleet.assets}
+                selectedAssetId={trendAssetId}
+                onSelectAssetId={setTrendAssetId}
+                onInspectAsset={(id) => setInspectAssetId(id)}
+                showBuildingLabel={isAllBuildings}
+              />
+            </div>
+            <div className="lg:col-span-4">
+              <FailureRiskTimeline
+                assets={fleet.assets}
+                onInspectAsset={(id) => setInspectAssetId(id)}
+                showBuildingLabel={isAllBuildings}
+              />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setReportModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-royalBlue hover:bg-blue-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <FileText className="w-3.5 h-3.5" />
-              <span>Create &amp; Email Report</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => openDeptDirectory('directory')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCardElevated hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slateDark dark:text-white whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Users className="w-3.5 h-3.5 text-royalBlue dark:text-blue-400" />
-              <span>Manager Mails</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => openDeptDirectory('logs')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-nocBorder bg-slate-50 dark:bg-nocCardElevated hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-royalBlue dark:text-blue-400 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <span>View All Sent Emails</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
+          {/* Interactive Facility Floor Plan & Zone Overlays */}
+          <FacilityFloorPlan
+            defaultOverlay="maintenance"
+            assets={fleet.assets}
+            buildingScope={maintenanceBuildingId}
+            onInspectAsset={(id) => setInspectAssetId(id)}
+          />
+        </>
+      ) : activeSubView === 'fleet' ? (
+        <AssetFleetGrid
+          assets={fleet.assets}
+          selectedTier={selectedTier}
+          onSelectTier={setSelectedTier}
+          onInspectAsset={(id) => setInspectAssetId(id)}
+          showBuildingLabel={isAllBuildings}
+        />
+      ) : activeSubView === 'logs' ? (
+        <>
+          <WorkOrderTable
+            workOrders={fleet.work_orders}
+            dispatchingNo={dispatchingNo}
+            emailingNo={emailingNo}
+            onDispatch={(no, status, tech) =>
+              void handleDispatchWorkOrder(no, status, tech)
+            }
+            onEmailManager={(wo) => void handleEmailWorkOrder(wo)}
+            onInspectAsset={(id) => setInspectAssetId(id)}
+            showBuildingLabel={isAllBuildings}
+          />
 
-        {recentMaintenanceLogs.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-200 dark:border-nocBorder p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-            No maintenance emails sent yet. Click &ldquo;Email&rdquo; on any work order, send a Fleet Summary, or create a Maintenance Report to notify your Manager Mails contacts.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-nocBorder text-slate-500 dark:text-slate-400">
-                  <th className="py-2 pr-4 font-semibold">Time Sent</th>
-                  <th className="py-2 pr-4 font-semibold">Sent To</th>
-                  <th className="py-2 pr-4 font-semibold">Type</th>
-                  <th className="py-2 pr-4 font-semibold">Subject &amp; File</th>
-                  <th className="py-2 text-right font-semibold">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {recentMaintenanceLogs.map((log) => (
-                  <tr
-                    key={log.log_id}
-                    onClick={() => openDeptDirectory('logs')}
-                    className="hover:bg-slate-50 dark:hover:bg-nocCardElevated/40 cursor-pointer transition-colors"
-                  >
-                    <td className="py-2.5 pr-4 font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap tabular-nums">
-                      {log.sent_at.slice(0, 19).replace('T', ' ')}
-                    </td>
-                    <td className="py-2.5 pr-4 whitespace-nowrap">
-                      <span className="font-semibold text-slateDark dark:text-white">
-                        {log.recipient_name}
-                      </span>
-                      <span className="ml-1.5 font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                        {log.recipient_email}
-                      </span>
-                    </td>
-                    <td className="py-2.5 pr-4 whitespace-nowrap font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                      {log.payload_type === 'REPORT'
-                        ? 'Report'
-                        : log.payload_type === 'MAINTENANCE_TICKET'
-                        ? 'Ticket'
-                        : 'Alert'}
-                    </td>
-                    <td className="py-2.5 pr-4 text-slate-700 dark:text-slate-200 max-w-md">
-                      <div className="truncate">{log.subject}</div>
-                      {log.attachment_name && (
-                        <div className="font-mono text-[10px] text-royalBlue dark:text-blue-400 truncate">
-                          File: {log.attachment_name}
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-2.5 text-right whitespace-nowrap">
-                      <span
-                        className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
-                          log.status === 'SENT'
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-roseRed dark:text-rose-400'
-                        }`}
+          {/* Maintenance Email & Dispatch Audit Log */}
+          <section className="bg-white dark:bg-[#141923] rounded-xl border border-neutral-200 dark:border-neutral-800 p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <ClipboardList className="w-4 h-4 text-[#2B4C7E] dark:text-[#7BA6E0]" />
+                  <h3 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
+                    Maintenance Dispatch &amp; Email History ({maintenanceEmailLogs.length})
+                  </h3>
+                </div>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+                  Audit trail of repair tickets, fleet summaries, and escalations sent to Maintenance Managers
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={logSearchQuery}
+                    onChange={(e) => setLogSearchQuery(e.target.value)}
+                    placeholder="Search dispatch logs..."
+                    aria-label="Search maintenance dispatch logs"
+                    className="h-8 pl-8 pr-7 w-48 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] text-xs text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#2B4C7E]"
+                  />
+                  {logSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setLogSearchQuery('')}
+                      aria-label="Clear dispatch log search"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => openDeptDirectory('logs')}
+                  className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-800 dark:text-neutral-200 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Mail className="w-3.5 h-3.5 text-[#2B4C7E] dark:text-[#7BA6E0]" />
+                  <span>Full Email Audit</span>
+                </button>
+              </div>
+            </div>
+
+            {maintenanceEmailLogs.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 p-5 text-center text-xs text-neutral-500 dark:text-neutral-400">
+                No maintenance dispatch emails logged yet. Send any work order or fleet summary to log entries here.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-neutral-50 dark:bg-neutral-900/70 border-b border-neutral-200 dark:border-neutral-800 text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                      <th className="py-2.5 px-3 font-medium">Sent At</th>
+                      <th className="py-2.5 px-3 font-medium">Recipient</th>
+                      <th className="py-2.5 px-3 font-medium">Type</th>
+                      <th className="py-2.5 px-3 font-medium">Subject</th>
+                      <th className="py-2.5 px-3 font-medium text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
+                    {maintenanceEmailLogs.slice(0, 15).map((log) => (
+                      <tr
+                        key={log.log_id}
+                        className="hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40"
                       >
-                        {log.status === 'SENT' ? (
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                        ) : (
-                          <XCircle className="w-3.5 h-3.5" />
-                        )}
-                        <span>
-                          {log.status === 'SENT' ? 'Sent' : 'Failed'} ·{' '}
-                          {log.delivery_mode === 'SANDBOX' ? 'Test Mode' : 'Gmail SMTP'}
-                        </span>
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-neutral-500 dark:text-neutral-400 whitespace-nowrap tabular-nums">
+                          {log.sent_at.slice(0, 19).replace('T', ' ')}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <div className="font-medium text-neutral-900 dark:text-neutral-100">
+                            {log.recipient_name}
+                          </div>
+                          <div className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400">
+                            {log.recipient_email}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-[#2B4C7E] dark:text-[#7BA6E0] whitespace-nowrap">
+                          {log.payload_type}
+                        </td>
+                        <td className="py-2.5 px-3 text-neutral-700 dark:text-neutral-200 max-w-md truncate">
+                          {log.subject}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                          {log.status}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </>
+      ) : (
+        <>
+          {/* Reporting & Manager Mail Action Bar */}
+          <div className="bg-white dark:bg-[#141923] rounded-xl border border-neutral-200 dark:border-neutral-800 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 truncate">
+                {scopeFullLabel} · Predictive Reports &amp; Manager Mails
+              </div>
+              <div className="text-xs text-neutral-500 dark:text-neutral-400">
+                Generate PDF, Word, or Markdown health reports and send maintenance alerts to your team
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={emailingSummary}
+                onClick={() => void handleEmailFleetSummary()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-800 dark:text-neutral-200 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+              >
+                <Send className="w-3.5 h-3.5 text-neutral-500" />
+                <span>{emailingSummary ? 'Preparing...' : 'Email Fleet Summary'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openDeptDirectory('directory')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-800 dark:text-neutral-200 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Users className="w-3.5 h-3.5 text-neutral-500" />
+                <span>Manager Mails</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setReportModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2B4C7E] hover:bg-[#223D66] text-white text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>Create Maintenance Report</span>
+              </button>
+            </div>
           </div>
-        )}
-      </section>
+
+          {/* Row 1: 4 Milestone 2 KPI Cards */}
+          <MaintenanceKpiCards
+            kpis={fleet.kpis}
+            buildingName={scopeShortName}
+          />
+
+          {/* Row 2: Health Distribution + Predictive Pipeline */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className="lg:col-span-5">
+              <AssetHealthDistribution
+                distribution={fleet.kpis.health_distribution}
+                totalAssets={fleet.kpis.assets_monitored}
+                selectedTier={selectedTier}
+                onSelectTier={setSelectedTier}
+              />
+            </div>
+            <div className="lg:col-span-7">
+              <PredictivePipelineCard
+                metrics={fleet.pipeline_metrics}
+                isRefreshing={isRefreshing}
+                isSimulating={isSimulating}
+                isRetraining={isRetraining}
+                onRefreshHealth={() => void handleRefreshHealth()}
+                onSimulateTelemetry={() => void handleSimulateTelemetry()}
+                onRetrainModel={() => void handleRetrainModel()}
+              />
+            </div>
+          </div>
+        </>
+      )}
 
       {/* Asset Inspection & Work Order Creation Modal */}
       <AssetInspectionModal

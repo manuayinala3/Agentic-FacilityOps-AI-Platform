@@ -13,6 +13,7 @@ import {
   type BuildingId,
   useEnergyDashboard,
 } from '../../context/EnergyDashboardContext';
+import { formatBuildingName } from '../navigation/milestoneViews';
 
 interface PortfolioBuildingBenchmark {
   facility_id: string;
@@ -77,7 +78,7 @@ export function RowThreeBenchmark() {
         }
       )
       .catch(() => {
-        // fallback handled gracefully below
+        // fallback handled below
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -88,7 +89,6 @@ export function RowThreeBenchmark() {
     };
   }, [activeBuildingId, isReseeding]);
 
-  // Resolve active building SQLite distribution or profile fallback
   const activeBenchmark = buildings.find((b) => b.facility_id === activeBuildingId);
 
   const zoneFactor =
@@ -138,36 +138,35 @@ export function RowThreeBenchmark() {
       pct: hvacPct,
       kwh: hvacKwh,
       inr: Math.round(hvacKwh * tariffRate),
-      color: '#2563EB',
-      dotClass: 'bg-royalBlue',
+      color: '#2B4C7E',
+      dotClass: 'bg-[#2B4C7E]',
     },
     {
       label: 'Lights',
       pct: lightingPct,
       kwh: lightingKwh,
       inr: Math.round(lightingKwh * tariffRate),
-      color: '#0D9488',
-      dotClass: 'bg-tealAccent',
+      color: '#52719E',
+      dotClass: 'bg-[#52719E]',
     },
     {
       label: 'Computers & Wall Plugs',
       pct: equipPct,
       kwh: equipKwh,
       inr: Math.round(equipKwh * tariffRate),
-      color: '#F59E0B',
-      dotClass: 'bg-amberAccent',
+      color: '#94A3B8',
+      dotClass: 'bg-slate-400',
     },
     {
       label: 'Other Equipment',
       pct: otherPct,
       kwh: otherKwh,
       inr: Math.round(otherKwh * tariffRate),
-      color: '#64748B',
-      dotClass: 'bg-slate-500',
+      color: '#CBD5E1',
+      dotClass: 'bg-slate-300',
     },
   ];
 
-  // Static SVG Donut Geometry (r = 52 -> circumference = 326.73)
   const radius = 52;
   const circ = 2 * Math.PI * radius;
   let runningOffset = 0;
@@ -182,7 +181,6 @@ export function RowThreeBenchmark() {
     return seg;
   });
 
-  // Merge live SQLite benchmark rows with interactive state adjustments
   const benchmarkRows = (
     buildings.length > 0
       ? buildings
@@ -243,33 +241,32 @@ export function RowThreeBenchmark() {
   return (
     <section
       id="radial-and-benchmark-section"
-      className="grid grid-cols-1 lg:grid-cols-12 gap-6"
+      className="grid grid-cols-1 lg:grid-cols-12 gap-5"
     >
-      {/* Left: Radial Subsystem Donut (kWh & ₹ Cost Share) (5 Cols) */}
-      <div className="lg:col-span-5 bg-white dark:bg-nocCard rounded-2xl border border-slate-200/80 dark:border-nocBorder shadow-card p-5 flex flex-col justify-between transition-colors">
+      {/* Left: Radial Subsystem Donut */}
+      <div className="lg:col-span-5 bg-white dark:bg-[#141923] rounded-xl border border-neutral-200 dark:border-neutral-800 p-5 flex flex-col justify-between">
         <div>
-          <div className="flex items-start justify-between gap-2 pb-3 mb-4 border-b border-slate-100 dark:border-nocBorder">
+          <div className="flex items-start justify-between gap-2 pb-3 mb-4 border-b border-neutral-100 dark:border-neutral-800">
             <div>
-              <h2 className="font-display font-bold text-base text-slateDark dark:text-white flex items-center gap-2">
-                <PieChart className="w-4 h-4 text-royalBlue dark:text-blue-400" />
-                <span>Radial Subsystem Donut — {activeBuildingMeta.shortName}</span>
+              <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
+                <PieChart className="w-4 h-4 text-[#2B4C7E] dark:text-[#7BA6E0]" />
+                <span>Subsystem Breakdown — {activeBuildingMeta.shortName}</span>
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
                 {activeZone} · {activeHorizon === 'Now' ? '24h rolling' : activeHorizon} · ₹
-                {tariffRate.toFixed(2)}/kWh tariff
+                {tariffRate.toFixed(2)}/kWh
               </p>
             </div>
-            <span className="font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
+            <span className="font-mono text-xs font-semibold text-neutral-900 dark:text-neutral-100 tabular-nums shrink-0">
               ₹{totalInr.toLocaleString('en-IN')}
             </span>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-5">
-            {/* Static SVG Donut Ring */}
-            <div className="relative w-40 h-40 shrink-0">
+            <div className="relative w-36 h-36 shrink-0">
               <svg
                 viewBox="0 0 140 140"
-                className="w-40 h-40 -rotate-90"
+                className="w-36 h-36 -rotate-90"
                 role="img"
                 aria-label={`Subsystem energy cost donut for ${activeBuildingMeta.shortName}`}
               >
@@ -278,8 +275,8 @@ export function RowThreeBenchmark() {
                   cy="70"
                   r={radius}
                   fill="none"
-                  stroke={themeMode === 'dark' ? '#1E293B' : '#F1F5F9'}
-                  strokeWidth="18"
+                  stroke={themeMode === 'dark' ? '#1F2937' : '#F3F4F6'}
+                  strokeWidth="16"
                 />
                 {donutSegments.map((seg) => (
                   <circle
@@ -289,46 +286,45 @@ export function RowThreeBenchmark() {
                     r={radius}
                     fill="none"
                     stroke={seg.color}
-                    strokeWidth="18"
+                    strokeWidth="16"
                     strokeDasharray={seg.dashArray}
                     strokeDashoffset={seg.dashOffset}
                   />
                 ))}
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-2">
-                <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                  Total Use
+                <span className="text-[10px] text-neutral-500 dark:text-neutral-400">
+                  Total
                 </span>
-                <span className="font-mono text-sm font-extrabold text-slateDark dark:text-white tabular-nums">
+                <span className="font-mono text-xs font-semibold text-neutral-900 dark:text-neutral-100 tabular-nums">
                   {totalKwh.toLocaleString()} kWh
                 </span>
-                <span className="font-mono text-[11px] font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                <span className="font-mono text-[11px] text-neutral-600 dark:text-neutral-300 tabular-nums">
                   ₹{totalInr.toLocaleString('en-IN')}
                 </span>
               </div>
             </div>
 
-            {/* Percentage, kWh & Rupee Labels Beside Donut */}
-            <div className="flex-1 w-full divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="flex-1 w-full divide-y divide-neutral-100 dark:divide-neutral-800">
               {subsystems.map((sub) => (
                 <div
                   key={sub.label}
                   className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-slateDark dark:text-slate-100">
-                      <span className={`w-2.5 h-2.5 rounded-xs shrink-0 ${sub.dotClass}`} />
+                    <div className="flex items-center gap-2 text-xs font-medium text-neutral-900 dark:text-neutral-100">
+                      <span className={`w-2 h-2 rounded-xs shrink-0 ${sub.dotClass}`} />
                       <span className="truncate">{sub.label}</span>
                     </div>
-                    <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 pl-4.5 tabular-nums">
+                    <div className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400 pl-4 tabular-nums">
                       {sub.kwh.toLocaleString()} kWh
                     </div>
                   </div>
                   <div className="text-right shrink-0 font-mono tabular-nums">
-                    <div className="text-xs font-bold text-slateDark dark:text-white">
+                    <div className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
                       {sub.pct}%
                     </div>
-                    <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
                       ₹{sub.inr.toLocaleString('en-IN')}
                     </div>
                   </div>
@@ -338,29 +334,28 @@ export function RowThreeBenchmark() {
           </div>
         </div>
 
-        <div className="mt-4 pt-3 border-t border-slate-100 dark:border-nocBorder flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400">
-          <span>Top Consumer: Heating &amp; Cooling ({hvacPct}%)</span>
-          <span>SQLite Sub-Meter Split</span>
+        <div className="mt-4 pt-3 border-t border-neutral-100 dark:border-neutral-800 flex items-center justify-between text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
+          <span>Top Consumer: HVAC ({hvacPct}%)</span>
+          <span>Sub-Meter Split</span>
         </div>
       </div>
 
-      {/* Right: Cross-Building Benchmark Bars (Building A vs B vs C) (7 Cols) */}
-      <div className="lg:col-span-7 bg-white dark:bg-nocCard rounded-2xl border border-slate-200/80 dark:border-nocBorder shadow-card p-5 flex flex-col justify-between transition-colors">
+      {/* Right: Cross-Building Benchmark Bars */}
+      <div className="lg:col-span-7 bg-white dark:bg-[#141923] rounded-xl border border-neutral-200 dark:border-neutral-800 p-5 flex flex-col justify-between">
         <div>
-          <div className="flex flex-wrap items-start justify-between gap-2 pb-3 mb-4 border-b border-slate-100 dark:border-nocBorder">
+          <div className="flex flex-wrap items-start justify-between gap-2 pb-3 mb-4 border-b border-neutral-100 dark:border-neutral-800">
             <div>
-              <h2 className="font-display font-bold text-base text-slateDark dark:text-white flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                <span>Cross-Building Benchmark Bars (Building A vs B vs C)</span>
+              <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-[#2B4C7E] dark:text-[#7BA6E0]" />
+                <span>Cross-Building Benchmark (Building A vs B vs C)</span>
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Live SQLite comparison of Peak Load (kW), Daily Savings (₹/day), Efficiency Score
-                (/100), and Carbon Reduction (%)
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+                Live SQLite comparison of Peak Load, Daily Savings, Score, and Carbon Reduction
               </p>
             </div>
-            <span className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold text-royalBlue dark:text-blue-300">
+            <span className="inline-flex items-center gap-1 text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
               <Database className="w-3 h-3" />
-              Live SQLite Across 3 Buildings
+              3 Buildings
             </span>
           </div>
 
@@ -369,12 +364,12 @@ export function RowThreeBenchmark() {
               {[1, 2, 3].map((idx) => (
                 <div
                   key={idx}
-                  className="h-48 rounded-xl bg-slate-100 dark:bg-nocCardElevated animate-pulse"
+                  className="h-44 rounded-lg bg-neutral-100 dark:bg-neutral-800 animate-pulse"
                 />
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
               {benchmarkRows.map((bldg) => {
                 const isSelected = bldg.facility_id === activeBuildingId;
                 const peakBarPct = Math.min(100, Math.round((bldg.peakKw / maxPeakKw) * 100));
@@ -390,104 +385,101 @@ export function RowThreeBenchmark() {
                     key={bldg.facility_id}
                     type="button"
                     onClick={() => setActiveBuildingId(bldg.facility_id as BuildingId)}
-                    className={`text-left rounded-xl border p-3.5 transition-all cursor-pointer flex flex-col justify-between ${
+                    className={`text-left rounded-lg border p-3.5 transition-colors cursor-pointer flex flex-col justify-between ${
                       isSelected
-                        ? 'border-royalBlue bg-blue-50/40 dark:bg-blue-950/30 shadow-xs'
-                        : 'border-slate-200/80 dark:border-nocBorder bg-slate-50/50 dark:bg-nocCardElevated/40 hover:border-blue-300 dark:hover:border-blue-700'
+                        ? 'border-[#2B4C7E] bg-[#2B4C7E]/[0.03] dark:bg-[#2B4C7E]/10'
+                        : 'border-neutral-200 dark:border-neutral-800 bg-neutral-50/40 dark:bg-neutral-900/40 hover:border-neutral-300 dark:hover:border-neutral-700'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-slate-200/60 dark:border-slate-800">
+                    <div className="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-neutral-200/80 dark:border-neutral-800">
                       <div className="min-w-0">
-                        <div className="font-display font-bold text-sm text-slateDark dark:text-white truncate">
+                        <div className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100 truncate">
                           {bldg.short_name}
                         </div>
-                        <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">
-                          {bldg.facility_id} · {bldg.total_records.toLocaleString()} rows
+                        <div className="text-[10px] font-mono text-neutral-500 dark:text-neutral-400 truncate">
+                          {formatBuildingName(bldg.facility_id, 'subtitle')} ·{' '}
+                          {bldg.total_records.toLocaleString()} rows
                         </div>
                       </div>
                       <span
-                        className={`text-[10px] font-mono font-bold whitespace-nowrap ${
+                        className={`text-[10px] font-mono font-semibold whitespace-nowrap ${
                           isSelected
-                            ? 'text-royalBlue dark:text-blue-400'
-                            : 'text-slate-400 dark:text-slate-500'
+                            ? 'text-[#2B4C7E] dark:text-[#7BA6E0]'
+                            : 'text-neutral-400 dark:text-neutral-500'
                         }`}
                       >
                         {isSelected ? 'Active' : 'Select'}
                       </span>
                     </div>
 
-                    <div className="space-y-3">
-                      {/* 1. Peak Load (kW) */}
+                    <div className="space-y-2.5">
                       <div>
                         <div className="flex items-center justify-between text-[11px] mb-1">
-                          <span className="inline-flex items-center gap-1 font-medium text-slate-600 dark:text-slate-300">
-                            <Zap className="w-3 h-3 text-royalBlue dark:text-blue-400" />
+                          <span className="inline-flex items-center gap-1 text-neutral-600 dark:text-neutral-300">
+                            <Zap className="w-3 h-3 text-neutral-500" />
                             Peak Load
                           </span>
-                          <span className="font-mono font-bold text-slateDark dark:text-white tabular-nums">
+                          <span className="font-mono font-semibold text-neutral-900 dark:text-neutral-100 tabular-nums">
                             {bldg.peakKw} kW
                           </span>
                         </div>
-                        <div className="w-full h-2 bg-slate-200/80 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <div className="w-full h-1.5 bg-neutral-200 dark:bg-neutral-800 rounded-full overflow-hidden">
                           <div
-                            className="h-full bg-royalBlue rounded-full transition-all duration-500"
+                            className="h-full bg-[#2B4C7E] rounded-full transition-all duration-500"
                             style={{ width: `${peakBarPct}%` }}
                           />
                         </div>
                       </div>
 
-                      {/* 2. Daily Savings (₹/day) */}
                       <div>
                         <div className="flex items-center justify-between text-[11px] mb-1">
-                          <span className="inline-flex items-center gap-1 font-medium text-slate-600 dark:text-slate-300">
-                            <IndianRupee className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                          <span className="inline-flex items-center gap-1 text-neutral-600 dark:text-neutral-300">
+                            <IndianRupee className="w-3 h-3 text-neutral-500" />
                             Daily Savings
                           </span>
-                          <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                            ₹{bldg.dailySavingsInr.toLocaleString('en-IN')}/day
+                          <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                            ₹{bldg.dailySavingsInr.toLocaleString('en-IN')}/d
                           </span>
                         </div>
-                        <div className="w-full h-2 bg-slate-200/80 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <div className="w-full h-1.5 bg-neutral-200 dark:bg-neutral-800 rounded-full overflow-hidden">
                           <div
-                            className="h-full bg-emeraldAccent rounded-full transition-all duration-500"
+                            className="h-full bg-emerald-600 rounded-full transition-all duration-500"
                             style={{ width: `${savingsBarPct}%` }}
                           />
                         </div>
                       </div>
 
-                      {/* 3. Efficiency Score (/100) */}
                       <div>
                         <div className="flex items-center justify-between text-[11px] mb-1">
-                          <span className="inline-flex items-center gap-1 font-medium text-slate-600 dark:text-slate-300">
-                            <ShieldCheck className="w-3 h-3 text-purple-600 dark:text-purple-400" />
-                            Efficiency Score
+                          <span className="inline-flex items-center gap-1 text-neutral-600 dark:text-neutral-300">
+                            <ShieldCheck className="w-3 h-3 text-neutral-500" />
+                            Score
                           </span>
-                          <span className="font-mono font-bold text-purple-700 dark:text-purple-300 tabular-nums">
+                          <span className="font-mono font-semibold text-neutral-900 dark:text-neutral-100 tabular-nums">
                             {bldg.efficiencyScore} / 100
                           </span>
                         </div>
-                        <div className="w-full h-2 bg-slate-200/80 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <div className="w-full h-1.5 bg-neutral-200 dark:bg-neutral-800 rounded-full overflow-hidden">
                           <div
-                            className="h-full bg-purple-600 rounded-full transition-all duration-500"
+                            className="h-full bg-neutral-700 dark:bg-neutral-300 rounded-full transition-all duration-500"
                             style={{ width: `${scoreBarPct}%` }}
                           />
                         </div>
                       </div>
 
-                      {/* 4. Carbon Reduction (%) */}
                       <div>
                         <div className="flex items-center justify-between text-[11px] mb-1">
-                          <span className="inline-flex items-center gap-1 font-medium text-slate-600 dark:text-slate-300">
-                            <Leaf className="w-3 h-3 text-tealAccent dark:text-teal-400" />
-                            Carbon Reduction
+                          <span className="inline-flex items-center gap-1 text-neutral-600 dark:text-neutral-300">
+                            <Leaf className="w-3 h-3 text-neutral-500" />
+                            Carbon Cut
                           </span>
-                          <span className="font-mono font-bold text-teal-700 dark:text-teal-300 tabular-nums">
+                          <span className="font-mono font-semibold text-neutral-900 dark:text-neutral-100 tabular-nums">
                             -{bldg.carbonReductionPct}%
                           </span>
                         </div>
-                        <div className="w-full h-2 bg-slate-200/80 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <div className="w-full h-1.5 bg-neutral-200 dark:bg-neutral-800 rounded-full overflow-hidden">
                           <div
-                            className="h-full bg-tealAccent rounded-full transition-all duration-500"
+                            className="h-full bg-slate-500 rounded-full transition-all duration-500"
                             style={{ width: `${carbonBarPct}%` }}
                           />
                         </div>
@@ -500,9 +492,9 @@ export function RowThreeBenchmark() {
           )}
         </div>
 
-        <div className="mt-4 pt-3 border-t border-slate-100 dark:border-nocBorder flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400">
-          <span>Click any building card to switch active telemetry stream</span>
-          <span>Peak · ₹ Savings · Score · CO₂ Cut</span>
+        <div className="mt-4 pt-3 border-t border-neutral-100 dark:border-neutral-800 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
+          <span>Click any building card to switch telemetry stream</span>
+          <span>Peak · Savings · Score · CO₂</span>
         </div>
       </div>
     </section>

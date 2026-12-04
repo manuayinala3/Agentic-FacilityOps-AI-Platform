@@ -24,11 +24,18 @@ const QUICK_OCCUPANCY_SECURITY_PROMPTS = [
   'How accurate is our 7-day occupancy forecast and how should HVAC adjust?',
 ];
 
+const QUICK_COST_EXECUTIVE_PROMPTS = [
+  'Which pending M1–M4 recommendations deliver the highest monthly OPEX savings and fastest payback?',
+  'Which vendor contracts have reclaimable spend or low utilization right now?',
+  'How are M1 Energy, M2 Maintenance, and M3 Occupancy agents driving overall facility ROI?',
+];
+
 export function AiAnalystDrawer() {
   const {
     activeMilestone,
     maintenanceBuildingId,
     occupancyBuildingId,
+    costBuildingId,
     aiDrawerOpen,
     setAiDrawerOpen,
     aiTurns,
@@ -47,6 +54,7 @@ export function AiAnalystDrawer() {
 
   const isMaintenance = activeMilestone === 'M2';
   const isOccupancySecurity = activeMilestone === 'M3';
+  const isCostExecutive = activeMilestone === 'M4';
   const currentHour = TELEMETRY_HOURS[scrubberIndex];
   const currentKw = actualElectricity[scrubberIndex];
   const maintScopeLabel =
@@ -57,7 +65,13 @@ export function AiAnalystDrawer() {
     occupancyBuildingId === 'ALL'
       ? 'All Buildings'
       : BUILDING_PROFILES[occupancyBuildingId].shortName;
-  const activePrompts = isOccupancySecurity
+  const costScopeLabel =
+    costBuildingId === 'ALL'
+      ? 'All Buildings'
+      : BUILDING_PROFILES[costBuildingId].shortName;
+  const activePrompts = isCostExecutive
+    ? QUICK_COST_EXECUTIVE_PROMPTS
+    : isOccupancySecurity
     ? QUICK_OCCUPANCY_SECURITY_PROMPTS
     : isMaintenance
     ? QUICK_MAINTENANCE_PROMPTS
@@ -72,26 +86,30 @@ export function AiAnalystDrawer() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 dark:bg-black/60 backdrop-blur-[3px]">
+    <div className="fixed inset-0 z-50 flex justify-end bg-neutral-950/40 backdrop-blur-[2px]">
       <div className="fixed inset-0" onClick={() => setAiDrawerOpen(false)} />
 
       <aside
-        className="relative z-10 w-full max-w-xl bg-white dark:bg-nocCard h-full border-l border-slate-200 dark:border-nocBorder shadow-2xl flex flex-col"
+        className="relative z-10 w-full max-w-xl bg-white dark:bg-[#141923] h-full border-l border-neutral-200 dark:border-neutral-800 shadow-elevated flex flex-col"
         aria-label="AI Building Helper"
       >
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-nocBorder flex items-start justify-between gap-3">
+        <div className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-start justify-between gap-3">
           <div>
-            <div className="font-mono text-[11px] font-medium text-purple-700 dark:text-purple-400">
-              {isOccupancySecurity
+            <div className="font-mono text-[11px] font-medium text-[#2B4C7E] dark:text-[#7BA6E0]">
+              {isCostExecutive
+                ? `COST & EXECUTIVE AGENT · ${costScopeLabel.toUpperCase()} · OPEX & CROSS-AGENT ROI`
+                : isOccupancySecurity
                 ? `OCCUPANCY & SECURITY AGENT · ${occScopeLabel.toUpperCase()} · ACCESS & FORECASTING`
                 : isMaintenance
                 ? `AI MAINTENANCE ASSISTANT · ${maintScopeLabel.toUpperCase()} · ISO 10816 & WORK ORDERS`
                 : `AI ENERGY ASSISTANT · ${activeBuildingMeta.shortName.toUpperCase()} · ${activeZone.toUpperCase()} (${currentHour} · ${currentKw} kW)`}
             </div>
-            <h2 className="mt-0.5 font-display text-[17px] font-semibold text-slateDark dark:text-white flex items-center gap-2">
-              <Bot className="w-4 h-4 text-royalBlue dark:text-blue-400" />
+            <h2 className="mt-0.5 font-display text-[17px] font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
+              <Bot className="w-4 h-4 text-[#2B4C7E] dark:text-[#7BA6E0]" />
               <span>
-                {isOccupancySecurity
+                {isCostExecutive
+                  ? 'Executive Cost & ROI Helper'
+                  : isOccupancySecurity
                   ? 'Occupancy & Security Helper'
                   : isMaintenance
                   ? 'AI Maintenance Helper'
@@ -106,7 +124,7 @@ export function AiAnalystDrawer() {
                 type="button"
                 onClick={clearAiTurns}
                 title="Clear chat"
-                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slateDark dark:hover:text-white hover:bg-slate-100 dark:hover:bg-nocCardElevated transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
               </button>
@@ -115,7 +133,7 @@ export function AiAnalystDrawer() {
               type="button"
               onClick={() => setAiDrawerOpen(false)}
               aria-label="Close AI helper"
-              className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slateDark dark:hover:text-white hover:bg-slate-100 dark:hover:bg-nocCardElevated transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -125,16 +143,20 @@ export function AiAnalystDrawer() {
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {aiTurns.length === 0 && !isAnalyzingAi && (
             <div className="space-y-4">
-              <div className="rounded-xl border border-purple-200 dark:border-purple-800/70 bg-purple-50/70 dark:bg-purple-950/30 p-4 space-y-1.5">
-                <div className="text-[13px] font-semibold text-slateDark dark:text-white">
-                  {isOccupancySecurity
+              <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 p-4 space-y-1.5">
+                <div className="text-[13px] font-semibold text-neutral-900 dark:text-neutral-100">
+                  {isCostExecutive
+                    ? 'Ask about OPEX budgets, vendor contracts, or cross-agent ROI'
+                    : isOccupancySecurity
                     ? 'Ask about occupancy rates, overcrowding, visitors, or security alerts'
                     : isMaintenance
                     ? 'Ask anything about equipment health, vibration, or work orders'
                     : 'Ask anything about electricity, cooling, lights, or savings'}
                 </div>
-                <p className="text-[12px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {isOccupancySecurity
+                <p className="text-[12px] text-neutral-600 dark:text-neutral-300 leading-relaxed">
+                  {isCostExecutive
+                    ? `Inspect monthly OPEX variance, reclaimable vendor retainers, payback timelines, and cross-agent optimization opportunities across ${costScopeLabel}.`
+                    : isOccupancySecurity
                     ? `Analyze live zone utilization, 7-day occupancy forecast accuracy, active visitor passes, and badge/CCTV security alerts across ${occScopeLabel}.`
                     : isMaintenance
                     ? `Ask diagnostic questions about chillers, AHUs, pumps, ISO 10816 vibration thresholds, bearing temperatures, or repair priorities in ${maintScopeLabel}.`
@@ -143,7 +165,7 @@ export function AiAnalystDrawer() {
               </div>
 
               <div className="space-y-2">
-                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <div className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
                   Quick Questions
                 </div>
                 {activePrompts.map((prompt) => (
@@ -151,10 +173,10 @@ export function AiAnalystDrawer() {
                     key={prompt}
                     type="button"
                     onClick={() => void askFacilityAnalyst(prompt)}
-                    className="w-full text-left px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCardElevated hover:bg-slate-50 dark:hover:bg-slate-800 text-[13px] text-slateDark dark:text-slate-100 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                    className="w-full text-left px-3.5 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#1C2331] hover:bg-neutral-50 dark:hover:bg-neutral-800/80 text-[13px] text-neutral-900 dark:text-neutral-100 flex items-center justify-between gap-2 transition-colors cursor-pointer"
                   >
                     <span>{prompt}</span>
-                    <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+                    <Sparkles className="w-3.5 h-3.5 text-[#2B4C7E] dark:text-[#7BA6E0] shrink-0" />
                   </button>
                 ))}
               </div>
@@ -165,17 +187,17 @@ export function AiAnalystDrawer() {
             <div key={turn.id} className="space-y-2.5">
               {turn.role === 'user' ? (
                 <div className="flex justify-end">
-                  <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-royalBlue text-white px-4 py-2.5 text-[13px]">
+                  <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-[#2B4C7E] text-white px-4 py-2.5 text-[13px]">
                     {turn.content}
                   </div>
                 </div>
               ) : (
                 <div className="space-y-3">
                   <div
-                    className={`rounded-2xl border p-4 text-[13px] leading-relaxed whitespace-pre-line ${
+                    className={`rounded-xl border p-4 text-[13px] leading-relaxed whitespace-pre-line ${
                       turn.error
-                        ? 'border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200'
-                        : 'border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCardElevated text-slateDark dark:text-slate-100'
+                        ? 'border-rose-200 dark:border-rose-900 bg-rose-50/70 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200'
+                        : 'border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/40 text-neutral-900 dark:text-neutral-100'
                     }`}
                   >
                     {turn.content}
@@ -183,34 +205,34 @@ export function AiAnalystDrawer() {
 
                   {turn.suggestions && turn.suggestions.length > 0 && (
                     <div className="space-y-2">
-                      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      <div className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
                         Helpful Suggestions ({turn.suggestions.length})
                       </div>
                       {turn.suggestions.map((sug) => (
                         <div
                           key={sug.id}
-                          className="rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/60 dark:bg-purple-950/30 p-3.5 space-y-1.5"
+                          className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#1C2331]/70 p-3.5 space-y-1.5"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-[11px] font-medium text-purple-700 dark:text-purple-300 truncate">
+                            <span className="font-mono text-[11px] font-medium text-[#2B4C7E] dark:text-[#7BA6E0] truncate">
                               {sug.campus} · {sug.equipmentTag}
                             </span>
                             <span
-                              className={`font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                              className={`font-mono text-[10px] font-semibold px-2 py-0.5 rounded-md border shrink-0 ${
                                 sug.priority === 'High'
-                                  ? 'bg-rose-100 dark:bg-rose-900/50 text-rose-800 dark:text-rose-200'
+                                  ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300'
                                   : sug.priority === 'Medium'
-                                  ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200'
-                                  : 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200'
+                                  ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-300'
+                                  : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300'
                               }`}
                             >
                               {sug.priority} Priority
                             </span>
                           </div>
-                          <div className="text-[13px] font-semibold text-slateDark dark:text-white">
+                          <div className="text-[13px] font-semibold text-neutral-900 dark:text-neutral-100">
                             {sug.title}
                           </div>
-                          <p className="text-[12px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                          <p className="text-[12px] text-neutral-600 dark:text-neutral-300 leading-relaxed">
                             {sug.rationale}
                           </p>
                           {(sug.impactLabel ||
@@ -222,7 +244,7 @@ export function AiAnalystDrawer() {
                               ) : (
                                 <>
                                   <span>Saves ~{sug.estimatedSavingsKw} kW</span>
-                                  <span className="text-slate-300 dark:text-slate-600">|</span>
+                                  <span className="text-neutral-300 dark:text-neutral-600">|</span>
                                   <span>{sug.estimatedCarbonTco2Yr} tons CO₂/yr saved</span>
                                 </>
                               )}
@@ -238,10 +260,12 @@ export function AiAnalystDrawer() {
           ))}
 
           {isAnalyzingAi && (
-            <div className="rounded-xl border border-purple-200 dark:border-purple-800/70 bg-purple-50/70 dark:bg-purple-950/30 px-4 py-3 flex items-center gap-2.5 text-xs font-medium text-purple-700 dark:text-purple-300">
-              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+            <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 px-4 py-3 flex items-center gap-2.5 text-xs font-medium text-neutral-700 dark:text-neutral-200">
+              <Loader2 className="w-4 h-4 animate-spin text-[#2B4C7E] dark:text-[#7BA6E0] shrink-0" />
               <span>
-                {isOccupancySecurity
+                {isCostExecutive
+                  ? 'Analyzing OPEX ledger, vendor contracts & cross-agent savings...'
+                  : isOccupancySecurity
                   ? 'Analyzing occupancy, visitor & access control telemetry...'
                   : isMaintenance
                   ? 'Analyzing equipment health, vibration & work orders...'
@@ -253,7 +277,7 @@ export function AiAnalystDrawer() {
 
         <form
           onSubmit={handleSubmit}
-          className="p-4 border-t border-slate-200 dark:border-nocBorder bg-slate-50 dark:bg-nocCardElevated/70 space-y-2.5"
+          className="p-4 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 space-y-2.5"
         >
           {aiTurns.length > 0 && (
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
@@ -263,7 +287,7 @@ export function AiAnalystDrawer() {
                   type="button"
                   disabled={isAnalyzingAi}
                   onClick={() => void askFacilityAnalyst(prompt)}
-                  className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCard hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0 disabled:opacity-50 cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-100 dark:hover:bg-neutral-800 text-[11px] text-neutral-600 dark:text-neutral-300 whitespace-nowrap shrink-0 disabled:opacity-50 cursor-pointer"
                 >
                   {prompt}
                 </button>
@@ -278,19 +302,21 @@ export function AiAnalystDrawer() {
               onChange={(e) => setInput(e.target.value)}
               disabled={isAnalyzingAi}
               placeholder={
-                isOccupancySecurity
+                isCostExecutive
+                  ? 'Ask about OPEX budgets, vendor reclaimable spend, or cross-agent ROI...'
+                  : isOccupancySecurity
                   ? 'Ask about occupancy rates, overcrowding, visitors, or badge alerts...'
                   : isMaintenance
                   ? 'Ask about asset health, vibration (mm/s), temps, or work orders...'
                   : 'Ask a question about electricity, cooling, lights, or savings...'
               }
-              className="flex-1 h-10 px-3.5 rounded-xl border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCard text-[13px] text-slateDark dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-royalBlue focus:ring-[3px] focus:ring-royalBlue/15 disabled:opacity-60"
+              className="flex-1 h-10 px-3.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] text-[13px] text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:border-[#2B4C7E] focus:ring-1 focus:ring-[#2B4C7E] disabled:opacity-60"
             />
             <button
               type="submit"
               disabled={!input.trim() || isAnalyzingAi}
               aria-label="Send question"
-              className="h-10 w-10 rounded-xl bg-royalBlue hover:bg-blue-700 text-white inline-flex items-center justify-center disabled:opacity-40 transition-colors shrink-0 cursor-pointer"
+              className="h-10 w-10 rounded-xl bg-[#2B4C7E] hover:bg-[#223D66] text-white inline-flex items-center justify-center disabled:opacity-40 transition-colors shrink-0 cursor-pointer"
             >
               <ArrowUp className="w-4 h-4" />
             </button>

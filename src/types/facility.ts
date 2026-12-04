@@ -33,7 +33,7 @@ export interface AiOptimizationSuggestion {
 }
 
 export interface TelemetrySnapshotPayload {
-  mode?: 'M1' | 'M2' | 'M3';
+  mode?: 'M1' | 'M2' | 'M3' | 'M4';
   facilityScope?: string;
   activeZone?: string;
   activeSiteId: string;

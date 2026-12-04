@@ -14,8 +14,7 @@ export function MaintenanceKpiCards({ kpis, buildingName }: MaintenanceKpiCardsP
       unit: 'Units',
       detail: `${buildingName} · ${kpis.health_distribution.excellent_count + kpis.health_distribution.good_count} nominal`,
       icon: Activity,
-      tone: 'text-royalBlue dark:text-blue-400',
-      iconBg: 'bg-blue-50 dark:bg-blue-950/60',
+      tone: 'text-[#2B4C7E] dark:text-[#7BA6E0]',
     },
     {
       label: 'Active Work Orders',
@@ -23,11 +22,10 @@ export function MaintenanceKpiCards({ kpis, buildingName }: MaintenanceKpiCardsP
       unit: `of ${kpis.total_tickets} total`,
       detail:
         kpis.maintenance_tickets > 0
-          ? 'Scheduled or awaiting field dispatch'
+          ? 'Scheduled or awaiting dispatch'
           : 'All tickets resolved',
       icon: Wrench,
-      tone: 'text-amber-600 dark:text-amber-400',
-      iconBg: 'bg-amber-50 dark:bg-amber-950/50',
+      tone: 'text-neutral-600 dark:text-neutral-300',
     },
     {
       label: 'Predicted Failures (≤ 7d)',
@@ -40,12 +38,8 @@ export function MaintenanceKpiCards({ kpis, buildingName }: MaintenanceKpiCardsP
       icon: AlertTriangle,
       tone:
         kpis.predicted_failures > 0
-          ? 'text-roseRed dark:text-rose-400'
-          : 'text-emeraldAccent dark:text-emerald-400',
-      iconBg:
-        kpis.predicted_failures > 0
-          ? 'bg-rose-50 dark:bg-rose-950/50'
-          : 'bg-emerald-50 dark:bg-emerald-950/50',
+          ? 'text-rose-700 dark:text-rose-400'
+          : 'text-emerald-700 dark:text-emerald-400',
     },
     {
       label: 'Avoided Downtime & Savings',
@@ -53,8 +47,7 @@ export function MaintenanceKpiCards({ kpis, buildingName }: MaintenanceKpiCardsP
       unit: `/ mo`,
       detail: `${kpis.downtime_reduction_pct}% reduction · ${kpis.total_downtime_avoided_hours}h saved`,
       icon: IndianRupee,
-      tone: 'text-emerald-600 dark:text-emerald-400',
-      iconBg: 'bg-emerald-50 dark:bg-emerald-950/50',
+      tone: 'text-emerald-700 dark:text-emerald-400',
     },
   ];
 
@@ -68,31 +61,31 @@ export function MaintenanceKpiCards({ kpis, buildingName }: MaintenanceKpiCardsP
         return (
           <div
             key={card.label}
-            className="bg-white dark:bg-nocCard rounded-2xl border border-slate-200/80 dark:border-nocBorder shadow-card p-5 transition-colors"
+            className="bg-white dark:bg-[#141923] rounded-xl border border-neutral-200 dark:border-neutral-800 p-5"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
+                <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400 truncate">
                   {card.label}
                 </p>
-                <div className="mt-2 flex items-baseline gap-1.5">
-                  <span className="font-display font-bold text-2xl text-slateDark dark:text-white tabular-nums tracking-tight">
+                <div className="mt-1.5 flex items-baseline gap-1.5">
+                  <span className="font-display font-bold text-2xl text-neutral-900 dark:text-neutral-100 tabular-nums tracking-tight">
                     {card.value}
                   </span>
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                  <span className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">
                     {card.unit}
                   </span>
                 </div>
               </div>
               <span
-                className={`w-9 h-9 rounded-xl ${card.iconBg} ${card.tone} flex items-center justify-center shrink-0`}
+                className={`w-8 h-8 rounded-lg bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 ${card.tone} flex items-center justify-center shrink-0`}
               >
                 <Icon className="w-4 h-4" />
               </span>
             </div>
 
-            <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-nocBorder/80 flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
-              <Clock3 className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
+            <div className="mt-3 pt-2.5 border-t border-neutral-100 dark:border-neutral-800/80 flex items-center gap-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+              <Clock3 className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
               <span className="truncate">{card.detail}</span>
             </div>
           </div>

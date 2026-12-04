@@ -114,13 +114,13 @@ export function DegradationTrendChart({
     hoverIdx !== null && chartPoints[hoverIdx] ? chartPoints[hoverIdx] : null;
 
   return (
-    <section className="bg-white dark:bg-nocCard rounded-2xl border border-slate-200/80 dark:border-nocBorder shadow-card p-5 transition-colors">
+    <section className="bg-white dark:bg-[#141923] rounded-xl border border-neutral-200 dark:border-neutral-800 p-5">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
         <div>
-          <h2 className="font-display font-bold text-base text-slateDark dark:text-white">
+          <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
             14-Day Asset Degradation Trend
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
             {activeAsset
               ? `${
                   showBuildingLabel
@@ -136,7 +136,7 @@ export function DegradationTrendChart({
             aria-label="Select asset for degradation trend"
             value={activeAsset?.asset_id || ''}
             onChange={(e) => onSelectAssetId(e.target.value)}
-            className="rounded-lg border border-slate-200 dark:border-nocBorder bg-slate-50 dark:bg-nocCardElevated px-2.5 py-1.5 text-xs font-semibold text-slateDark dark:text-white max-w-[260px]"
+            className="rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-2.5 py-1.5 text-xs font-medium text-neutral-900 dark:text-neutral-100 max-w-[260px]"
           >
             {assets.map((a) => (
               <option key={a.asset_id} value={a.asset_id}>
@@ -148,14 +148,14 @@ export function DegradationTrendChart({
             ))}
           </select>
 
-          <div className="flex items-center bg-slate-100 dark:bg-nocCardElevated p-0.5 rounded-lg border border-slate-200/70 dark:border-nocBorder">
+          <div className="flex items-center bg-neutral-100 dark:bg-neutral-900 p-0.5 rounded-lg border border-neutral-200 dark:border-neutral-800">
             <button
               type="button"
               onClick={() => setMetric('vibration')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap shrink-0 ${
                 metric === 'vibration'
-                  ? 'bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-xs'
-                  : 'text-slate-500 dark:text-slate-400'
+                  ? 'bg-white dark:bg-[#1C2331] text-neutral-900 dark:text-neutral-100 border border-neutral-200 dark:border-neutral-700'
+                  : 'text-neutral-500 dark:text-neutral-400'
               }`}
             >
               <Activity className="w-3.5 h-3.5" />
@@ -164,10 +164,10 @@ export function DegradationTrendChart({
             <button
               type="button"
               onClick={() => setMetric('temperature')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap shrink-0 ${
                 metric === 'temperature'
-                  ? 'bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-xs'
-                  : 'text-slate-500 dark:text-slate-400'
+                  ? 'bg-white dark:bg-[#1C2331] text-neutral-900 dark:text-neutral-100 border border-neutral-200 dark:border-neutral-700'
+                  : 'text-neutral-500 dark:text-neutral-400'
               }`}
             >
               <Thermometer className="w-3.5 h-3.5" />
@@ -179,7 +179,7 @@ export function DegradationTrendChart({
             <button
               type="button"
               onClick={() => onInspectAsset(activeAsset.asset_id)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-nocBorder hover:bg-slate-50 dark:hover:bg-nocCardElevated text-xs font-semibold text-royalBlue dark:text-blue-400 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-[#2B4C7E] dark:text-[#7BA6E0] cursor-pointer whitespace-nowrap shrink-0"
             >
               <span>Inspect</span>
               <ExternalLink className="w-3 h-3" />
@@ -189,11 +189,11 @@ export function DegradationTrendChart({
       </div>
 
       {loading ? (
-        <div className="h-[240px] rounded-xl bg-slate-50 dark:bg-nocCardElevated/40 flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
+        <div className="h-[240px] rounded-lg bg-neutral-50 dark:bg-neutral-900/40 flex items-center justify-center text-xs text-neutral-500 dark:text-neutral-400">
           Loading 14-day telemetry stream...
         </div>
       ) : chartPoints.length === 0 ? (
-        <div className="h-[240px] rounded-xl border border-dashed border-slate-200 dark:border-nocBorder flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
+        <div className="h-[240px] rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 flex items-center justify-center text-xs text-neutral-500 dark:text-neutral-400">
           No telemetry readings available for this asset.
         </div>
       ) : (
@@ -208,18 +208,17 @@ export function DegradationTrendChart({
               <linearGradient id="m2TrendAreaGrad" x1="0" y1="0" x2="0" y2="1">
                 <stop
                   offset="0%"
-                  stopColor={metric === 'vibration' ? '#2563EB' : '#F59E0B'}
-                  stopOpacity="0.22"
+                  stopColor={metric === 'vibration' ? '#2B4C7E' : '#D97706'}
+                  stopOpacity="0.16"
                 />
                 <stop
                   offset="100%"
-                  stopColor={metric === 'vibration' ? '#2563EB' : '#F59E0B'}
-                  stopOpacity="0.01"
+                  stopColor={metric === 'vibration' ? '#2B4C7E' : '#D97706'}
+                  stopOpacity="0.0"
                 />
               </linearGradient>
             </defs>
 
-            {/* Horizontal grid lines */}
             {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
               const val = minVal + frac * range;
               const y = getY(val);
@@ -231,14 +230,14 @@ export function DegradationTrendChart({
                     x2={width - pad.right}
                     y2={y}
                     stroke="currentColor"
-                    className="text-slate-200 dark:text-slate-800"
+                    className="text-neutral-200 dark:text-neutral-800"
                     strokeDasharray="3 3"
                   />
                   <text
                     x={pad.left - 8}
                     y={y + 4}
                     textAnchor="end"
-                    className="fill-slate-400 dark:fill-slate-500 text-[10px] font-mono tabular-nums"
+                    className="fill-neutral-400 dark:fill-neutral-500 text-[10px] font-mono tabular-nums"
                   >
                     {val.toFixed(1)}
                   </text>
@@ -246,7 +245,6 @@ export function DegradationTrendChart({
               );
             })}
 
-            {/* ISO 10816 Warning / Critical threshold lines for Vibration */}
             {metric === 'vibration' && (
               <>
                 <line
@@ -254,15 +252,15 @@ export function DegradationTrendChart({
                   y1={getY(2.8)}
                   x2={width - pad.right}
                   y2={getY(2.8)}
-                  stroke="#F59E0B"
-                  strokeWidth="1.25"
+                  stroke="#D97706"
+                  strokeWidth="1.2"
                   strokeDasharray="5 4"
                 />
                 <text
                   x={width - pad.right - 4}
                   y={getY(2.8) - 4}
                   textAnchor="end"
-                  className="fill-amber-600 dark:fill-amber-400 text-[10px] font-mono font-semibold"
+                  className="fill-amber-700 dark:fill-amber-400 text-[10px] font-mono font-medium"
                 >
                   ISO Warning (2.8 mm/s)
                 </text>
@@ -272,33 +270,31 @@ export function DegradationTrendChart({
                   y1={getY(4.5)}
                   x2={width - pad.right}
                   y2={getY(4.5)}
-                  stroke="#E11D48"
-                  strokeWidth="1.25"
+                  stroke="#BE123C"
+                  strokeWidth="1.2"
                   strokeDasharray="5 4"
                 />
                 <text
                   x={width - pad.right - 4}
                   y={getY(4.5) - 4}
                   textAnchor="end"
-                  className="fill-roseRed dark:fill-rose-400 text-[10px] font-mono font-semibold"
+                  className="fill-rose-700 dark:fill-rose-400 text-[10px] font-mono font-medium"
                 >
                   ISO Critical (4.5 mm/s)
                 </text>
               </>
             )}
 
-            {/* Area & Trend Line */}
             {areaPath && <path d={areaPath} fill="url(#m2TrendAreaGrad)" />}
             <polyline
               fill="none"
-              stroke={metric === 'vibration' ? '#2563EB' : '#F59E0B'}
-              strokeWidth="2.25"
+              stroke={metric === 'vibration' ? '#2B4C7E' : '#D97706'}
+              strokeWidth="2.2"
               strokeLinejoin="round"
               strokeLinecap="round"
               points={polylinePoints}
             />
 
-            {/* Anomaly highlights & interactive hover columns */}
             {chartPoints.map((p, idx) => {
               const cx = getX(idx);
               const cy = getY(metric === 'vibration' ? p.vibration_mm_s : p.temp_c);
@@ -310,7 +306,7 @@ export function DegradationTrendChart({
                       cx={cx}
                       cy={cy}
                       r={3.5}
-                      fill="#E11D48"
+                      fill="#BE123C"
                       stroke="#FFFFFF"
                       strokeWidth="1"
                     />
@@ -323,14 +319,14 @@ export function DegradationTrendChart({
                         x2={cx}
                         y2={pad.top + plotH}
                         stroke="currentColor"
-                        className="text-slate-400 dark:text-slate-500"
+                        className="text-neutral-400 dark:text-neutral-500"
                         strokeDasharray="2 2"
                       />
                       <circle
                         cx={cx}
                         cy={cy}
-                        r={5}
-                        fill={metric === 'vibration' ? '#2563EB' : '#F59E0B'}
+                        r={4.8}
+                        fill={metric === 'vibration' ? '#2B4C7E' : '#D97706'}
                         stroke="#FFFFFF"
                         strokeWidth="2"
                       />
@@ -350,7 +346,6 @@ export function DegradationTrendChart({
               );
             })}
 
-            {/* X-axis day markers */}
             {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
               const idx = Math.min(
                 chartPoints.length - 1,
@@ -364,7 +359,7 @@ export function DegradationTrendChart({
                   x={getX(idx)}
                   y={height - 8}
                   textAnchor={frac === 0 ? 'start' : frac === 1 ? 'end' : 'middle'}
-                  className="fill-slate-400 dark:fill-slate-500 text-[10px] font-mono"
+                  className="fill-neutral-400 dark:fill-neutral-500 text-[10px] font-mono"
                 >
                   {pt.timestamp.slice(5, 10)}
                 </text>
@@ -373,16 +368,16 @@ export function DegradationTrendChart({
           </svg>
 
           {hoveredPoint && (
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 dark:bg-nocCardElevated border border-slate-200/80 dark:border-nocBorder px-3 py-1.5 text-[11px] font-mono">
-              <span className="text-slate-600 dark:text-slate-300">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-3 py-1.5 text-[11px] font-mono">
+              <span className="text-neutral-600 dark:text-neutral-300">
                 {hoveredPoint.timestamp.slice(0, 16).replace('T', ' ')}
               </span>
-              <span className="text-slateDark dark:text-white font-semibold tabular-nums">
+              <span className="text-neutral-900 dark:text-neutral-100 font-semibold tabular-nums">
                 Vib: {hoveredPoint.vibration_mm_s.toFixed(2)} mm/s · Temp:{' '}
                 {hoveredPoint.temp_c.toFixed(1)} °C · PSI: {hoveredPoint.pressure_psi.toFixed(1)}
               </span>
               {hoveredPoint.is_anomaly === 1 && (
-                <span className="text-roseRed dark:text-rose-400 font-bold">
+                <span className="text-rose-700 dark:text-rose-400 font-semibold">
                   Anomaly: {hoveredPoint.anomaly_type || 'ISO Threshold Exceeded'}
                 </span>
               )}

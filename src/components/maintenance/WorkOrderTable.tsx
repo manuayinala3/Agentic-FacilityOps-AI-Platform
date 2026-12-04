@@ -62,14 +62,14 @@ export function WorkOrderTable({
       : workOrders.filter((w) => w.status === statusFilter);
 
   return (
-    <section className="bg-white dark:bg-nocCard rounded-2xl border border-slate-200/80 dark:border-nocBorder shadow-card p-5 transition-colors">
+    <section className="bg-white dark:bg-[#141923] rounded-xl border border-neutral-200 dark:border-neutral-800 p-5">
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-4">
         <div>
-          <h2 className="font-display font-bold text-base text-slateDark dark:text-white">
+          <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
             Predictive Work Orders &amp; Autonomous Dispatch
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Track scheduled preventive interventions, assign field engineers, and escalate alerts
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+            Track scheduled preventive interventions, assign engineers, and escalate alerts
           </p>
         </div>
 
@@ -85,10 +85,10 @@ export function WorkOrderTable({
                 key={st}
                 type="button"
                 onClick={() => setStatusFilter(st)}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
                   active
-                    ? 'bg-royalBlue text-white'
-                    : 'bg-slate-100 dark:bg-nocCardElevated text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                    ? 'bg-[#2B4C7E] text-white border-[#2B4C7E]'
+                    : 'bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800'
                 }`}
               >
                 {st === 'ALL' ? 'All' : st} ({count})
@@ -99,15 +99,15 @@ export function WorkOrderTable({
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-200 dark:border-nocBorder p-6 text-center space-y-2">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+        <div className="rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 p-6 text-center space-y-2">
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
             No work orders match the selected filter.
           </p>
           {statusFilter !== 'ALL' && (
             <button
               type="button"
               onClick={() => setStatusFilter('ALL')}
-              className="text-xs font-semibold text-royalBlue dark:text-blue-400 hover:underline cursor-pointer"
+              className="text-xs font-medium text-[#2B4C7E] dark:text-[#7BA6E0] hover:underline cursor-pointer"
             >
               Reset status filter
             </button>
@@ -117,17 +117,17 @@ export function WorkOrderTable({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-nocBorder text-slate-500 dark:text-slate-400">
-                <th className="py-2.5 pr-4 font-semibold">Ticket &amp; Equipment</th>
-                <th className="py-2.5 pr-4 font-semibold">Predicted Issue</th>
-                <th className="py-2.5 pr-4 font-semibold">Target Date</th>
-                <th className="py-2.5 pr-4 font-semibold">Est. Cost</th>
-                <th className="py-2.5 pr-4 font-semibold">Assigned Engineer</th>
-                <th className="py-2.5 pr-4 font-semibold">Status</th>
-                <th className="py-2.5 text-right font-semibold">Actions</th>
+              <tr className="border-b border-neutral-200 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400">
+                <th className="py-2.5 pr-4 font-medium">Ticket &amp; Equipment</th>
+                <th className="py-2.5 pr-4 font-medium">Predicted Issue</th>
+                <th className="py-2.5 pr-4 font-medium">Target Date</th>
+                <th className="py-2.5 pr-4 font-medium">Est. Cost</th>
+                <th className="py-2.5 pr-4 font-medium">Assigned Engineer</th>
+                <th className="py-2.5 pr-4 font-medium">Status</th>
+                <th className="py-2.5 text-right font-medium">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
               {filtered.map((wo) => {
                 const isCritical = wo.severity === 'CRITICAL' || wo.severity === 'HIGH';
                 const isResolved = wo.status === 'Resolved';
@@ -142,7 +142,7 @@ export function WorkOrderTable({
                 return (
                   <tr
                     key={wo.work_order_no}
-                    className="hover:bg-slate-50/80 dark:hover:bg-nocCardElevated/40 transition-colors"
+                    className="hover:bg-neutral-50/80 dark:hover:bg-neutral-800/40 transition-colors"
                   >
                     <td className="py-3 pr-4 align-top whitespace-nowrap">
                       <button
@@ -150,13 +150,13 @@ export function WorkOrderTable({
                         onClick={() => onInspectAsset(wo.asset_id)}
                         className="text-left group cursor-pointer"
                       >
-                        <div className="font-mono text-[11px] font-bold text-royalBlue dark:text-blue-400 group-hover:underline tabular-nums">
+                        <div className="font-mono text-[11px] font-semibold text-[#2B4C7E] dark:text-[#7BA6E0] group-hover:underline tabular-nums">
                           {wo.work_order_no}
                         </div>
-                        <div className="font-semibold text-slateDark dark:text-white mt-0.5">
+                        <div className="font-medium text-neutral-900 dark:text-neutral-100 mt-0.5">
                           {wo.asset_name}
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
                           {showBuildingLabel
                             ? `${BUILDING_SHORT_MAP[wo.facility_id] || wo.facility_id} · `
                             : ''}
@@ -168,34 +168,34 @@ export function WorkOrderTable({
                     <td className="py-3 pr-4 align-top max-w-xs">
                       <div className="flex items-start gap-1.5">
                         {isCritical && !isResolved ? (
-                          <AlertTriangle className="w-3.5 h-3.5 text-roseRed shrink-0 mt-0.5" />
+                          <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
                         ) : isResolved ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                         ) : (
-                          <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                          <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
                         )}
                         <div>
-                          <p className="font-medium text-slateDark dark:text-slate-100">
+                          <p className="font-medium text-neutral-900 dark:text-neutral-100">
                             {wo.issue_type}
                           </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
                             Window: {wo.predicted_failure_window} · {wo.downtime_avoided_hours}h downtime avoided
                           </p>
                         </div>
                       </div>
                     </td>
 
-                    <td className="py-3 pr-4 align-top font-mono text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap tabular-nums">
+                    <td className="py-3 pr-4 align-top font-mono text-[11px] text-neutral-600 dark:text-neutral-300 whitespace-nowrap tabular-nums">
                       {wo.maintenance_date}
                     </td>
 
-                    <td className="py-3 pr-4 align-top font-mono font-bold text-slateDark dark:text-white whitespace-nowrap tabular-nums">
+                    <td className="py-3 pr-4 align-top font-mono font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap tabular-nums">
                       ₹{(wo.estimated_cost_inr || 0).toLocaleString('en-IN')}
                     </td>
 
                     <td className="py-3 pr-4 align-top whitespace-nowrap">
                       {isResolved ? (
-                        <span className="text-slate-600 dark:text-slate-300">
+                        <span className="text-neutral-600 dark:text-neutral-300">
                           {wo.assigned_technician || 'Unassigned'}
                         </span>
                       ) : (
@@ -208,7 +208,7 @@ export function WorkOrderTable({
                               [wo.work_order_no]: e.target.value,
                             }))
                           }
-                          className="rounded-lg border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCardElevated px-2 py-1 text-[11px] font-medium text-slateDark dark:text-white"
+                          className="rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-2 py-1 text-[11px] font-medium text-neutral-900 dark:text-neutral-100"
                         >
                           {!TECHNICIANS.includes(selectedTech) && (
                             <option value={selectedTech}>{selectedTech}</option>
@@ -224,14 +224,14 @@ export function WorkOrderTable({
 
                     <td className="py-3 pr-4 align-top whitespace-nowrap">
                       <span
-                        className={`inline-flex items-center gap-1 font-semibold ${
+                        className={`inline-flex items-center gap-1 font-medium ${
                           isResolved
-                            ? 'text-emerald-600 dark:text-emerald-400'
+                            ? 'text-emerald-700 dark:text-emerald-400'
                             : isInProgress
-                            ? 'text-royalBlue dark:text-blue-400'
+                            ? 'text-[#2B4C7E] dark:text-[#7BA6E0]'
                             : wo.status === 'Open — Escalation Ready'
-                            ? 'text-roseRed dark:text-rose-400'
-                            : 'text-amber-600 dark:text-amber-400'
+                            ? 'text-rose-700 dark:text-rose-400'
+                            : 'text-amber-700 dark:text-amber-400'
                         }`}
                       >
                         <Wrench className="w-3 h-3 shrink-0" />
@@ -248,7 +248,7 @@ export function WorkOrderTable({
                             onClick={() =>
                               onDispatch(wo.work_order_no, 'In Progress', selectedTech)
                             }
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-royalBlue hover:bg-blue-700 text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#2B4C7E] hover:bg-[#223D66] text-white text-[11px] font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap"
                           >
                             <Send className="w-3 h-3" />
                             <span>{isBusy ? 'Updating...' : 'Dispatch'}</span>
@@ -262,7 +262,7 @@ export function WorkOrderTable({
                             onClick={() =>
                               onDispatch(wo.work_order_no, 'Resolved', selectedTech)
                             }
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-emerald-700 dark:text-emerald-400 text-[11px] font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap"
                           >
                             <CheckCircle2 className="w-3 h-3" />
                             <span>Resolve</span>
@@ -274,9 +274,9 @@ export function WorkOrderTable({
                           disabled={isEmailing}
                           onClick={() => onEmailManager(wo)}
                           title="Email Maintenance Manager"
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCardElevated hover:bg-slate-50 dark:hover:bg-slate-800 text-slateDark dark:text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-[11px] font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap"
                         >
-                          <Mail className="w-3 h-3 text-royalBlue dark:text-blue-400" />
+                          <Mail className="w-3 h-3 text-neutral-500" />
                           <span>{isEmailing ? 'Sending...' : 'Email'}</span>
                         </button>
                       </div>

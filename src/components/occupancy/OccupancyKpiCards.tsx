@@ -23,7 +23,6 @@ export function OccupancyKpiCards({
     hint: string;
     icon: typeof Users;
     tone: string;
-    iconBg: string;
   }> = [
     {
       target: 'zones',
@@ -35,8 +34,7 @@ export function OccupancyKpiCards({
       }`,
       hint: 'Jump to zones',
       icon: Users,
-      tone: 'text-royalBlue dark:text-blue-400',
-      iconBg: 'bg-blue-50 dark:bg-blue-950/60',
+      tone: 'text-[#2B4C7E] dark:text-[#7BA6E0]',
     },
     {
       target: 'visitors',
@@ -46,8 +44,7 @@ export function OccupancyKpiCards({
       detail: 'Checked-in, escorted & monitored on site',
       hint: 'View tracker',
       icon: UserCheck,
-      tone: 'text-emerald-600 dark:text-emerald-400',
-      iconBg: 'bg-emerald-50 dark:bg-emerald-950/50',
+      tone: 'text-emerald-700 dark:text-emerald-400',
     },
     {
       target: 'security',
@@ -60,11 +57,7 @@ export function OccupancyKpiCards({
       tone:
         kpis.open_security_events_count > 0
           ? 'text-amber-600 dark:text-amber-400'
-          : 'text-emerald-600 dark:text-emerald-400',
-      iconBg:
-        kpis.open_security_events_count > 0
-          ? 'bg-amber-50 dark:bg-amber-950/50'
-          : 'bg-emerald-50 dark:bg-emerald-950/50',
+          : 'text-emerald-700 dark:text-emerald-400',
     },
     {
       target: 'unauthorized',
@@ -76,12 +69,8 @@ export function OccupancyKpiCards({
       icon: ShieldAlert,
       tone:
         kpis.unauthorized_access_count > 0
-          ? 'text-roseRed dark:text-rose-400'
-          : 'text-emerald-600 dark:text-emerald-400',
-      iconBg:
-        kpis.unauthorized_access_count > 0
-          ? 'bg-rose-50 dark:bg-rose-950/50'
-          : 'bg-emerald-50 dark:bg-emerald-950/50',
+          ? 'text-rose-600 dark:text-rose-400'
+          : 'text-emerald-700 dark:text-emerald-400',
     },
   ];
 
@@ -97,35 +86,35 @@ export function OccupancyKpiCards({
             key={card.label}
             type="button"
             onClick={() => onSelectTarget?.(card.target)}
-            className="group text-left bg-white dark:bg-nocCard rounded-2xl border border-slate-200/80 dark:border-nocBorder hover:border-royalBlue/45 dark:hover:border-blue-500/50 shadow-card p-4 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royalBlue"
+            className="group text-left bg-white dark:bg-[#141923] rounded-xl border border-neutral-200 dark:border-neutral-800 hover:border-[#2B4C7E]/50 dark:hover:border-[#7BA6E0]/50 p-4 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2B4C7E]"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
+                <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400 truncate">
                   {card.label}
                 </p>
                 <div className="mt-1.5 flex items-baseline gap-1.5">
-                  <span className="font-display font-bold text-2xl text-slateDark dark:text-white tabular-nums tracking-tight">
+                  <span className="font-display font-semibold text-2xl text-neutral-900 dark:text-neutral-100 tabular-nums tracking-tight">
                     {card.value}
                   </span>
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                  <span className="text-xs font-normal text-neutral-500 dark:text-neutral-400 tabular-nums">
                     {card.unit}
                   </span>
                 </div>
               </div>
               <span
-                className={`w-9 h-9 rounded-xl ${card.iconBg} ${card.tone} flex items-center justify-center shrink-0`}
+                className={`w-8 h-8 rounded-lg bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 ${card.tone} flex items-center justify-center shrink-0`}
               >
                 <Icon className="w-4 h-4" />
               </span>
             </div>
 
-            <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-nocBorder/80 flex items-center justify-between gap-2 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+            <div className="mt-3 pt-2.5 border-t border-neutral-100 dark:border-neutral-800/80 flex items-center justify-between gap-2 text-[11px] font-normal text-neutral-600 dark:text-neutral-400">
               <div className="flex items-center gap-1.5 min-w-0">
-                <Clock3 className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
+                <Clock3 className="w-3.5 h-3.5 text-neutral-400 dark:text-neutral-500 shrink-0" />
                 <span className="truncate">{card.detail}</span>
               </div>
-              <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-royalBlue dark:text-blue-400 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity shrink-0 whitespace-nowrap">
+              <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-[#2B4C7E] dark:text-[#7BA6E0] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity shrink-0 whitespace-nowrap">
                 <span>{card.hint}</span>
                 <ArrowDownRight className="w-3 h-3" />
               </span>

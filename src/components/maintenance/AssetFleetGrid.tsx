@@ -57,30 +57,30 @@ export function AssetFleetGrid({
   }, [assets, selectedTier, searchQuery]);
 
   return (
-    <section className="bg-white dark:bg-nocCard rounded-2xl border border-slate-200/80 dark:border-nocBorder shadow-card p-5 transition-colors">
+    <section className="bg-white dark:bg-[#141923] rounded-xl border border-neutral-200 dark:border-neutral-800 p-5">
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-4">
         <div>
-          <h2 className="font-display font-bold text-base text-slateDark dark:text-white">
+          <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
             Monitored Equipment Fleet
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Click any asset card to inspect 48-hour sensor traces, ISO 10816 diagnostics, or create a repair ticket
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+            Click any asset card to inspect 48-hour sensor traces, ISO 10816 diagnostics, or create a work order
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search name, ID, or location..."
-              className="pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-nocBorder bg-slate-50 dark:bg-nocCardElevated text-xs text-slateDark dark:text-white w-56 focus:outline-none focus:ring-2 focus:ring-royalBlue/30"
+              className="pl-8 pr-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-xs text-neutral-900 dark:text-neutral-100 w-56 focus:outline-none focus:border-[#2B4C7E]"
             />
           </div>
 
-          <div className="flex items-center bg-slate-100 dark:bg-nocCardElevated p-1 rounded-xl border border-slate-200/70 dark:border-nocBorder overflow-x-auto">
+          <div className="flex items-center bg-neutral-100 dark:bg-neutral-900 p-0.5 rounded-lg border border-neutral-200 dark:border-neutral-800 overflow-x-auto">
             {TIER_TABS.map((tier) => {
               const active = selectedTier === tier;
               return (
@@ -88,10 +88,10 @@ export function AssetFleetGrid({
                   key={tier}
                   type="button"
                   onClick={() => onSelectTier(tier)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     active
-                      ? 'bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slateDark dark:hover:text-white'
+                      ? 'bg-white dark:bg-[#1C2331] text-neutral-900 dark:text-neutral-100 border border-neutral-200 dark:border-neutral-700'
+                      : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
                   }`}
                 >
                   {tier === 'ALL' ? 'All' : tier}
@@ -103,8 +103,8 @@ export function AssetFleetGrid({
       </div>
 
       {filteredAssets.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-200 dark:border-nocBorder p-8 text-center space-y-2">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+        <div className="rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 p-8 text-center space-y-2">
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
             No equipment matches your current filter or search term.
           </p>
           <button
@@ -113,7 +113,7 @@ export function AssetFleetGrid({
               setSearchQuery('');
               onSelectTier('ALL');
             }}
-            className="text-xs font-semibold text-royalBlue dark:text-blue-400 hover:underline cursor-pointer"
+            className="text-xs font-medium text-[#2B4C7E] dark:text-[#7BA6E0] hover:underline cursor-pointer"
           >
             Reset Filters
           </button>
@@ -126,35 +126,35 @@ export function AssetFleetGrid({
             const isUnderMaint = asset.status === 'Under Maintenance';
 
             const scoreColor = isCritical
-              ? 'text-roseRed dark:text-rose-400'
+              ? 'text-rose-700 dark:text-rose-400'
               : isWarning
-              ? 'text-amber-600 dark:text-amber-400'
+              ? 'text-amber-700 dark:text-amber-400'
               : asset.health_tier === 'Good'
-              ? 'text-royalBlue dark:text-blue-400'
-              : 'text-emerald-600 dark:text-emerald-400';
+              ? 'text-[#2B4C7E] dark:text-[#7BA6E0]'
+              : 'text-emerald-700 dark:text-emerald-400';
 
             const barColor = isCritical
-              ? 'bg-roseRed'
+              ? 'bg-rose-600'
               : isWarning
               ? 'bg-amber-500'
               : asset.health_tier === 'Good'
-              ? 'bg-royalBlue'
-              : 'bg-emerald-500';
+              ? 'bg-[#2B4C7E]'
+              : 'bg-emerald-600';
 
             return (
               <button
                 key={asset.asset_id}
                 type="button"
                 onClick={() => onInspectAsset(asset.asset_id)}
-                className="text-left rounded-xl border border-slate-200/80 dark:border-nocBorder bg-slate-50/50 dark:bg-nocCardElevated/40 hover:bg-white dark:hover:bg-nocCardElevated hover:border-royalBlue/50 dark:hover:border-blue-500/50 p-4 transition-all cursor-pointer flex flex-col justify-between gap-3"
+                className="text-left rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/40 hover:border-[#2B4C7E]/60 dark:hover:border-[#7BA6E0]/60 p-4 transition-colors cursor-pointer flex flex-col justify-between gap-3"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="font-display font-bold text-sm text-slateDark dark:text-white truncate">
+                      <h3 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100 truncate">
                         {asset.name}
                       </h3>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5 truncate">
                         {showBuildingLabel
                           ? `${BUILDING_SHORT_MAP[asset.facility_id] || asset.facility_id} · `
                           : ''}
@@ -168,14 +168,13 @@ export function AssetFleetGrid({
                       >
                         {asset.health_score}
                       </span>
-                      <span className="text-[11px] text-slate-400 dark:text-slate-500 font-mono">
+                      <span className="text-[11px] text-neutral-400 font-mono">
                         /100
                       </span>
                     </div>
                   </div>
 
-                  {/* Health bar */}
-                  <div className="mt-2.5 h-1.5 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden">
+                  <div className="mt-2.5 h-1.5 w-full rounded-full bg-neutral-100 dark:bg-neutral-800 overflow-hidden">
                     <div
                       style={{ width: `${Math.max(4, Math.min(100, asset.health_score))}%` }}
                       className={`h-full rounded-full ${barColor}`}
@@ -183,40 +182,38 @@ export function AssetFleetGrid({
                   </div>
                 </div>
 
-                {/* Live Telemetry Row */}
-                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/70 dark:border-nocBorder/70 text-[11px]">
+                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-neutral-100 dark:border-neutral-800 text-[11px]">
                   <div>
-                    <span className="text-slate-400 dark:text-slate-500 flex items-center gap-1">
+                    <span className="text-neutral-400 flex items-center gap-1">
                       <Activity className="w-3 h-3" />
                       Vib
                     </span>
-                    <span className="font-mono font-semibold text-slateDark dark:text-white tabular-nums">
+                    <span className="font-mono font-medium text-neutral-900 dark:text-neutral-100 tabular-nums">
                       {asset.vibration_mm_s.toFixed(2)} mm/s
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 dark:text-slate-500 flex items-center gap-1">
+                    <span className="text-neutral-400 flex items-center gap-1">
                       <Thermometer className="w-3 h-3" />
                       Temp
                     </span>
-                    <span className="font-mono font-semibold text-slateDark dark:text-white tabular-nums">
+                    <span className="font-mono font-medium text-neutral-900 dark:text-neutral-100 tabular-nums">
                       {asset.temp_c.toFixed(1)} °C
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 dark:text-slate-500 flex items-center gap-1">
+                    <span className="text-neutral-400 flex items-center gap-1">
                       <Gauge className="w-3 h-3" />
                       Pressure
                     </span>
-                    <span className="font-mono font-semibold text-slateDark dark:text-white tabular-nums">
+                    <span className="font-mono font-medium text-neutral-900 dark:text-neutral-100 tabular-nums">
                       {asset.pressure_psi > 0 ? `${asset.pressure_psi.toFixed(0)} PSI` : 'N/A'}
                     </span>
                   </div>
                 </div>
 
-                {/* Status Footer */}
                 <div className="flex items-center justify-between gap-2 text-[11px] pt-1">
-                  <span className={`inline-flex items-center gap-1 font-semibold ${scoreColor}`}>
+                  <span className={`inline-flex items-center gap-1 font-medium ${scoreColor}`}>
                     {isCritical || isWarning ? (
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                     ) : isUnderMaint ? (
@@ -230,7 +227,7 @@ export function AssetFleetGrid({
                     </span>
                   </span>
 
-                  <span className="font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                  <span className="font-mono text-neutral-500 dark:text-neutral-400 tabular-nums">
                     {asset.active_work_order_no
                       ? asset.active_work_order_no
                       : `RUL ${asset.predicted_failure_hours}h`}

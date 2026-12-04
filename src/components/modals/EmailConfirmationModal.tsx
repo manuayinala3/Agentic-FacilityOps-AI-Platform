@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useEnergyDashboard } from '../../context/EnergyDashboardContext';
+import { formatBuildingName } from '../navigation/milestoneViews';
 
 export function EmailConfirmationModal() {
   const {
@@ -106,7 +107,7 @@ export function EmailConfirmationModal() {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/55 dark:bg-black/75 backdrop-blur-xs"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-neutral-950/40 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label="Confirm Email Dispatch"
@@ -115,19 +116,19 @@ export function EmailConfirmationModal() {
 
       <form
         onSubmit={handleSubmit}
-        className="relative z-10 w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCard shadow-2xl flex flex-col"
+        className="relative z-10 w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141923] shadow-elevated flex flex-col"
       >
         {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-nocBorder flex items-start justify-between gap-3 sticky top-0 bg-white/95 dark:bg-nocCard/95 backdrop-blur-xs z-10">
+        <div className="px-6 py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-start justify-between gap-3 sticky top-0 bg-white/95 dark:bg-[#141923]/95 backdrop-blur-xs z-10">
           <div className="flex items-start gap-3">
-            <span className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-royalBlue dark:text-blue-400 flex items-center justify-center shrink-0">
+            <span className="w-9 h-9 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-[#2B4C7E] dark:text-[#7BA6E0] flex items-center justify-center shrink-0">
               <Mail className="w-4 h-4" />
             </span>
             <div>
-              <h2 className="font-display font-bold text-base text-slateDark dark:text-white">
+              <h2 className="font-display font-semibold text-base text-neutral-900 dark:text-neutral-100">
                 Confirm &amp; Preview Email
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
                 {pendingEmailDraft.facilityId} · {pendingEmailDraft.departmentType} · Review recipients and message before sending
               </p>
             </div>
@@ -138,7 +139,7 @@ export function EmailConfirmationModal() {
             onClick={cancelEmailConfirmation}
             disabled={sendingConfirmedEmail}
             aria-label="Cancel email confirmation"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slateDark dark:hover:text-white hover:bg-slate-100 dark:hover:bg-nocCardElevated cursor-pointer disabled:opacity-50"
+            className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer disabled:opacity-50 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -147,10 +148,10 @@ export function EmailConfirmationModal() {
         {/* Body */}
         <div className="p-6 space-y-4">
           {/* Sender & Gmail SMTP Connection Status */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-nocBorder text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-neutral-100 dark:border-neutral-800 text-xs">
             <div>
-              <span className="text-slate-500 dark:text-slate-400 mr-1.5">From:</span>
-              <span className="font-mono font-semibold text-slateDark dark:text-white">
+              <span className="text-neutral-500 dark:text-neutral-400 mr-1.5">From:</span>
+              <span className="font-mono font-semibold text-neutral-900 dark:text-neutral-100">
                 {senderEmail}
               </span>
             </div>
@@ -171,7 +172,7 @@ export function EmailConfirmationModal() {
 
           {/* Setup Guidance Banner when Secret is missing */}
           {!isSmtpReady && (
-            <div className="rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50/70 dark:bg-amber-950/30 p-3.5 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+            <div className="rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50/60 dark:bg-amber-950/25 p-3.5 text-xs text-amber-900 dark:text-amber-200 space-y-1">
               <p className="font-semibold">
                 Add your Google App Password to send real emails from {senderEmail}
               </p>
@@ -187,8 +188,8 @@ export function EmailConfirmationModal() {
           {/* Recipients Checklist from Manager Mails */}
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-xs font-bold text-slateDark dark:text-white flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5 text-royalBlue dark:text-blue-400" />
+              <label className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-[#2B4C7E] dark:text-[#7BA6E0]" />
                 <span>To Manager Mails ({selectedHeadIds.length} selected)</span>
               </label>
 
@@ -198,18 +199,18 @@ export function EmailConfirmationModal() {
                   cancelEmailConfirmation();
                   openDeptDirectory('directory');
                 }}
-                className="text-[11px] font-semibold text-royalBlue dark:text-blue-400 hover:underline cursor-pointer"
+                className="text-[11px] font-semibold text-[#2B4C7E] dark:text-[#7BA6E0] hover:underline cursor-pointer"
               >
                 + Add / Edit Manager Mails
               </button>
             </div>
 
             {orderedHeads.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 dark:border-nocBorder p-4 text-center text-xs text-slate-500 dark:text-slate-400">
+              <div className="rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 p-4 text-center text-xs text-neutral-500 dark:text-neutral-400">
                 No emails saved in Manager Mails yet. Click &ldquo;Add / Edit Manager Mails&rdquo; to add a recipient.
               </div>
             ) : (
-              <div className="max-h-40 overflow-y-auto rounded-xl border border-slate-200 dark:border-nocBorder divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="max-h-40 overflow-y-auto rounded-lg border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800">
                 {orderedHeads.map((head) => {
                   const checked = selectedHeadIds.includes(head.head_id);
                   const isExactMatch =
@@ -220,8 +221,8 @@ export function EmailConfirmationModal() {
                       key={head.head_id}
                       className={`flex items-center justify-between gap-3 px-3 py-2 text-xs cursor-pointer transition-colors ${
                         checked
-                          ? 'bg-blue-50/60 dark:bg-blue-950/30'
-                          : 'hover:bg-slate-50 dark:hover:bg-nocCardElevated/40'
+                          ? 'bg-[#2B4C7E]/5 dark:bg-[#2B4C7E]/15'
+                          : 'hover:bg-neutral-50 dark:hover:bg-neutral-900/40'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
@@ -229,22 +230,22 @@ export function EmailConfirmationModal() {
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleHead(head.head_id)}
-                          className="rounded border-slate-300 text-royalBlue shrink-0"
+                          className="rounded border-neutral-300 text-[#2B4C7E] shrink-0"
                         />
                         <div className="min-w-0">
-                          <div className="font-semibold text-slateDark dark:text-white truncate">
+                          <div className="font-semibold text-neutral-900 dark:text-neutral-100 truncate">
                             {head.head_name}{' '}
-                            <span className="font-normal text-slate-500 dark:text-slate-400">
+                            <span className="font-normal text-neutral-500 dark:text-neutral-400">
                               · {head.role_title}
                             </span>
                           </div>
-                          <div className="font-mono text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                          <div className="font-mono text-[11px] text-neutral-600 dark:text-neutral-300 truncate">
                             {head.email_address}
                           </div>
                         </div>
                       </div>
-                      <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
-                        {head.facility_id} · {head.department_type}
+                      <span className="text-[10px] font-mono text-neutral-500 dark:text-neutral-400 whitespace-nowrap shrink-0">
+                        {formatBuildingName(head.facility_id)} · {head.department_type}
                         {isExactMatch ? ' · Match' : ''}
                       </span>
                     </label>
@@ -258,7 +259,7 @@ export function EmailConfirmationModal() {
           <div>
             <label
               htmlFor="confirm-email-subject"
-              className="block text-xs font-bold text-slateDark dark:text-white mb-1"
+              className="block text-xs font-semibold text-neutral-900 dark:text-neutral-100 mb-1"
             >
               Subject
             </label>
@@ -268,7 +269,7 @@ export function EmailConfirmationModal() {
               required
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCardElevated px-3 py-2 text-xs text-slateDark dark:text-white focus:outline-none focus:ring-2 focus:ring-royalBlue"
+              className="w-full rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#1C2331] px-3 py-2 text-xs text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-[#2B4C7E] focus:ring-1 focus:ring-[#2B4C7E]"
             />
           </div>
 
@@ -276,7 +277,7 @@ export function EmailConfirmationModal() {
           <div>
             <label
               htmlFor="confirm-email-summary"
-              className="block text-xs font-bold text-slateDark dark:text-white mb-1"
+              className="block text-xs font-semibold text-neutral-900 dark:text-neutral-100 mb-1"
             >
               Email Message Summary
             </label>
@@ -286,7 +287,7 @@ export function EmailConfirmationModal() {
               required
               value={summaryText}
               onChange={(e) => setSummaryText(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCardElevated px-3 py-2 text-xs text-slateDark dark:text-white leading-relaxed focus:outline-none focus:ring-2 focus:ring-royalBlue"
+              className="w-full rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#1C2331] px-3 py-2 text-xs text-neutral-900 dark:text-neutral-100 leading-relaxed focus:outline-none focus:border-[#2B4C7E] focus:ring-1 focus:ring-[#2B4C7E]"
             />
           </div>
 
@@ -294,7 +295,7 @@ export function EmailConfirmationModal() {
           {(pendingEmailDraft.attachmentLabel ||
             (pendingEmailDraft.kpis && pendingEmailDraft.kpis.length > 0) ||
             pendingEmailDraft.maintenanceDetails) && (
-            <div className="rounded-xl border border-slate-200/80 dark:border-nocBorder bg-slate-50/70 dark:bg-nocCardElevated/40 p-3.5 space-y-2.5 text-xs">
+            <div className="rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 p-3.5 space-y-2.5 text-xs">
               {pendingEmailDraft.attachmentLabel && (
                 <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-medium">
                   <Paperclip className="w-3.5 h-3.5 shrink-0" />
@@ -306,10 +307,10 @@ export function EmailConfirmationModal() {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {pendingEmailDraft.kpis.slice(0, 4).map((k) => (
                     <div key={k.label} className="min-w-0">
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                      <div className="text-[10px] text-neutral-500 dark:text-neutral-400 truncate">
                         {k.label}
                       </div>
-                      <div className="font-mono font-semibold text-slateDark dark:text-white tabular-nums truncate">
+                      <div className="font-mono font-semibold text-neutral-900 dark:text-neutral-100 tabular-nums truncate">
                         {k.value}
                       </div>
                     </div>
@@ -318,7 +319,7 @@ export function EmailConfirmationModal() {
               )}
 
               {pendingEmailDraft.maintenanceDetails && (
-                <div className="pt-2 border-t border-slate-200/70 dark:border-nocBorder text-[11px] text-slate-600 dark:text-slate-300 flex flex-wrap gap-x-4 gap-y-1 font-mono tabular-nums">
+                <div className="pt-2 border-t border-neutral-200 dark:border-neutral-800 text-[11px] text-neutral-600 dark:text-neutral-300 flex flex-wrap gap-x-4 gap-y-1 font-mono tabular-nums">
                   <span>Asset: {pendingEmailDraft.maintenanceDetails.asset_id}</span>
                   <span>Ticket: {pendingEmailDraft.maintenanceDetails.work_order_no || 'Pending'}</span>
                   <span>Due: {pendingEmailDraft.maintenanceDetails.maintenance_date}</span>
@@ -330,19 +331,19 @@ export function EmailConfirmationModal() {
         </div>
 
         {/* Footer Actions */}
-        <div className="px-6 py-4 border-t border-slate-200 dark:border-nocBorder flex flex-wrap items-center justify-end gap-2.5 bg-slate-50/70 dark:bg-nocCardElevated/30">
+        <div className="px-6 py-4 border-t border-neutral-200 dark:border-neutral-800 flex flex-wrap items-center justify-end gap-2.5 bg-neutral-50/70 dark:bg-neutral-900/40">
           <button
             type="button"
             onClick={cancelEmailConfirmation}
             disabled={sendingConfirmedEmail}
-            className="px-4 py-2 rounded-lg border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCard hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+            className="px-4 py-2 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-semibold text-neutral-600 dark:text-neutral-300 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={sendingConfirmedEmail || selectedHeadIds.length === 0}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-royalBlue hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2B4C7E] hover:bg-[#223D66] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
           >
             {sendingConfirmedEmail ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />

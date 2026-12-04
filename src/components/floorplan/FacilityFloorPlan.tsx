@@ -475,17 +475,17 @@ export function FacilityFloorPlan({
   const currentScrubLabel = TELEMETRY_HOURS[scrubberIndex] || '2:30 PM';
 
   return (
-    <section className="bg-white dark:bg-nocCard rounded-2xl border border-slate-200/80 dark:border-nocBorder shadow-card p-5 transition-colors">
+    <section className="bg-white dark:bg-[#141923] rounded-xl border border-neutral-200 dark:border-neutral-800 p-5">
       {/* Header Controls */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 pb-4 border-b border-slate-100 dark:border-nocBorder">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 pb-4 border-b border-neutral-100 dark:border-neutral-800">
         <div>
           <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-royalBlue dark:text-blue-400 shrink-0" />
-            <h2 className="font-display font-bold text-base text-slateDark dark:text-white">
+            <Layers className="w-4 h-4 text-[#2B4C7E] dark:text-[#7BA6E0] shrink-0" />
+            <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
               Interactive Facility Floor Plan &amp; Zone Overlays
             </h2>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 tabular-nums">
             {scopeTitle} · {currentScrubLabel} ·{' '}
             {overlayMode === 'energy'
               ? 'Live Spatial kW & Thermal Load Heatmap'
@@ -494,20 +494,19 @@ export function FacilityFloorPlan({
         </div>
 
         {/* Right Controls: Overlay Switcher + Scope Switcher */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Overlay Mode Toggle */}
+        <div className="flex flex-wrap items-center gap-2">
           <div
             role="group"
             aria-label="Floor plan overlay mode"
-            className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-nocCardElevated border border-slate-200/80 dark:border-nocBorder"
+            className="inline-flex items-center p-0.5 rounded-lg bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800"
           >
             <button
               type="button"
               onClick={() => setOverlayMode('energy')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 overlayMode === 'energy'
-                  ? 'bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slateDark dark:hover:text-white'
+                  ? 'bg-white dark:bg-[#1C2331] text-neutral-900 dark:text-neutral-100 border border-neutral-200 dark:border-neutral-700'
+                  : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
               }`}
             >
               <Flame className="w-3.5 h-3.5" />
@@ -516,10 +515,10 @@ export function FacilityFloorPlan({
             <button
               type="button"
               onClick={() => setOverlayMode('maintenance')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 overlayMode === 'maintenance'
-                  ? 'bg-white dark:bg-nocCard text-royalBlue dark:text-blue-400 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slateDark dark:hover:text-white'
+                  ? 'bg-white dark:bg-[#1C2331] text-neutral-900 dark:text-neutral-100 border border-neutral-200 dark:border-neutral-700'
+                  : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
               }`}
             >
               <Wrench className="w-3.5 h-3.5" />
@@ -527,11 +526,10 @@ export function FacilityFloorPlan({
             </button>
           </div>
 
-          {/* Building Quick Tabs */}
           <div
             role="group"
             aria-label="Floor plan building filter"
-            className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-nocCardElevated border border-slate-200/80 dark:border-nocBorder"
+            className="inline-flex items-center p-0.5 rounded-lg bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800"
           >
             <button
               type="button"
@@ -539,10 +537,10 @@ export function FacilityFloorPlan({
                 setLocalScope('ALL');
                 setFloorBand('ALL');
               }}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 localScope === 'ALL'
-                  ? 'bg-white dark:bg-nocCard text-slateDark dark:text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slateDark dark:hover:text-white'
+                  ? 'bg-white dark:bg-[#1C2331] text-neutral-900 dark:text-neutral-100 border border-neutral-200 dark:border-neutral-700'
+                  : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
               }`}
             >
               Campus
@@ -555,10 +553,10 @@ export function FacilityFloorPlan({
                   setLocalScope(b.id);
                   setFloorBand('ALL');
                 }}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   localScope === b.id
-                    ? 'bg-white dark:bg-nocCard text-slateDark dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slateDark dark:hover:text-white'
+                    ? 'bg-white dark:bg-[#1C2331] text-neutral-900 dark:text-neutral-100 border border-neutral-200 dark:border-neutral-700'
+                    : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
                 }`}
               >
                 {b.shortName}
@@ -568,7 +566,7 @@ export function FacilityFloorPlan({
         </div>
       </div>
 
-      {/* Floor Level Filter Strip (shown when inspecting a specific building) */}
+      {/* Floor Level Filter Strip */}
       {localScope !== 'ALL' && (
         <div className="flex flex-wrap items-center justify-between gap-2 pt-3 pb-1">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -577,10 +575,10 @@ export function FacilityFloorPlan({
                 key={band}
                 type="button"
                 onClick={() => setFloorBand(band)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+                className={`px-2.5 py-1 rounded-md text-[11px] font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
                   floorBand === band
-                    ? 'border-royalBlue bg-blue-50/80 dark:bg-blue-950/50 text-royalBlue dark:text-blue-400'
-                    : 'border-slate-200 dark:border-nocBorder bg-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-nocCardElevated'
+                    ? 'border-[#2B4C7E] bg-[#2B4C7E]/10 text-[#2B4C7E] dark:text-[#7BA6E0]'
+                    : 'border-neutral-200 dark:border-neutral-800 bg-transparent text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-900'
                 }`}
               >
                 {band === 'ALL' ? 'All Levels (Master Blueprint)' : band}
@@ -588,17 +586,16 @@ export function FacilityFloorPlan({
             ))}
           </div>
 
-          <span className="font-mono text-[11px] text-slate-400 tabular-nums">
-            Click any architectural zone or equipment pin to inspect
+          <span className="font-mono text-[11px] text-neutral-400 tabular-nums">
+            Click any zone or equipment pin to inspect
           </span>
         </div>
       )}
 
-      {/* Main Split View: Architectural SVG Canvas (8 cols) + Live Zone Inspector (4 cols) */}
+      {/* Main Split View */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mt-3 items-stretch">
-        {/* SVG Floor Plan Canvas */}
         <div className="lg:col-span-8 flex flex-col">
-          <div className="relative flex-1 rounded-xl border border-slate-200 dark:border-nocBorder bg-slate-50/70 dark:bg-[#0B1220] overflow-hidden">
+          <div className="relative flex-1 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-[#0D121C] overflow-hidden">
             <svg
               viewBox="0 0 840 420"
               className="w-full h-auto block select-none"
@@ -1125,32 +1122,18 @@ export function FacilityFloorPlan({
                                     }}
                                     className="cursor-pointer"
                                   >
-                                    {/* Critical Pulsing Halo */}
+                                    {/* Critical Alert Ring */}
                                     {asset.health_tier === 'Critical' && (
                                       <circle
                                         cx="0"
                                         cy="0"
-                                        r="16"
+                                        r="15"
                                         fill="none"
-                                        stroke="#E11D48"
+                                        stroke="#BE123C"
                                         strokeWidth="1.5"
-                                        opacity="0.65"
-                                      >
-                                        <animate
-                                          attributeName="r"
-                                          from="11"
-                                          to="21"
-                                          dur="1.6s"
-                                          repeatCount="indefinite"
-                                        />
-                                        <animate
-                                          attributeName="opacity"
-                                          from="0.75"
-                                          to="0"
-                                          dur="1.6s"
-                                          repeatCount="indefinite"
-                                        />
-                                      </circle>
+                                        strokeDasharray="3 2"
+                                        opacity="0.8"
+                                      />
                                     )}
 
                                     {/* Selected Pin Ring */}
@@ -1263,7 +1246,7 @@ export function FacilityFloorPlan({
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-roseRed" />
-                  Critical (&lt;50 · Pulsing)
+                  Critical (&lt;50)
                 </span>
               </div>
             )}
@@ -1275,15 +1258,14 @@ export function FacilityFloorPlan({
         </div>
 
         {/* Right-Hand Adjacent Zone & Asset Inspector Panel */}
-        <div className="lg:col-span-4 rounded-xl border border-slate-200/90 dark:border-nocBorder bg-slate-50/70 dark:bg-nocCardElevated/40 p-4 flex flex-col justify-between gap-4">
+        <div className="lg:col-span-4 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/50 p-4 flex flex-col justify-between gap-4">
           {inspectedZoneState && (
             <>
               <div className="space-y-4">
-                {/* Zone Header */}
-                <div className="pb-3 border-b border-slate-200/80 dark:border-nocBorder">
-                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                <div className="pb-3 border-b border-neutral-200 dark:border-neutral-800">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
                     <span className="inline-flex items-center gap-1">
-                      <Building2 className="w-3.5 h-3.5 text-royalBlue dark:text-blue-400" />
+                      <Building2 className="w-3.5 h-3.5 text-[#2B4C7E] dark:text-[#7BA6E0]" />
                       {BUILDING_PROFILES[inspectedZoneState.zone.facilityId].shortName} ·{' '}
                       {inspectedZoneState.zone.floorBand}
                     </span>
@@ -1291,7 +1273,7 @@ export function FacilityFloorPlan({
                       {inspectedZoneState.zone.areaSqFt.toLocaleString('en-IN')} sq ft
                     </span>
                   </div>
-                  <h3 className="font-display font-bold text-sm text-slateDark dark:text-white mt-1 leading-snug">
+                  <h3 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100 mt-1 leading-snug">
                     {inspectedZoneState.zone.name}
                   </h3>
                 </div>
@@ -1445,12 +1427,12 @@ export function FacilityFloorPlan({
               </div>
 
               {/* Bottom Inspector Action Buttons */}
-              <div className="pt-3 border-t border-slate-200/80 dark:border-nocBorder flex flex-wrap gap-2">
+              <div className="pt-3 border-t border-neutral-200 dark:border-neutral-800 flex flex-wrap gap-2">
                 {overlayMode === 'energy' ? (
                   <button
                     type="button"
                     onClick={() => handleZoneRoomDrillDown(inspectedZoneState)}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-royalBlue hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#2B4C7E] hover:bg-[#223D66] text-white text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Zap className="w-3.5 h-3.5" />
                     <span>Inspect Zone Cooling</span>
@@ -1466,7 +1448,7 @@ export function FacilityFloorPlan({
                       if (targetAsset) handleOpenAssetModal(targetAsset.asset_id);
                     }}
                     disabled={inspectedZoneState.zoneAssets.length === 0}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-royalBlue hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#2B4C7E] hover:bg-[#223D66] text-white text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                   >
                     <Wrench className="w-3.5 h-3.5" />
                     <span>Inspect Asset Diagnostics</span>
@@ -1482,9 +1464,9 @@ export function FacilityFloorPlan({
                         : `Summarize maintenance health for ${inspectedZoneState.zone.name} (${BUILDING_PROFILES[inspectedZoneState.zone.facilityId].shortName}): worst tier ${inspectedZoneState.worstTier} (${inspectedZoneState.minHealthScore}/100) across ${inspectedZoneState.zoneAssets.map((a) => a.asset_id).join(', ')}.`;
                     void askFacilityAnalyst(summary, true);
                   }}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-nocBorder bg-white dark:bg-nocCard hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-purple-700 dark:text-purple-400 transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-800 dark:text-neutral-200 transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  <Bot className="w-3.5 h-3.5" />
+                  <Bot className="w-3.5 h-3.5 text-neutral-500" />
                   <span>Ask AI</span>
                 </button>
               </div>

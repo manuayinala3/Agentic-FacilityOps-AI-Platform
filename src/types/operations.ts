@@ -11,11 +11,12 @@ export type ReportType =
   | 'ENERGY_SUSTAINABILITY'
   | 'PREDICTIVE_MAINTENANCE'
   | 'SECURITY_OCCUPANCY'
-  | 'EXECUTIVE_COST_ROI';
+  | 'EXECUTIVE_COST_ROI'
+  | 'FACILITY_INTELLIGENCE';
 
 export type DateRangePreset = '24H' | '7D' | '30D' | 'Custom';
 
-export type ReportDocumentFormat = 'pdf' | 'docx' | 'md' | 'csv';
+export type ReportDocumentFormat = 'pdf' | 'docx' | 'md' | 'csv' | 'json';
 
 export interface TelemetryZoneOption {
   id: string;
@@ -139,6 +140,7 @@ export interface CompiledReportData {
     headers: string[];
     rows: string[][];
   };
+  crossAgentHighlights?: Record<string, unknown>;
 }
 
 export interface MaintenanceAlertItem {

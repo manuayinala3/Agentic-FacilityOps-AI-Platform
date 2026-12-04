@@ -30,8 +30,8 @@ export function AssetHealthDistribution({
       range: '90–100',
       count: distribution.excellent_count,
       pct: distribution.excellent_pct,
-      barClass: 'bg-emerald-500',
-      textClass: 'text-emerald-600 dark:text-emerald-400',
+      barClass: 'bg-emerald-600',
+      textClass: 'text-emerald-700 dark:text-emerald-400',
       icon: ShieldCheck,
     },
     {
@@ -40,8 +40,8 @@ export function AssetHealthDistribution({
       range: '75–89',
       count: distribution.good_count,
       pct: distribution.good_pct,
-      barClass: 'bg-royalBlue',
-      textClass: 'text-royalBlue dark:text-blue-400',
+      barClass: 'bg-[#2B4C7E]',
+      textClass: 'text-[#2B4C7E] dark:text-[#7BA6E0]',
       icon: CheckCircle2,
     },
     {
@@ -51,7 +51,7 @@ export function AssetHealthDistribution({
       count: distribution.warning_count,
       pct: distribution.warning_pct,
       barClass: 'bg-amber-500',
-      textClass: 'text-amber-600 dark:text-amber-400',
+      textClass: 'text-amber-700 dark:text-amber-400',
       icon: TriangleAlert,
     },
     {
@@ -60,38 +60,37 @@ export function AssetHealthDistribution({
       range: '< 50',
       count: distribution.critical_count,
       pct: distribution.critical_pct,
-      barClass: 'bg-roseRed',
-      textClass: 'text-roseRed dark:text-rose-400',
+      barClass: 'bg-rose-600',
+      textClass: 'text-rose-700 dark:text-rose-400',
       icon: ShieldAlert,
     },
   ];
 
   return (
-    <section className="bg-white dark:bg-nocCard rounded-2xl border border-slate-200/80 dark:border-nocBorder shadow-card p-5 transition-colors flex flex-col justify-between">
+    <section className="bg-white dark:bg-[#141923] rounded-xl border border-neutral-200 dark:border-neutral-800 p-5 flex flex-col justify-between h-full">
       <div>
         <div className="flex items-center justify-between gap-2 mb-3">
           <div>
-            <h2 className="font-display font-bold text-base text-slateDark dark:text-white">
+            <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
               Fleet Health Tier Distribution
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Click any tier below to filter the asset fleet grid ({totalAssets} units)
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+              Click any tier below to filter the asset fleet ({totalAssets} units)
             </p>
           </div>
           {selectedTier !== 'ALL' && (
             <button
               type="button"
               onClick={() => onSelectTier('ALL')}
-              className="text-xs font-semibold text-royalBlue dark:text-blue-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+              className="text-xs font-medium text-[#2B4C7E] dark:text-[#7BA6E0] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
             >
               Show All
             </button>
           )}
         </div>
 
-        {/* Stacked Distribution Bar */}
         <div
-          className="h-3.5 w-full rounded-full bg-slate-100 dark:bg-nocCardElevated overflow-hidden flex my-4"
+          className="h-2.5 w-full rounded-full bg-neutral-100 dark:bg-neutral-800 overflow-hidden flex my-4"
           role="img"
           aria-label="Asset health tier breakdown bar"
         >
@@ -105,7 +104,7 @@ export function AssetHealthDistribution({
                   onSelectTier(selectedTier === item.tier ? 'ALL' : item.tier)
                 }
                 style={{ width: `${item.pct}%` }}
-                className={`${item.barClass} h-full transition-opacity hover:opacity-85 cursor-pointer border-r border-white/40 dark:border-nocCard/50 last:border-r-0`}
+                className={`${item.barClass} h-full transition-opacity hover:opacity-85 cursor-pointer border-r border-white/60 dark:border-[#141923] last:border-r-0`}
               />
             ) : null
           )}
@@ -121,26 +120,26 @@ export function AssetHealthDistribution({
               key={item.tier}
               type="button"
               onClick={() => onSelectTier(isSelected ? 'ALL' : item.tier)}
-              className={`text-left rounded-xl border p-3 transition-all cursor-pointer ${
+              className={`text-left rounded-lg border p-3 transition-colors cursor-pointer ${
                 isSelected
-                  ? 'border-royalBlue bg-blue-50/60 dark:bg-blue-950/30 dark:border-blue-500'
-                  : 'border-slate-200/80 dark:border-nocBorder bg-slate-50/70 dark:bg-nocCardElevated/50 hover:bg-slate-100/80 dark:hover:bg-nocCardElevated'
+                  ? 'border-[#2B4C7E] bg-[#2B4C7E]/[0.04] dark:bg-[#2B4C7E]/15'
+                  : 'border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 hover:border-neutral-300 dark:hover:border-neutral-700'
               }`}
             >
               <div className="flex items-center justify-between gap-1">
-                <span className={`inline-flex items-center gap-1.5 text-xs font-bold ${item.textClass}`}>
+                <span className={`inline-flex items-center gap-1 text-xs font-medium ${item.textClass}`}>
                   <Icon className="w-3.5 h-3.5 shrink-0" />
                   <span>{item.label}</span>
                 </span>
-                <span className="font-mono text-[10px] text-slate-400 dark:text-slate-500">
+                <span className="font-mono text-[10px] text-neutral-400">
                   {item.range}
                 </span>
               </div>
               <div className="mt-2 flex items-baseline justify-between">
-                <span className="font-display font-bold text-lg text-slateDark dark:text-white tabular-nums">
+                <span className="font-display font-bold text-lg text-neutral-900 dark:text-neutral-100 tabular-nums">
                   {item.count}
                 </span>
-                <span className="font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                <span className="font-mono text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">
                   {item.pct}%
                 </span>
               </div>
