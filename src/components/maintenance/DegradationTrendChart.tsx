@@ -118,7 +118,7 @@ export function DegradationTrendChart({
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
         <div>
           <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-            14-Day Asset Degradation Trend
+            14-Day Machine Wear History
           </h2>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
             {activeAsset
@@ -126,14 +126,14 @@ export function DegradationTrendChart({
                   showBuildingLabel
                     ? `${BUILDING_SHORT_MAP[activeAsset.facility_id] || activeAsset.facility_id} · `
                     : ''
-                }${activeAsset.name} · ${activeAsset.location} · Current Health ${activeAsset.health_score}/100`
-              : 'Select an asset to view sensor progression'}
+                }${activeAsset.name} · ${activeAsset.location} · Health ${activeAsset.health_score}/100`
+              : 'Pick a machine to see its 14-day sensor history'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <select
-            aria-label="Select asset for degradation trend"
+            aria-label="Select machine for wear history"
             value={activeAsset?.asset_id || ''}
             onChange={(e) => onSelectAssetId(e.target.value)}
             className="rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-2.5 py-1.5 text-xs font-medium text-neutral-900 dark:text-neutral-100 max-w-[260px]"
@@ -159,7 +159,7 @@ export function DegradationTrendChart({
               }`}
             >
               <Activity className="w-3.5 h-3.5" />
-              <span>Vibration</span>
+              <span>Shaking</span>
             </button>
             <button
               type="button"
@@ -171,7 +171,7 @@ export function DegradationTrendChart({
               }`}
             >
               <Thermometer className="w-3.5 h-3.5" />
-              <span>Thermal</span>
+              <span>Heat</span>
             </button>
           </div>
 
@@ -181,7 +181,7 @@ export function DegradationTrendChart({
               onClick={() => onInspectAsset(activeAsset.asset_id)}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-[#2B4C7E] dark:text-[#7BA6E0] cursor-pointer whitespace-nowrap shrink-0"
             >
-              <span>Inspect</span>
+              <span>Check</span>
               <ExternalLink className="w-3 h-3" />
             </button>
           )}
@@ -190,11 +190,11 @@ export function DegradationTrendChart({
 
       {loading ? (
         <div className="h-[240px] rounded-lg bg-neutral-50 dark:bg-neutral-900/40 flex items-center justify-center text-xs text-neutral-500 dark:text-neutral-400">
-          Loading 14-day telemetry stream...
+          Loading 14-day sensor readings...
         </div>
       ) : chartPoints.length === 0 ? (
         <div className="h-[240px] rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 flex items-center justify-center text-xs text-neutral-500 dark:text-neutral-400">
-          No telemetry readings available for this asset.
+          No sensor readings available for this machine.
         </div>
       ) : (
         <div className="relative">
@@ -262,7 +262,7 @@ export function DegradationTrendChart({
                   textAnchor="end"
                   className="fill-amber-700 dark:fill-amber-400 text-[10px] font-mono font-medium"
                 >
-                  ISO Warning (2.8 mm/s)
+                  Watch Limit (2.8 mm/s)
                 </text>
 
                 <line
@@ -280,7 +280,7 @@ export function DegradationTrendChart({
                   textAnchor="end"
                   className="fill-rose-700 dark:fill-rose-400 text-[10px] font-mono font-medium"
                 >
-                  ISO Critical (4.5 mm/s)
+                  Danger Limit (4.5 mm/s)
                 </text>
               </>
             )}
@@ -373,12 +373,12 @@ export function DegradationTrendChart({
                 {hoveredPoint.timestamp.slice(0, 16).replace('T', ' ')}
               </span>
               <span className="text-neutral-900 dark:text-neutral-100 font-semibold tabular-nums">
-                Vib: {hoveredPoint.vibration_mm_s.toFixed(2)} mm/s · Temp:{' '}
-                {hoveredPoint.temp_c.toFixed(1)} °C · PSI: {hoveredPoint.pressure_psi.toFixed(1)}
+                Shaking: {hoveredPoint.vibration_mm_s.toFixed(2)} mm/s · Temp:{' '}
+                {hoveredPoint.temp_c.toFixed(1)} °C · Pressure: {hoveredPoint.pressure_psi.toFixed(1)} PSI
               </span>
               {hoveredPoint.is_anomaly === 1 && (
                 <span className="text-rose-700 dark:text-rose-400 font-semibold">
-                  Anomaly: {hoveredPoint.anomaly_type || 'ISO Threshold Exceeded'}
+                  Alert: {hoveredPoint.anomaly_type || 'Above Safe Limit'}
                 </span>
               )}
             </div>

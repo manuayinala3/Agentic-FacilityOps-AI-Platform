@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import {
   AiAnalystTurn,
+  AiAnswerMode,
   AiOptimizationSuggestion,
   LangGraphTraceStep,
   TelemetrySnapshotPayload,
@@ -265,12 +266,16 @@ interface EnergyDashboardContextValue {
   dismissRec1: () => void;
   toast: { text: string; isError: boolean; visible: boolean } | null;
   showToast: (text: string, isError?: boolean) => void;
-  // AI Helper
+  // Unified Cross-Module AI Assistant
   aiDrawerOpen: boolean;
   setAiDrawerOpen: (open: boolean) => void;
   aiTurns: AiAnalystTurn[];
   isAnalyzingAi: boolean;
-  askFacilityAnalyst: (question: string, openDrawer?: boolean) => Promise<void>;
+  askFacilityAnalyst: (
+    question: string,
+    openDrawer?: boolean,
+    modeOverride?: AiAnswerMode
+  ) => Promise<void>;
   clearAiTurns: () => void;
   // Energy Manager Emails, Reports & Notification Logs
   facilities: FacilityRecord[];
@@ -406,15 +411,9 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
   );
 
   const [aiDrawerOpen, setAiDrawerOpen] = useState<boolean>(false);
-  const [aiTurnsByMode, setAiTurnsByMode] = useState<{
-    M1: AiAnalystTurn[];
-    M2: AiAnalystTurn[];
-    M3: AiAnalystTurn[];
-    M4: AiAnalystTurn[];
-  }>({ M1: [], M2: [], M3: [], M4: [] });
-  const aiTurnsByModeRef = useRef(aiTurnsByMode);
-  aiTurnsByModeRef.current = aiTurnsByMode;
-  const aiTurns = aiTurnsByMode[activeMilestone];
+  const [aiTurns, setAiTurns] = useState<AiAnalystTurn[]>([]);
+  const aiTurnsRef = useRef<AiAnalystTurn[]>(aiTurns);
+  aiTurnsRef.current = aiTurns;
   const [isAnalyzingAi, setIsAnalyzingAi] = useState<boolean>(false);
 
   const [facilities, setFacilities] = useState<FacilityRecord[]>([]);
@@ -849,7 +848,7 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
     (scope: MaintenanceBuildingScope) => {
       setMaintenanceBuildingIdState(scope);
       if (scope === 'ALL') {
-        showToast('Switched Predictive Maintenance to All Buildings (Campus Portfolio)');
+        showToast('Showing Machine Repairs for All Buildings');
       } else {
         setActiveBuildingIdState(scope);
         const profile = BUILDING_PROFILES[scope];
@@ -863,7 +862,7 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
     (scope: MaintenanceBuildingScope) => {
       setOccupancyBuildingIdState(scope);
       if (scope === 'ALL') {
-        showToast('Switched Occupancy & Security to All Buildings (Campus Portfolio)');
+        showToast('Showing Rooms & Safety for All Buildings');
       } else {
         setActiveBuildingIdState(scope);
         const profile = BUILDING_PROFILES[scope];
@@ -877,7 +876,7 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
     (scope: MaintenanceBuildingScope) => {
       setCostBuildingIdState(scope);
       if (scope === 'ALL') {
-        showToast('Switched Cost & Executive View to All Buildings (Campus Portfolio)');
+        showToast('Showing Cost & Budget for All Buildings');
       } else {
         setActiveBuildingIdState(scope);
         const profile = BUILDING_PROFILES[scope];
@@ -924,7 +923,7 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
     }) => {
       if (!pendingEmailDraft || sendingConfirmedEmail) return;
       if (overrides.recipientHeadIds.length === 0) {
-        showToast('Select at least one Manager Mails recipient.', true);
+        showToast('Please select at least one Team Contacts recipient.', true);
         return;
       }
 
@@ -1076,9 +1075,9 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
     (m: TelemetryMetric) => {
       setTelemetryMetricState(m);
       const labels: Record<TelemetryMetric, string> = {
-        electricity: 'Electricity Usage',
+        electricity: 'Power Used',
         forecast: 'Expected Power',
-        carbon: 'Carbon Pollution',
+        carbon: 'Carbon Saved',
       };
       showToast(`Showing ${labels[m]} chart`);
     },
@@ -1198,28 +1197,17 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
   }, [showToast]);
 
   const clearAiTurns = useCallback(() => {
-    setAiTurnsByMode((prev) => ({ ...prev, [activeMilestone]: [] }));
-  }, [activeMilestone]);
+    setAiTurns([]);
+  }, []);
 
   const askFacilityAnalyst = useCallback(
-    async (question: string, openDrawer = false) => {
+    async (question: string, openDrawer = false, modeOverride?: AiAnswerMode) => {
       const trimmed = question.trim();
       if (!trimmed || isAnalyzingAi) return;
       if (openDrawer) setAiDrawerOpen(true);
 
-      const targetMode = activeMilestone;
-      const targetScope =
-        targetMode === 'M2'
-          ? maintenanceBuildingId
-          : targetMode === 'M3'
-          ? occupancyBuildingId
-          : targetMode === 'M4'
-          ? costBuildingId
-          : activeBuildingId;
-      const scopeProfile =
-        targetScope === 'ALL'
-          ? BUILDING_PROFILES['FAC-001']
-          : BUILDING_PROFILES[targetScope];
+      const effectiveAnswerMode: AiAnswerMode = modeOverride ?? 'quick';
+      const targetScope: MaintenanceBuildingScope = 'ALL';
 
       const nowStr = new Date().toTimeString().slice(0, 8);
       const userTurn: AiAnalystTurn = {
@@ -1227,22 +1215,64 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
         role: 'user',
         content: trimmed,
         timestamp: nowStr,
+        answerMode: effectiveAnswerMode,
       };
-      const historyPayload = aiTurnsByModeRef.current[targetMode]
-        .slice(-4)
-        .map((t) => ({
-          role: t.role,
-          content: t.content,
-        }));
-
-      setAiTurnsByMode((prev) => ({
-        ...prev,
-        [targetMode]: [...prev[targetMode], userTurn],
+      const historyPayload = aiTurnsRef.current.slice(-4).map((t) => ({
+        role: t.role,
+        content: t.content,
       }));
+
+      setAiTurns((prev) => [...prev, userTurn]);
       setIsAnalyzingAi(true);
 
-      const liveSpikeKw = actualElectricity[8];
-      const currentScrubbedKw = actualElectricity[scrubberIndex];
+      const allBuildingIds: BuildingId[] = ['FAC-001', 'FAC-002', 'FAC-003'];
+      const snapshotSites = allBuildingIds.map((bId) => {
+        const profile = BUILDING_PROFILES[bId];
+        const livePowerKw =
+          bId === activeBuildingId
+            ? actualElectricity[scrubberIndex]
+            : profile.baseSeries[scrubberIndex] ?? profile.baseSeries[8];
+        const basePowerKw =
+          bId === activeBuildingId
+            ? forecastElectricity[scrubberIndex]
+            : profile.forecastSeries[scrubberIndex] ?? profile.forecastSeries[8];
+        const hasFault = bId === 'FAC-001' && !anomalyResolved;
+
+        return {
+          id: bId,
+          name: profile.label,
+          shortCode: profile.shortName.toUpperCase(),
+          occupancyPct: bId === 'FAC-001' ? 82 : bId === 'FAC-002' ? 68 : 61,
+          livePowerKw,
+          basePowerKw,
+          waterReclaimPct: 0,
+          outsideTempC: 24.0,
+          state: (hasFault ? 'Fault Detected' : 'Autonomous Nominal') as
+            | 'Fault Detected'
+            | 'Autonomous Nominal',
+          setpoints: {
+            chilledWaterTempC: hvacSetpoint,
+            staticDuctPressurePa: hasFault ? 445 : 375,
+            economizerDamperPct: lightingToggles.daylight ? 72 : 45,
+            peakThrottleActive: rec1Status === 'applied',
+          },
+          chillers: [
+            {
+              name: `${profile.shortName} Main Cooling Unit`,
+              tag: 'CHW-01',
+              loadPct: 74,
+              powerKw: Math.round(livePowerKw * 0.45),
+              cop: 4.1,
+              status: 'Running',
+            },
+          ],
+        };
+      });
+
+      const primarySite =
+        targetScope === 'ALL' ? snapshotSites[0] : snapshotSites.find((s) => s.id === targetScope) || snapshotSites[0];
+      const primaryProfile =
+        targetScope === 'ALL' ? BUILDING_PROFILES['FAC-001'] : BUILDING_PROFILES[targetScope];
 
       const hvacKwh = Math.round(liveElectricityKwh * (activeBuildingMeta.hvacPct / 100));
       const lightingKwh = Math.round(
@@ -1250,71 +1280,36 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
       );
 
       const snapshot: TelemetrySnapshotPayload = {
-        mode: targetMode,
+        answerMode: effectiveAnswerMode,
         facilityScope: targetScope,
-        activeZone: targetMode === 'M1' ? activeZone : undefined,
         activeSiteId: targetScope,
         timestamp: `${TELEMETRY_HOURS[scrubberIndex]} (${nowStr})`,
-        sites: [
-          {
-            id: targetScope,
-            name:
-              targetScope === 'ALL'
-                ? 'All Buildings (Building A, B & C)'
-                : `${scopeProfile.label} (${targetScope})`,
-            shortCode:
-              targetScope === 'ALL' ? 'ALL' : scopeProfile.shortName.toUpperCase(),
-            occupancyPct: 82,
-            livePowerKw: currentScrubbedKw,
-            basePowerKw: forecastElectricity[scrubberIndex],
-            waterReclaimPct: 0,
-            outsideTempC: 24.0,
-            state:
-              targetScope === 'FAC-001' && !anomalyResolved
-                ? 'Fault Detected'
-                : 'Autonomous Nominal',
-            setpoints: {
-              chilledWaterTempC: hvacSetpoint,
-              staticDuctPressurePa:
-                targetScope === 'FAC-001' && !anomalyResolved ? 445 : 375,
-              economizerDamperPct: lightingToggles.daylight ? 72 : 45,
-              peakThrottleActive: rec1Status === 'applied',
-            },
-            chillers: [
-              {
-                name: `${scopeProfile.shortName} Main Cooling Unit`,
-                tag: 'CHW-01',
-                loadPct: 74,
-                powerKw: Math.round(currentScrubbedKw * 0.45),
-                cop: 4.1,
-                status: 'Running',
-              },
-            ],
-          },
-        ],
+        sites: snapshotSites,
         sensors: [
           {
             register:
-              targetScope === 'FAC-001' ? 'ALT-1042 / VAV-B-04' : `${targetScope}-MAIN`,
-            siteId: targetScope,
-            name: `${scopeProfile.shortName} Live Meter (${TELEMETRY_HOURS[scrubberIndex]} = ${currentScrubbedKw} kW)`,
+              primarySite.id === 'FAC-001'
+                ? 'Zone B Cooling (VAV-B-04)'
+                : `${primaryProfile.shortName} Main Meter`,
+            siteId: primarySite.id,
+            name: `${primaryProfile.shortName} Live Meter (${TELEMETRY_HOURS[scrubberIndex]} = ${primarySite.livePowerKw} kW)`,
             subsystem: 'Electricity',
-            value: targetScope === 'FAC-001' ? liveSpikeKw : currentScrubbedKw,
+            value: primarySite.id === 'FAC-001' ? BUILDING_PROFILES['FAC-001'].baseSeries[8] : primarySite.livePowerKw,
             unit: 'kW',
-            deltaPct: targetScope === 'FAC-001' && !anomalyResolved ? 18.0 : 0,
+            deltaPct: primarySite.id === 'FAC-001' && !anomalyResolved ? 18.0 : 0,
             state:
-              targetScope === 'FAC-001' && !anomalyResolved
+              primarySite.id === 'FAC-001' && !anomalyResolved
                 ? 'Fault Detected'
                 : 'Autonomous Nominal',
             diagnosticNote:
-              targetScope === 'FAC-001' && !anomalyResolved
-                ? 'Zone B cooling valve stuck open at 88% (452 kW vs 382 kW normal).'
-                : `${scopeProfile.label} is running smoothly around normal power levels.`,
+              primarySite.id === 'FAC-001' && !anomalyResolved
+                ? 'Zone B cooling valve is stuck 88% open (using 452 kW instead of 382 kW).'
+                : `${primaryProfile.label} is running smoothly around normal power levels.`,
           },
           {
-            register: 'SEU-HVAC',
-            siteId: targetScope,
-            name: `Cooling & Heating (${scopeProfile.hvacPct}% of ${liveElectricityKwh} kWh)`,
+            register: 'Cooling & AC',
+            siteId: primarySite.id,
+            name: `Cooling & Heating (${activeBuildingMeta.hvacPct}% of ${liveElectricityKwh} kWh)`,
             subsystem: 'HVAC',
             value: hvacKwh,
             unit: 'kWh',
@@ -1322,9 +1317,9 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
             state: 'Autonomous Nominal',
           },
           {
-            register: 'SEU-LIGHT',
-            siteId: targetScope,
-            name: `Lights (${scopeProfile.lightingPct}% of ${liveElectricityKwh} kWh)`,
+            register: 'Lights',
+            siteId: primarySite.id,
+            name: `Lights (${activeBuildingMeta.lightingPct}% of ${liveElectricityKwh} kWh)`,
             subsystem: 'Electricity',
             value: lightingKwh,
             unit: 'kWh',
@@ -1334,35 +1329,25 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
         ],
         pendingAgentTitles: [
           rec1Status === 'pending'
-            ? `REC-041 (${scopeProfile.shortName}): Lower cooling power by 12% between 2 PM–4 PM (Save ₹${scopeProfile.chillerSavingPerDay.toLocaleString('en-IN')}/day)`
+            ? `Tip (${primaryProfile.shortName}): Lower cooling power by 12% between 2 PM–4 PM (Save ₹${primaryProfile.chillerSavingPerDay.toLocaleString('en-IN')}/day)`
             : '',
-          targetScope === 'FAC-001' && !anomalyResolved
-            ? 'ALT-1042 (Building A): Zone B cooling jumped 18% above normal at 2:30 PM (452 kW)'
+          !anomalyResolved
+            ? 'Alert (Building A): Zone B cooling jumped 18% above normal at 2:30 PM (452 kW)'
             : '',
         ].filter(Boolean),
       };
 
       try {
-        const res =
-          targetMode === 'M4'
-            ? await fetch('/api/m4/analyze', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  question: trimmed,
-                  facility_id: targetScope,
-                  history: historyPayload,
-                }),
-              })
-            : await fetch('/api/agent/analyze', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  question: trimmed,
-                  history: historyPayload,
-                  snapshot,
-                }),
-              });
+        const res = await fetch('/api/agent/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            question: trimmed,
+            history: historyPayload,
+            snapshot,
+            answerMode: effectiveAnswerMode,
+          }),
+        });
         const data = (await res.json()) as {
           answer?: string;
           suggestions?: AiOptimizationSuggestion[];
@@ -1372,36 +1357,32 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
         if (!res.ok) {
           throw new Error(data.error || `Request failed with status ${res.status}`);
         }
-        setAiTurnsByMode((prev) => ({
+        setAiTurns((prev) => [
           ...prev,
-          [targetMode]: [
-            ...prev[targetMode],
-            {
-              id: `turn-a-${Date.now()}`,
-              role: 'assistant',
-              content: data.answer || 'Analysis completed.',
-              timestamp: new Date().toTimeString().slice(0, 8),
-              trace: data.trace || [],
-              suggestions: data.suggestions || [],
-            },
-          ],
-        }));
+          {
+            id: `turn-a-${Date.now()}`,
+            role: 'assistant',
+            content: data.answer || 'Analysis completed.',
+            timestamp: new Date().toTimeString().slice(0, 8),
+            answerMode: effectiveAnswerMode,
+            trace: data.trace || [],
+            suggestions: data.suggestions || [],
+          },
+        ]);
       } catch (err) {
         const msg =
           err instanceof Error ? err.message : 'Unable to reach AI building helper.';
-        setAiTurnsByMode((prev) => ({
+        setAiTurns((prev) => [
           ...prev,
-          [targetMode]: [
-            ...prev[targetMode],
-            {
-              id: `turn-e-${Date.now()}`,
-              role: 'assistant',
-              content: msg,
-              timestamp: new Date().toTimeString().slice(0, 8),
-              error: msg,
-            },
-          ],
-        }));
+          {
+            id: `turn-e-${Date.now()}`,
+            role: 'assistant',
+            content: msg,
+            timestamp: new Date().toTimeString().slice(0, 8),
+            answerMode: effectiveAnswerMode,
+            error: msg,
+          },
+        ]);
         showToast(msg, true);
       } finally {
         setIsAnalyzingAi(false);
@@ -1410,18 +1391,13 @@ export function EnergyDashboardProvider({ children }: { children: React.ReactNod
     [
       activeBuildingId,
       activeBuildingMeta,
-      activeMilestone,
-      activeZone,
       actualElectricity,
       anomalyResolved,
-      costBuildingId,
       forecastElectricity,
       hvacSetpoint,
       isAnalyzingAi,
       lightingToggles.daylight,
       liveElectricityKwh,
-      maintenanceBuildingId,
-      occupancyBuildingId,
       rec1Status,
       scrubberIndex,
       showToast,

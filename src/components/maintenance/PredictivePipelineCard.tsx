@@ -27,10 +27,10 @@ export function PredictivePipelineCard({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-            Predictive Engine &amp; ISO 10816 Scoring Pipeline
+            How Early Warning Checks Work
           </h2>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-            {metrics.iso_standard} · {metrics.samples_evaluated.toLocaleString('en-IN')} sensor samples evaluated
+            Machine Safety Check · {metrics.samples_evaluated.toLocaleString('en-IN')} sensor readings checked
           </p>
         </div>
 
@@ -42,7 +42,7 @@ export function PredictivePipelineCard({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-800 dark:text-neutral-200 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-neutral-500 ${isRefreshing ? 'animate-spin' : ''}`} />
-            <span>{isRefreshing ? 'Scoring...' : 'Refresh Health'}</span>
+            <span>{isRefreshing ? 'Checking...' : 'Check Health Now'}</span>
           </button>
 
           <button
@@ -52,7 +52,7 @@ export function PredictivePipelineCard({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-800 dark:text-neutral-200 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
           >
             <Database className={`w-3.5 h-3.5 text-neutral-500 ${isSimulating ? 'animate-pulse' : ''}`} />
-            <span>{isSimulating ? 'Simulating...' : 'Simulate 14-Day Data'}</span>
+            <span>{isSimulating ? 'Simulating...' : 'Test 14-Day Data'}</span>
           </button>
 
           <button
@@ -62,7 +62,7 @@ export function PredictivePipelineCard({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2B4C7E] hover:bg-[#223D66] text-white text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
           >
             <Sparkles className={`w-3.5 h-3.5 ${isRetraining ? 'animate-spin' : ''}`} />
-            <span>{isRetraining ? 'Retraining...' : 'Retrain Baseline'}</span>
+            <span>{isRetraining ? 'Updating...' : 'Update Normal Limits'}</span>
           </button>
         </div>
       </div>
@@ -72,10 +72,10 @@ export function PredictivePipelineCard({
         <div className="rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 p-3 flex items-center justify-between gap-2">
           <div>
             <p className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
-              1. IoT Sensor Stream
+              1. Live Machine Sensors
             </p>
             <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 mt-0.5">
-              Vibration · Thermal · PSI
+              Shaking · Heat · Pressure
             </p>
           </div>
           <ArrowRight className="w-4 h-4 text-neutral-400 hidden md:block shrink-0" />
@@ -84,11 +84,11 @@ export function PredictivePipelineCard({
         <div className="rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 p-3 flex items-center justify-between gap-2">
           <div>
             <p className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
-              2. ISO 10816 &amp; RUL Engine
+              2. Health &amp; Wear Check
             </p>
             <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 mt-0.5 flex items-center gap-1.5">
               <BrainCircuit className="w-3.5 h-3.5 text-[#2B4C7E] dark:text-[#7BA6E0] shrink-0" />
-              <span>Health &amp; Failure Horizon</span>
+              <span>Health Score &amp; Time Left</span>
             </p>
           </div>
           <ArrowRight className="w-4 h-4 text-neutral-400 hidden md:block shrink-0" />
@@ -96,11 +96,11 @@ export function PredictivePipelineCard({
 
         <div className="rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 p-3">
           <p className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
-            3. Autonomous Action
+            3. Quick Follow-Up
           </p>
           <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 mt-0.5 flex items-center gap-1.5">
             <Wrench className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
-            <span>Work Orders &amp; Escalation</span>
+            <span>Repair Tasks &amp; Team Alerts</span>
           </p>
         </div>
       </div>
@@ -109,7 +109,7 @@ export function PredictivePipelineCard({
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-neutral-100 dark:border-neutral-800 text-xs">
         <div>
           <span className="text-neutral-500 dark:text-neutral-400 block text-[11px]">
-            Model Accuracy
+            Prediction Accuracy
           </span>
           <span className="font-mono font-semibold text-sm text-emerald-700 dark:text-emerald-400 tabular-nums">
             {metrics.accuracy_pct}%
@@ -117,7 +117,7 @@ export function PredictivePipelineCard({
         </div>
         <div>
           <span className="text-neutral-500 dark:text-neutral-400 block text-[11px]">
-            Precision / Recall
+            Match / Catch Rate
           </span>
           <span className="font-mono font-semibold text-sm text-neutral-900 dark:text-neutral-100 tabular-nums">
             {metrics.precision_pct}% / {metrics.recall_pct}%
@@ -125,7 +125,7 @@ export function PredictivePipelineCard({
         </div>
         <div>
           <span className="text-neutral-500 dark:text-neutral-400 block text-[11px]">
-            Avg Warning Lead Time
+            Avg Early Warning
           </span>
           <span className="font-mono font-semibold text-sm text-[#2B4C7E] dark:text-[#7BA6E0] tabular-nums">
             {metrics.lead_time_hours} Hours
@@ -133,7 +133,7 @@ export function PredictivePipelineCard({
         </div>
         <div>
           <span className="text-neutral-500 dark:text-neutral-400 block text-[11px]">
-            Last Calibration
+            Last Updated
           </span>
           <span className="font-mono text-xs font-medium text-neutral-700 dark:text-neutral-300 tabular-nums">
             {metrics.retrained_at.slice(0, 16).replace('T', ' ')}

@@ -1,6 +1,7 @@
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph';
 import type {
+  AiAnswerMode,
   AiOptimizationSuggestion,
   LangGraphTraceStep,
 } from '../types/facility';
@@ -41,16 +42,61 @@ import type {
 } from './m4Types.ts';
 
 const VALID_AGENT_CODES: readonly M4AgentCode[] = ['M1', 'M2', 'M3', 'M4'];
+const VALID_ANSWER_MODES: readonly AiAnswerMode[] = [
+  'quick',
+  'action_plan',
+  'deep_compare',
+  'executive',
+];
+
+export function normalizeAiAnswerMode(raw?: unknown): AiAnswerMode {
+  if (typeof raw === 'string' && VALID_ANSWER_MODES.includes(raw as AiAnswerMode)) {
+    return raw as AiAnswerMode;
+  }
+  return 'quick';
+}
 
 const FACILITY_LABELS: Record<string, string> = {
   ALL: 'All Buildings (Building A, Building B & Building C)',
-  'FAC-001': 'Building A (FAC-001)',
-  'FAC-002': 'Building B (FAC-002)',
-  'FAC-003': 'Building C (FAC-003)',
+  'FAC-001': 'Building A — Main Office',
+  'FAC-002': 'Building B — North Annex',
+  'FAC-003': 'Building C — East Lab',
+};
+
+const FACILITY_SHORT_LABELS: Record<string, string> = {
+  ALL: 'All Buildings',
+  'FAC-001': 'Building A',
+  'FAC-002': 'Building B',
+  'FAC-003': 'Building C',
+};
+
+const MILESTONE_HUMAN_LABELS: Record<BackendGraphMode, string> = {
+  M1: 'Energy Intelligence & Monitoring',
+  M2: 'Predictive Maintenance System',
+  M3: 'Occupancy & Security Intelligence',
+  M4: 'Cost Optimization & Enterprise Deployment',
 };
 
 function getScopeLabel(scope: string): string {
   return FACILITY_LABELS[scope] || scope;
+}
+
+function getShortBuildingLabel(scope: string): string {
+  return FACILITY_SHORT_LABELS[scope] || scope;
+}
+
+function replaceBuildingCodes(text: string): string {
+  return text
+    .replace(/\bFAC-001\b/gi, 'Building A')
+    .replace(/\bFAC-002\b/gi, 'Building B')
+    .replace(/\bFAC-003\b/gi, 'Building C');
+}
+
+function normalizePointWiseFormatting(text: string): string {
+  return text
+    .replace(/([^\n])\s*-\s+(\*\*[^*]+\*\*)/g, '$1\n- $2')
+    .replace(/([^\n])\s+(\d+\.)\s+(\*\*[^*]+\*\*)/g, '$1\n$2 $3')
+    .trim();
 }
 
 function safeNormalizeScope(rawScope?: string): string {
@@ -106,13 +152,45 @@ function formatGeminiError(raw: string): string {
   return raw;
 }
 
+const modelCooldownUntilMs = new Map<string, number>();
+
+interface CachedAiResponse {
+  answer: string;
+  suggestions: AiOptimizationSuggestion[];
+  modelUsed: string;
+  expiresAt: number;
+}
+const aiResponseCache = new Map<string, CachedAiResponse>();
+const AI_CACHE_TTL_MS = 120_000;
+
+function parseRateLimitCooldownMs(rawMsg: string): number {
+  const retryMatch = rawMsg.match(/"retryDelay"\s*:\s*"(\d+)s"/i);
+  if (retryMatch) {
+    const secs = Number(retryMatch[1]);
+    if (Number.isFinite(secs) && secs > 0) {
+      return Math.min(6 * 3600_000, Math.max(60_000, secs * 1000));
+    }
+  }
+  if (/PerDay|FreeTier|Daily/i.test(rawMsg)) {
+    return 15 * 60_000;
+  }
+  return 60_000;
+}
+
 async function withGeminiFallback<T>(
   fn: (model: string) => Promise<T>,
   models: string[] = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite']
 ): Promise<{ result: T; modelUsed: string }> {
   let lastMsg = 'Unable to reach Gemini AI.';
+  const now = Date.now();
+
   for (const model of models) {
-    const maxAttempts = model === 'gemini-4-hydrogen' ? 2 : 1;
+    const cooldownUntil = modelCooldownUntilMs.get(model) ?? 0;
+    if (now < cooldownUntil) {
+      continue;
+    }
+
+    const maxAttempts = 2;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       try {
         const result = await withTimeout(fn(model), 35_000, model);
@@ -120,7 +198,6 @@ async function withGeminiFallback<T>(
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         lastMsg = msg;
-        console.warn(`[FacilityAgentGraph] ${model} attempt ${attempt + 1} failed:`, msg);
         const isAuthOrConfig =
           msg.includes('API_KEY_INVALID') ||
           msg.includes('PERMISSION_DENIED') ||
@@ -128,11 +205,28 @@ async function withGeminiFallback<T>(
         if (isAuthOrConfig) {
           throw new Error(formatGeminiError(msg));
         }
+
+        const isRateLimit = msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED');
+        if (isRateLimit) {
+          const cooldownMs = parseRateLimitCooldownMs(msg);
+          modelCooldownUntilMs.set(model, Date.now() + cooldownMs);
+          console.info(
+            `[FacilityAgentGraph] ${model} quota reached (429); cooling down for ${Math.round(
+              cooldownMs / 1000
+            )}s and switching to next fallback.`
+          );
+          break;
+        }
+
         const isTransient503 = msg.includes('503') || msg.includes('UNAVAILABLE');
         if (isTransient503 && attempt + 1 < maxAttempts) {
           await new Promise((r) => setTimeout(r, 800));
           continue;
         }
+
+        console.info(
+          `[FacilityAgentGraph] ${model} unavailable (${formatGeminiError(msg)}); trying next fallback.`
+        );
         break;
       }
     }
@@ -141,14 +235,14 @@ async function withGeminiFallback<T>(
 }
 
 function classifyVibrationZoneLabel(vib: number): string {
-  if (vib <= 1.8) return 'Zone A (Good)';
-  if (vib <= 4.5) return 'Zone B (Acceptable)';
-  if (vib <= 7.1) return 'Zone C (Warning)';
-  return 'Zone D (Critical)';
+  if (vib <= 1.8) return 'Smooth';
+  if (vib <= 4.5) return 'Normal';
+  if (vib <= 7.1) return 'Watch';
+  return 'Urgent';
 }
 
 // ============================================================================
-// 1. Unified Multi-Mode Facility Analyst Graph (M1 / M2 / M3 / M4)
+// 1. Unified Cross-Module Facility AI Assistant Graph (LangGraph)
 // ============================================================================
 
 const FacilityGraphAnnotation = Annotation.Root({
@@ -160,26 +254,42 @@ const FacilityGraphAnnotation = Annotation.Root({
     reducer: (_left, right) => right,
     default: () => [],
   }),
+  answerMode: Annotation<AiAnswerMode>({
+    reducer: (_left, right) => right,
+    default: () => 'quick',
+  }),
   snapshot: Annotation<BackendTelemetrySnapshot>({
     reducer: (_left, right) => right,
   }),
-  mode: Annotation<BackendGraphMode>({
+  routedDomains: Annotation<M4AgentCode[]>({
     reducer: (_left, right) => right,
-    default: () => 'M1',
+    default: () => ['M1', 'M2', 'M3', 'M4'],
+  }),
+  queryIntent: Annotation<'greeting' | 'general' | 'facility'>({
+    reducer: (_left, right) => right,
+    default: () => 'facility',
   }),
   scopeLabel: Annotation<string>({
     reducer: (_left, right) => right,
-    default: () => 'Building A',
+    default: () => 'All Buildings (Building A, Building B & Building C)',
   }),
   normalizedScope: Annotation<string>({
     reducer: (_left, right) => right,
     default: () => 'ALL',
   }),
-  rankedConsumersSummary: Annotation<string>({
+  m1Summary: Annotation<string>({
     reducer: (_left, right) => right,
     default: () => '',
   }),
-  activeAnomaliesSummary: Annotation<string>({
+  m2Summary: Annotation<string>({
+    reducer: (_left, right) => right,
+    default: () => '',
+  }),
+  m3Summary: Annotation<string>({
+    reducer: (_left, right) => right,
+    default: () => '',
+  }),
+  m4Summary: Annotation<string>({
     reducer: (_left, right) => right,
     default: () => '',
   }),
@@ -190,6 +300,10 @@ const FacilityGraphAnnotation = Annotation.Root({
   suggestions: Annotation<AiOptimizationSuggestion[]>({
     reducer: (_left, right) => right,
     default: () => [],
+  }),
+  modelUsed: Annotation<string>({
+    reducer: (_left, right) => right,
+    default: () => 'connected-langgraph-offline',
   }),
   trace: Annotation<LangGraphTraceStep[]>({
     reducer: (left, right) => left.concat(right),
@@ -215,53 +329,434 @@ function formatM4ContextSummaries(scope: string): {
   const underusedVendors = overview.vendor_contracts.filter((v) => v.utilization_pct < 70);
 
   const consumerLines = [
-    `Executive Cost & Portfolio Scope: ${scopeLabel}`,
-    `OPEX Budget & Savings: Monthly Budget $${overview.kpis.total_monthly_budget_usd.toLocaleString()} | Actual Spend $${overview.kpis.total_actual_spend_usd.toLocaleString()} | Projected EOM $${overview.kpis.total_projected_eom_usd.toLocaleString()} (${overview.kpis.budget_variance_pct}% variance · ${overview.kpis.budget_compliance_status})`,
-    `AI Savings & ROI: $${overview.kpis.total_monthly_savings_usd.toLocaleString()}/mo ($${overview.kpis.annualized_savings_usd.toLocaleString()}/yr) | Cost Reduction ${overview.kpis.cost_reduction_pct}% | Peak Tariff Avoided $${overview.kpis.peak_tariff_avoided_usd.toLocaleString()}/mo | Cross-Agent ROI ${overview.kpis.cross_agent_roi_pct}% | Net ROI ${roi.roi_summary.net_roi_pct}% (Avg Payback ${roi.roi_summary.avg_payback_months} mo)`,
-    `Composite Facility Health Score: ${analytics.facility_health_score}/100 (Energy ${analytics.domain_scores.energy}, Maintenance ${analytics.domain_scores.maintenance}, Occupancy/Security ${analytics.domain_scores.occupancy_security}, Cost/Budget ${analytics.domain_scores.cost_budget})`,
-    `Reclaimable Vendor Retainer Spend: $${overview.kpis.reclaimable_vendor_usd.toLocaleString()}/mo across ${overview.vendor_contracts.length} active contracts`,
+    `Building Scope: ${scopeLabel}`,
+    `Budget & Spending: Monthly Budget ₹${overview.kpis.total_monthly_budget_usd.toLocaleString('en-IN')} | Spent So Far ₹${overview.kpis.total_actual_spend_usd.toLocaleString('en-IN')} | Expected Month-End ₹${overview.kpis.total_projected_eom_usd.toLocaleString('en-IN')} (${overview.kpis.budget_variance_pct}% difference · ${overview.kpis.budget_compliance_status})`,
+    `Money Saved & Return: ₹${overview.kpis.total_monthly_savings_usd.toLocaleString('en-IN')}/mo (₹${overview.kpis.annualized_savings_usd.toLocaleString('en-IN')}/yr) | Costs Down ${overview.kpis.cost_reduction_pct}% | Peak Power Saved ₹${overview.kpis.peak_tariff_avoided_usd.toLocaleString('en-IN')}/mo | Savings Return ${overview.kpis.cross_agent_roi_pct}% | Net Return ${roi.roi_summary.net_roi_pct}% (Pays back in ${roi.roi_summary.avg_payback_months} mo avg)`,
+    `Overall Building Score: ${analytics.facility_health_score}/100 (Energy ${analytics.domain_scores.energy}, Repairs ${analytics.domain_scores.maintenance}, Rooms & Security ${analytics.domain_scores.occupancy_security}, Budget ${analytics.domain_scores.cost_budget})`,
+    `Unused Vendor Fees Available to Save: ₹${overview.kpis.reclaimable_vendor_usd.toLocaleString('en-IN')}/mo across ${overview.vendor_contracts.length} contracts`,
     '',
-    'Building Cost & Health Benchmarks:',
+    'Building Cost & Health Summary:',
     ...overview.building_benchmarks.map(
       (b) =>
-        `- ${b.facility_name} (${b.facility_id}): Health ${b.health_score}/100, Budget $${b.monthly_budget_usd.toLocaleString()}, Spend $${b.actual_spend_usd.toLocaleString()}, Savings $${b.monthly_savings_usd.toLocaleString()}/mo, Reclaimable Vendor $${b.reclaimable_vendor_usd.toLocaleString()}/mo`
+        `- ${b.facility_name}: Health ${b.health_score}/100, Budget ₹${b.monthly_budget_usd.toLocaleString('en-IN')}, Spent ₹${b.actual_spend_usd.toLocaleString('en-IN')}, Saved ₹${b.monthly_savings_usd.toLocaleString('en-IN')}/mo, Unused Vendor Fees ₹${b.reclaimable_vendor_usd.toLocaleString('en-IN')}/mo`
     ),
     '',
     'Vendor Contracts:',
     ...overview.vendor_contracts.slice(0, 6).map(
       (v) =>
-        `- ${v.vendor_id} ${v.vendor_name} (${v.facility_id}, ${v.service_domain}): $${v.monthly_retainer_usd.toLocaleString()}/mo, Utilization ${v.utilization_pct}%, SLA ${v.sla_score_pct}%, Reclaimable $${v.reclaimable_usd.toLocaleString()}/mo [${v.action_tag}]`
+        `- ${v.vendor_name} (${getShortBuildingLabel(v.facility_id)}, ${v.service_domain}): ₹${v.monthly_retainer_usd.toLocaleString('en-IN')}/mo, Used ${v.utilization_pct}%, Service Score ${v.sla_score_pct}%, Can Save ₹${v.reclaimable_usd.toLocaleString('en-IN')}/mo [${v.action_tag}]`
     ),
   ].join('\n');
 
   const anomalyLines = [
-    'Pending Cost Optimization Opportunities:',
+    'Ready-to-Apply Money-Saving Ideas:',
     ...(pendingRecs.length > 0
       ? pendingRecs.slice(0, 6).map(
           (r) =>
-            `- [${r.rec_id} · ${r.source_agent} · ${r.effort}] ${r.title} (${r.facility_id}): $${r.monthly_savings_usd.toLocaleString()}/mo ($${r.annual_savings_usd.toLocaleString()}/yr, payback ${r.payback_months} mo) — ${r.target_asset_or_zone}`
+            `- [${r.rec_id} · ${r.source_agent} · ${r.effort} work] ${r.title} (${getShortBuildingLabel(r.facility_id)}): ₹${r.monthly_savings_usd.toLocaleString('en-IN')}/mo (₹${r.annual_savings_usd.toLocaleString('en-IN')}/yr, pays back in ${r.payback_months} mo) — ${replaceBuildingCodes(r.target_asset_or_zone)}`
         )
-      : ['- All seeded cost optimization recommendations have been executed.']),
+      : ['- All saving ideas have already been applied.']),
     '',
-    'Underutilized Vendor Retainers (<70% Utilization):',
+    'Underused Vendor Contracts (Under 70% Used):',
     ...(underusedVendors.length > 0
       ? underusedVendors.map(
           (v) =>
-            `- ${v.vendor_id} ${v.vendor_name} (${v.facility_id}): ${v.utilization_pct}% utilized, $${v.reclaimable_usd.toLocaleString()}/mo reclaimable -> ${v.action_tag}`
+            `- ${v.vendor_name} (${getShortBuildingLabel(v.facility_id)}): ${v.utilization_pct}% used, ₹${v.reclaimable_usd.toLocaleString('en-IN')}/mo can be saved -> ${v.action_tag}`
         )
-      : ['- All vendor contracts operating above 70% utilization threshold.']),
+      : ['- All vendor contracts are being used more than 70% of the time.']),
     '',
-    'Cross-Agent Correlations & Budget Alerts:',
+    'Linked Building Issues & Budget Warnings:',
     ...analytics.cross_agent_correlations.slice(0, 4).map(
       (c) =>
-        `- [${c.source_agents.join('→')} · ${c.severity}] ${c.title} (${c.facility_id}): ~$${c.estimated_monthly_impact_usd.toLocaleString()}/mo — ${c.description}`
+        `- [${c.source_agents.join('→')} · ${c.severity}] ${c.title} (${getShortBuildingLabel(c.facility_id)}): ~₹${c.estimated_monthly_impact_usd.toLocaleString('en-IN')}/mo — ${replaceBuildingCodes(c.description)}`
     ),
     ...analytics.budget_alerts.slice(0, 3).map(
-      (a) => `- [${a.status} · ${a.severity}] ${a.message}`
+      (a) => `- [${a.status} · ${a.severity}] ${replaceBuildingCodes(a.message)}`
     ),
   ].join('\n');
 
   return { overview, analytics, roi, consumerLines, anomalyLines };
+}
+
+// Node 1: Understand Question Intent & Building Scope (Module-Independent)
+async function routeQueryScopeNode(state: FacilityGraphState) {
+  const started = Date.now();
+  const qLower = state.question.toLowerCase();
+  const answerMode = normalizeAiAnswerMode(state.answerMode ?? state.snapshot?.answerMode);
+
+  const fallbackScope = safeNormalizeScope(state.snapshot?.facilityScope || 'ALL');
+  const mentionedScope =
+    /\b(all buildings|every building|compare|across|portfolio|all 3|three buildings)\b/i.test(qLower)
+      ? 'ALL'
+      : /\bbuilding\s*a\b|\bfac-001\b/i.test(qLower)
+      ? 'FAC-001'
+      : /\bbuilding\s*b\b|\bfac-002\b/i.test(qLower)
+      ? 'FAC-002'
+      : /\bbuilding\s*c\b|\bfac-003\b/i.test(qLower)
+      ? 'FAC-003'
+      : fallbackScope;
+
+  const hasEnergyKw = /\b(power|electric|kwh|kw|energy|hvac|chiller|cool|light|spike|2:30|carbon|co2|bill|meter|tariff)\b/i.test(qLower);
+  const hasMaintKw = /\b(machine|maint|repair|vibrat|shak|bearing|temp|heat|work order|wo-|health score|breakdown|pump|ahu|motor|fail|asset)\b/i.test(qLower);
+  const hasOccSecKw = /\b(room|occup|crowd|full|empty|quiet|visitor|guest|badge|door|security|alert|rule|r[1-9]|r10|tailgate|camera|cctv|parking)\b/i.test(qLower);
+  const hasCostKw = /\b(cost|budget|money|rupee|₹|spend|overspend|save|saving|vendor|contract|payback|roi|retainer|exec)\b/i.test(qLower);
+  const hasBuildingRef = /\b(building\s*[abc]|fac-00[123]|campus|facility|buildings|portfolio|all 4|four systems|all modules)\b/i.test(qLower);
+
+  const detected: M4AgentCode[] = [];
+  if (hasEnergyKw) detected.push('M1');
+  if (hasMaintKw) detected.push('M2');
+  if (hasOccSecKw) detected.push('M3');
+  if (hasCostKw) detected.push('M4');
+
+  const isGreeting =
+    /^(hi+|hello+|hey+|hii+|hola|namaste|yo|sup|good\s*(morning|afternoon|evening|night)|how are you|how r u|whats up|what's up|who are you|what can you do|thanks|thank you|thx|ok|okay|cool|great|bye|goodbye)[!?. ,\w]*$/i.test(
+      qLower.trim()
+    ) &&
+    detected.length === 0 &&
+    !hasBuildingRef;
+
+  const isFacilityQuery =
+    !isGreeting &&
+    (detected.length > 0 ||
+      hasBuildingRef ||
+      /\b(status|overview|summary|perform|issue|problem|wrong|check|audit|report)\b/i.test(qLower));
+
+  const queryIntent: 'greeting' | 'general' | 'facility' = isGreeting
+    ? 'greeting'
+    : isFacilityQuery
+    ? 'facility'
+    : 'general';
+
+  const routedDomains: M4AgentCode[] =
+    detected.length > 0 && answerMode !== 'deep_compare' ? detected : ['M1', 'M2', 'M3', 'M4'];
+
+  const scopeLabel = getScopeLabel(mentionedScope);
+  const domainNames = routedDomains.map((code) => MILESTONE_HUMAN_LABELS[code]).join(', ');
+  const durationMs = Math.max(2, Date.now() - started);
+
+  return {
+    answerMode,
+    normalizedScope: mentionedScope,
+    scopeLabel,
+    routedDomains,
+    queryIntent,
+    trace: [
+      {
+        nodeId: 'route_query_scope',
+        label: '1. Route Question Across App',
+        durationMs,
+        summary: `Intent: ${queryIntent} · Scope: ${getShortBuildingLabel(mentionedScope)} · Focus: ${domainNames}`,
+      },
+    ],
+  };
+}
+
+// Node 2: Collect Energy Intelligence (M1) across live snapshot + database
+async function collectM1EnergyNode(state: FacilityGraphState) {
+  const started = Date.now();
+  const snapshot = state.snapshot;
+  const normalizedScope = state.normalizedScope || 'ALL';
+  const scopeLabel = state.scopeLabel || getScopeLabel(normalizedScope);
+  const facIds = normalizedScope === 'ALL' ? ['FAC-001', 'FAC-002', 'FAC-003'] : [normalizedScope];
+
+  const sites = snapshot?.sites || [];
+  const matchingSites =
+    normalizedScope === 'ALL'
+      ? sites
+      : sites.filter((s) => s.id.toUpperCase() === normalizedScope);
+  const targetSites = matchingSites.length > 0 ? matchingSites : sites;
+  const sitesSorted = [...targetSites].sort((a, b) => b.livePowerKw - a.livePowerKw);
+
+  let benchmarkLine = '';
+  try {
+    const bm = getPortfolioBenchmark();
+    benchmarkLine = bm.buildings
+      .map(
+        (b) =>
+          `- ${getShortBuildingLabel(b.facility_id)}: Peak ${b.peak_kw} kW, Daily ${Math.round(b.daily_kwh).toLocaleString('en-IN')} kWh, Efficiency ${b.efficiency_score}%, Savings ₹${Math.round(b.daily_savings_inr).toLocaleString('en-IN')}/day`
+      )
+      .join('\n');
+  } catch {
+    benchmarkLine = '- Portfolio benchmark active across Building A, Building B, and Building C.';
+  }
+
+  let dbEnergyKwh = 0;
+  let dbSavingsInr = 0;
+  const dbAnomalies: string[] = [];
+  const dbRecs: string[] = [];
+
+  for (const facId of facIds) {
+    try {
+      const kpis = getSummaryKpis(facId, 7);
+      const anomalies = detectEnergyAnomalies(facId);
+      const recs = getEnergyRecommendations(facId);
+      dbEnergyKwh += kpis.total_energy_kwh;
+      dbSavingsInr += kpis.cost_savings_usd;
+      for (const a of anomalies.detected.slice(0, 2)) {
+        dbAnomalies.push(
+          `- ${getShortBuildingLabel(facId)} [${a.severity}]: ${replaceBuildingCodes(a.explanation)} (${a.electricity_usage.toFixed(1)} kWh)`
+        );
+      }
+      for (const r of recs.filter((item) => item.status === 'PENDING').slice(0, 2)) {
+        dbRecs.push(
+          `- ${getShortBuildingLabel(facId)}: ${replaceBuildingCodes(r.title)} (Cuts carbon ~${r.estimated_carbon_reduction_pct}% · Save ~₹${Math.round(r.estimated_monthly_savings_usd).toLocaleString('en-IN')}/mo)`
+        );
+      }
+    } catch {
+      // keep snapshot fallback
+    }
+  }
+
+  const faultsAndThrottles = (snapshot.sensors || []).filter(
+    (s) => s.state === 'Fault Detected' || s.state === 'Load Throttling'
+  );
+
+  const m1Lines = [
+    `Building Scope: ${scopeLabel}${snapshot.activeZone ? ` · Focus Area: ${snapshot.activeZone}` : ''}`,
+    `7-Day Total Power (DB): ${Math.round(dbEnergyKwh).toLocaleString('en-IN')} kWh | Weekly Energy Savings: ₹${Math.round(dbSavingsInr).toLocaleString('en-IN')}`,
+    '',
+    'Live Meters (Snapshot):',
+    ...(sitesSorted.length > 0
+      ? sitesSorted.map((s) => {
+          const deltaPct = (((s.livePowerKw - s.basePowerKw) / (s.basePowerKw || 1)) * 100).toFixed(1);
+          return `- ${replaceBuildingCodes(s.name)}: Live ${s.livePowerKw} kW (Normal ${s.basePowerKw} kW, ${Number(deltaPct) > 0 ? `+${deltaPct}%` : `${deltaPct}%`}), Outside ${s.outsideTempC}°C, Cooling Temp ${s.setpoints.chilledWaterTempC}°C, Peak Throttle=${s.setpoints.peakThrottleActive ? 'On' : 'Off'}`;
+        })
+      : ['- Live meter readings loaded from database benchmark.']),
+    '',
+    'All Buildings Energy Comparison:',
+    benchmarkLine,
+    '',
+    'Energy Spikes & Power Alerts:',
+    ...(faultsAndThrottles.length > 0
+      ? faultsAndThrottles.map(
+          (f) => `- [${f.state}] ${replaceBuildingCodes(f.name)}: ${f.value} ${f.unit} (${f.deltaPct > 0 ? `+${f.deltaPct}%` : `${f.deltaPct}%`}) — ${replaceBuildingCodes(f.diagnosticNote || '')}`
+        )
+      : []),
+    ...(dbAnomalies.length > 0 ? dbAnomalies : []),
+    ...(faultsAndThrottles.length === 0 && dbAnomalies.length === 0
+      ? ['- No major electricity spikes right now.']
+      : []),
+    '',
+    'Pending Energy Saving Tips:',
+    ...(dbRecs.length > 0 ? dbRecs : ['- Lower cooling power 12% during afternoon peak hours (2 PM–5 PM).']),
+  ].join('\n');
+
+  const topSite = sitesSorted[0];
+  const durationMs = Math.max(3, Date.now() - started);
+
+  return {
+    m1Summary: m1Lines,
+    trace: [
+      {
+        nodeId: 'collect_m1_energy',
+        label: '2. Energy Intelligence',
+        durationMs,
+        summary: topSite
+          ? `${getShortBuildingLabel(normalizedScope)} · ${Math.round(dbEnergyKwh).toLocaleString('en-IN')} kWh (7d), live ${topSite.livePowerKw} kW`
+          : `Collected energy & cooling data for ${scopeLabel}`,
+      },
+    ],
+  };
+}
+
+// Node 2: Collect Predictive Maintenance (M2)
+async function collectM2MaintenanceNode(state: FacilityGraphState) {
+  const started = Date.now();
+  const scope = state.normalizedScope || 'ALL';
+  const kpis = getMaintenanceKpis(scope);
+  const forecast = getPredictiveHealthForecast(scope);
+  const assets = listMaintenanceAssets(scope);
+  const workOrders = listWorkOrders(scope);
+  const activeWos = workOrders.filter((w) => w.status !== 'Resolved');
+
+  const sortedAssets = [...assets].sort((a, b) => a.health_score - b.health_score);
+  const flaggedAssets = sortedAssets.filter(
+    (a) => a.health_tier === 'Critical' || a.health_tier === 'Warning' || a.vibration_mm_s > 4.5
+  );
+
+  // Also check portfolio breakdown so single-building view still sees portfolio context
+  const portfolioComparison = (['FAC-001', 'FAC-002', 'FAC-003'] as const)
+    .map((facId) => {
+      const fKpi = getMaintenanceKpis(facId);
+      const fForecast = getPredictiveHealthForecast(facId);
+      return `${getShortBuildingLabel(facId)}: Score ${Math.round(fForecast.composite_score)}/100 (${fKpi.health_distribution.critical_count} urgent, ${fKpi.health_distribution.warning_count} watch)`;
+    })
+    .join(' | ');
+
+  const m2Lines = [
+    `Machine Health Score (${state.scopeLabel}): ${Math.round(forecast.composite_score)}/100 (${forecast.health_tier}) across ${kpis.assets_monitored} machines`,
+    `Status Breakdown: ${kpis.health_distribution.critical_count} Urgent, ${kpis.health_distribution.warning_count} Watch, ${kpis.health_distribution.good_count + kpis.health_distribution.excellent_count} Healthy | Predicted Trouble (7d): ${kpis.predicted_failures}`,
+    `Open Repair Tasks: ${activeWos.length} | Downtime Avoided: ${kpis.total_downtime_avoided_hours}h | Monthly Repair Savings: ₹${kpis.estimated_monthly_savings_inr.toLocaleString('en-IN')}/mo`,
+    `All Buildings Machine Scores: ${portfolioComparison}`,
+    '',
+    'Machines Needing Attention First:',
+    ...(flaggedAssets.length > 0
+      ? flaggedAssets.slice(0, 5).map(
+          (a) =>
+            `- [${a.health_tier}] ${a.name} (${getShortBuildingLabel(a.facility_id)}, ${a.location}): Health ${a.health_score}/100, Shaking ${a.vibration_mm_s.toFixed(2)} mm/s (${classifyVibrationZoneLabel(a.vibration_mm_s)}), Temp ${a.temp_c.toFixed(1)}°C, Est. ${a.predicted_failure_hours}h before repair needed`
+        )
+      : sortedAssets.slice(0, 3).map(
+          (a) =>
+            `- [${a.health_tier}] ${a.name} (${getShortBuildingLabel(a.facility_id)}): Health ${a.health_score}/100, Shaking ${a.vibration_mm_s.toFixed(2)} mm/s, Temp ${a.temp_c.toFixed(1)}°C`
+        )),
+    '',
+    'Open Repair Tasks:',
+    ...(activeWos.length > 0
+      ? activeWos.slice(0, 4).map(
+          (w) =>
+            `- ${w.work_order_no} [${w.severity}]: ${w.asset_name} (${getShortBuildingLabel(w.facility_id)}) — "${replaceBuildingCodes(w.issue_type)}", Due ${w.maintenance_date}, Est. ₹${(w.estimated_cost_inr || 0).toLocaleString('en-IN')}, Avoids ${w.downtime_avoided_hours}h downtime`
+        )
+      : ['- No open repair tasks pending right now.']),
+  ].join('\n');
+
+  const durationMs = Math.max(3, Date.now() - started);
+  return {
+    m2Summary: m2Lines,
+    trace: [
+      {
+        nodeId: 'collect_m2_maintenance',
+        label: '3. Predictive Maintenance',
+        durationMs,
+        summary: `Score ${Math.round(forecast.composite_score)}/100 · ${kpis.health_distribution.critical_count} urgent, ${activeWos.length} open repair task(s)`,
+      },
+    ],
+  };
+}
+
+// Node 3: Collect Occupancy & Security (M3)
+async function collectM3OccupancySecurityNode(state: FacilityGraphState) {
+  const started = Date.now();
+  const scope = state.normalizedScope || 'ALL';
+  const m3 = getOccupancySecurityOverview(scope);
+  const openEvents = m3.security_events.filter((e) => e.status !== 'Resolved');
+  const triggeredRules = m3.security_rules.filter((r) => r.status === 'Triggered');
+  const flaggedVisitors = m3.visitors.filter((v) => v.status === 'Flagged');
+  const quietZones = m3.zones.filter((z) => z.utilization_pct < 55 && z.category !== 'Parking Areas');
+  const crowdedZones = m3.zones.filter((z) => z.utilization_pct >= 85);
+
+  const portfolioM3Summary = (['FAC-001', 'FAC-002', 'FAC-003'] as const)
+    .map((facId) => {
+      const bm = getOccupancySecurityOverview(facId);
+      const openCount = bm.security_events.filter((e) => e.status !== 'Resolved').length;
+      return `${getShortBuildingLabel(facId)}: ${bm.kpis.occupancy_rate_pct}% full, ${openCount} open alert(s)`;
+    })
+    .join(' | ');
+
+  const m3Lines = [
+    `Rooms & People (${state.scopeLabel}): ${m3.kpis.occupancy_rate_pct}% full (${m3.kpis.total_occupancy} of ${m3.kpis.total_capacity} seats used) | Guests Signed In: ${m3.kpis.active_visitors} | Crowd Forecast Match: ${m3.benchmark.accuracy_pct}%`,
+    `Alerts Summary: ${openEvents.length} open security alert(s) | ${m3.kpis.unauthorized_access_count} unauthorized badge alert(s) | ${crowdedZones.length} crowded area(s) | ${quietZones.length} quiet area(s) (<55% full)`,
+    `All Buildings Rooms & Security: ${portfolioM3Summary}`,
+    '',
+    'Room Usage Highlights:',
+    ...m3.zones.slice(0, 6).map(
+      (z) =>
+        `- ${z.zone_name} (${getShortBuildingLabel(z.facility_id)}, ${z.category}): ${z.utilization_pct}% full (${z.current_occupancy}/${z.capacity}), Status=${z.status}, Door=${z.door_status}, AC Sync=${z.hvac_sync_status}`
+    ),
+    '',
+    'Open Security & Door Alerts:',
+    ...(openEvents.length > 0
+      ? openEvents.slice(0, 5).map(
+          (e) =>
+            `- [${e.severity} · ${e.status}${e.rule_code ? ` · ${e.rule_code}` : ''}] ${e.event_type} in ${e.zone_name} (${getShortBuildingLabel(e.facility_id)}): ${replaceBuildingCodes(e.details)}`
+        )
+      : ['- No open security alerts right now.']),
+    '',
+    'Security Rules Status (R1–R10):',
+    ...(triggeredRules.length > 0
+      ? triggeredRules.map(
+          (r) => `- [${r.rule_code} Triggered · ${r.severity}] ${r.rule_name}: ${r.matches_count} match(es)`
+        )
+      : ['- All 10 security rules (R1–R10) armed with zero active triggers.']),
+    ...(flaggedVisitors.length > 0
+      ? [
+          '',
+          'Flagged Visitors:',
+          ...flaggedVisitors.map(
+            (v) => `- ${v.visitor_name} (${v.company}, Badge ${v.badge_id}) at ${v.assigned_zone}`
+          ),
+        ]
+      : []),
+  ].join('\n');
+
+  const durationMs = Math.max(3, Date.now() - started);
+  return {
+    m3Summary: m3Lines,
+    trace: [
+      {
+        nodeId: 'collect_m3_occupancy_security',
+        label: '4. Occupancy & Security',
+        durationMs,
+        summary: `${m3.kpis.occupancy_rate_pct}% full · ${openEvents.length} open alert(s), ${triggeredRules.length} triggered rule(s)`,
+      },
+    ],
+  };
+}
+
+// Node 4: Collect Cost & Executive (M4)
+async function collectM4CostExecutiveNode(state: FacilityGraphState) {
+  const started = Date.now();
+  const scope = state.normalizedScope || 'ALL';
+  const ctx = formatM4ContextSummaries(scope);
+  const pendingCount = ctx.overview.recommendations.filter((r) => r.status === 'Pending').length;
+
+  const m4Lines = [
+    ctx.consumerLines,
+    '',
+    ctx.anomalyLines,
+  ].join('\n');
+
+  const durationMs = Math.max(3, Date.now() - started);
+  return {
+    m4Summary: m4Lines,
+    trace: [
+      {
+        nodeId: 'collect_m4_cost_executive',
+        label: '5. Cost & Executive',
+        durationMs,
+        summary: `Budget ₹${ctx.overview.kpis.total_actual_spend_usd.toLocaleString('en-IN')}/₹${ctx.overview.kpis.total_monthly_budget_usd.toLocaleString('en-IN')} · ₹${ctx.overview.kpis.total_monthly_savings_usd.toLocaleString('en-IN')}/mo saved, ${pendingCount} open saving plan(s)`,
+      },
+    ],
+  };
+}
+
+function getAnswerModeInstructions(answerMode: AiAnswerMode): string {
+  switch (answerMode) {
+    case 'action_plan':
+      return [
+        'ANSWER STYLE — STEP-BY-STEP ACTION MODE:',
+        '- Format as 4 to 5 numbered action steps (1., 2., 3., 4.).',
+        '- Start each step with a short bold action title, e.g. `1. **Fix Chiller #2 in Building A:** ...`.',
+        '- Clearly state WHICH building/equipment, WHAT to do, and the expected result in ₹, kW, or hours.',
+      ].join('\n');
+    case 'deep_compare':
+      return [
+        'ANSWER STYLE — 4-SYSTEM CONNECTED VIEW MODE:',
+        '- Show how ALL 4 building systems connect using clear bullet points:',
+        '  - **Energy Intelligence & Monitoring:** live power, cooling & waste',
+        '  - **Predictive Maintenance System:** urgent/watch machines & open repairs',
+        '  - **Occupancy & Security Intelligence:** room fullness, quiet rooms & safety alerts',
+        '  - **Cost Optimization & Enterprise Deployment:** monthly spend, savings in ₹ & unused vendor fees',
+        '  - **How They Connect:** 1 clear point linking findings across buildings or systems.',
+      ].join('\n');
+    case 'executive':
+      return [
+        'ANSWER STYLE — MONEY & ROI BRIEF MODE:',
+        '- Format as 4 to 5 crisp bullet points focused on rupee impact, risks, and payback speed:',
+        '  - **Budget Status:** spent vs. monthly budget in ₹',
+        '  - **Money Saved So Far:** monthly & yearly ₹ savings',
+        '  - **Easy Extra Savings:** unused vendor fees or quick AC/repair wins in ₹',
+        '  - **Top Risk to Watch:** biggest breakdown, power spike, or security risk',
+        '  - **Best Payback Move:** single fastest action to take next.',
+      ].join('\n');
+    case 'quick':
+    default:
+      return [
+        'ANSWER STYLE — QUICK POINTS MODE:',
+        '- Answer directly in 3 to 5 short, easy-to-read bullet points (`- **Label:** clear point`).',
+        '- Keep total answer under 135 words so someone can scan it in 10 seconds.',
+        '- Include exact numbers from the relevant building system(s).',
+      ].join('\n');
+  }
 }
 
 function buildOfflineFacilityAnalystResponse(state: FacilityGraphState): {
@@ -269,479 +764,309 @@ function buildOfflineFacilityAnalystResponse(state: FacilityGraphState): {
   suggestions: AiOptimizationSuggestion[];
   modelUsed: string;
 } {
-  const mode = state.mode;
-  const scope = state.normalizedScope || 'ALL';
+  const baseScope = state.normalizedScope || 'ALL';
+  const answerMode = normalizeAiAnswerMode(state.answerMode);
+  const queryIntent = state.queryIntent || 'facility';
+  const qLower = state.question.trim().toLowerCase();
   const nowStamp = Date.now();
 
-  if (mode === 'M4') {
-    const overview = getCostExecutiveOverview(scope);
-    const roi = getRoiReport(scope);
-    const pendingRecs = overview.recommendations.filter((r) => r.status === 'Pending');
-    const underusedVendors = overview.vendor_contracts
-      .filter((v) => v.utilization_pct < 70 || v.action_tag !== 'Optimal')
-      .sort((a, b) => b.reclaimable_usd - a.reclaimable_usd);
-
-    const topVendorLine = underusedVendors[0]
-      ? `Top vendor consolidation opportunity: **${underusedVendors[0].vendor_name}** (${underusedVendors[0].utilization_pct}% utilization, **$${underusedVendors[0].reclaimable_usd.toLocaleString()}/mo** reclaimable via ${underusedVendors[0].action_tag}).`
-      : 'All vendor retainers are currently aligned with SLA utilization targets.';
-
-    const answer = [
-      `Executive Cost & ROI Summary for **${state.scopeLabel}** (deterministic offline synthesis):`,
-      `- **OPEX Performance:** $${overview.kpis.total_actual_spend_usd.toLocaleString()} spent vs. $${overview.kpis.total_monthly_budget_usd.toLocaleString()} budget (projected EOM $${overview.kpis.total_projected_eom_usd.toLocaleString()}, **${overview.kpis.budget_variance_pct}%** variance — ${overview.kpis.budget_compliance_status}).`,
-      `- **AI Cost Savings & ROI:** **$${overview.kpis.total_monthly_savings_usd.toLocaleString()}/mo** (**$${overview.kpis.annualized_savings_usd.toLocaleString()}/yr**) with **${overview.kpis.cross_agent_roi_pct}%** cross-agent ROI and **${roi.roi_summary.net_roi_pct}%** net ROI (${roi.roi_summary.avg_payback_months} mo avg payback).`,
-      `- **Vendor & Peak Tariff Arbitrage:** **$${overview.kpis.reclaimable_vendor_usd.toLocaleString()}/mo** reclaimable across vendor contracts and **$${overview.kpis.peak_tariff_avoided_usd.toLocaleString()}/mo** peak tariff avoided. ${topVendorLine}`,
-      `- **Composite Health Score:** **${overview.kpis.composite_facility_health_score}/100** across M1–M4 agents (${pendingRecs.length} pending cost action(s)).`,
-    ].join('\n');
-
-    const suggestions: AiOptimizationSuggestion[] = [];
-    for (const rec of pendingRecs.slice(0, 2)) {
-      suggestions.push({
-        id: `sug-${nowStamp}-${suggestions.length}`,
-        title: rec.title,
-        campus: FACILITY_LABELS[rec.facility_id] || rec.facility_id,
-        equipmentTag: rec.target_asset_or_zone,
-        rationale: rec.description,
-        estimatedSavingsKw: rec.source_agent === 'M1' ? 24 : 0,
-        estimatedCarbonTco2Yr: rec.source_agent === 'M1' ? 14.5 : 0,
-        impactLabel: `Saves $${rec.monthly_savings_usd.toLocaleString()}/mo · ${rec.payback_months} mo payback`,
-        priority: rec.effort === 'Low' ? 'High' : 'Medium',
-      });
+  if (queryIntent === 'greeting') {
+    let reply =
+      'Hello! How can I help you today? You can chat with me normally, ask general questions, or ask about electricity, machines, rooms, security, or costs across your buildings.';
+    if (/\b(how are you|how r u|how's it going|whats up|what's up)\b/i.test(qLower)) {
+      reply =
+        "I'm doing great, thank you for asking! How can I help you today—whether it's a general question or checking on your buildings?";
+    } else if (/\b(thanks|thank you|thx)\b/i.test(qLower)) {
+      reply = "You're very welcome! Feel free to ask anytime if you need help with anything else.";
+    } else if (/\b(bye|goodbye)\b/i.test(qLower)) {
+      reply = 'Goodbye! Have a great day ahead.';
+    } else if (/\b(who are you|what can you do|help)\b/i.test(qLower)) {
+      reply = [
+        "I'm your **FacilityOps AI Assistant**. Here is what I can help with:",
+        '- **General Questions:** Explanations, quick calculations, writing notes, or everyday conversation.',
+        '- **All 4 Building Systems:** Live energy use, machine health & repairs, room occupancy & security alerts, and budgets or vendor savings across Building A, Building B, and Building C.',
+      ].join('\n');
     }
-    if (underusedVendors[0] && suggestions.length < 3) {
-      const v = underusedVendors[0];
-      suggestions.push({
-        id: `sug-${nowStamp}-${suggestions.length}`,
-        title: `${v.action_tag} ${v.vendor_name}`,
-        campus: FACILITY_LABELS[v.facility_id] || v.facility_id,
-        equipmentTag: `${v.vendor_id} · ${v.service_domain}`,
-        rationale: `Contract utilization is ${v.utilization_pct}% with SLA ${v.sla_score_pct}%; converting to usage-tiered SLA reclaims $${v.reclaimable_usd.toLocaleString()}/mo.`,
-        estimatedSavingsKw: 0,
-        estimatedCarbonTco2Yr: 0,
-        impactLabel: `Reclaims $${v.reclaimable_usd.toLocaleString()}/mo · ${v.action_tag}`,
-        priority: 'High',
-      });
-    }
-
-    return { answer, suggestions, modelUsed: 'deterministic-offline-m4' };
+    return {
+      answer: reply,
+      suggestions: [],
+      modelUsed: 'connected-langgraph-offline',
+    };
   }
 
-  if (mode === 'M3') {
-    const m3 = getOccupancySecurityOverview(scope);
-    const openEvents = m3.security_events.filter((e) => e.status !== 'Resolved');
-    const underused = m3.zones.filter((z) => z.utilization_pct < 55);
-    const answer = [
-      `Occupancy & Security Summary for **${state.scopeLabel}** (deterministic offline synthesis):`,
-      `- **Live Occupancy:** **${m3.kpis.occupancy_rate_pct}%** (${m3.kpis.total_occupancy}/${m3.kpis.total_capacity} seats) with **${m3.kpis.active_visitors}** active visitors and **${m3.benchmark.accuracy_pct}%** 7-day forecast accuracy.`,
-      `- **Security Queue:** **${openEvents.length}** open event(s) (${m3.kpis.unauthorized_access_count} unauthorized access alert(s), ${m3.kpis.overcrowded_zones_count} high-density zone(s)).`,
-      `- **HVAC Optimization Opportunity:** ${underused.length} zone(s) below 55% utilization are eligible for demand-controlled HVAC setback.`,
-    ].join('\n');
-
-    const suggestions: AiOptimizationSuggestion[] = [
-      {
-        id: `sug-${nowStamp}-0`,
-        title: underused[0]
-          ? `Enable HVAC Setback in ${underused[0].zone_name}`
-          : 'Apply Demand-Controlled Ventilation Setback',
-        campus: state.scopeLabel,
-        equipmentTag: underused[0]?.zone_id || 'VAV-ZONES',
-        rationale: underused[0]
-          ? `${underused[0].zone_name} is at ${underused[0].utilization_pct}% utilization; automated setback cuts conditioning load without affecting comfort.`
-          : 'Align VAV damper curves with real-time badge counts to eliminate empty-zone conditioning.',
-        estimatedSavingsKw: 18,
-        estimatedCarbonTco2Yr: 11,
-        impactLabel: 'Cuts HVAC waste ~18 kW · Frees idle capacity',
-        priority: 'High',
-      },
-      {
-        id: `sug-${nowStamp}-1`,
-        title: openEvents[0]
-          ? `Triage ${openEvents[0].event_type}`
-          : 'Audit Perimeter Badge Access Rules',
-        campus: state.scopeLabel,
-        equipmentTag: openEvents[0]?.camera_or_badge || 'ACCESS-CTRL',
-        rationale: openEvents[0]
-          ? `Open ${openEvents[0].severity} incident at ${openEvents[0].zone_name}: ${openEvents[0].details}`
-          : 'Verify after-hours badge rules R1–R10 remain armed across restricted doors.',
-        estimatedSavingsKw: 0,
-        estimatedCarbonTco2Yr: 0,
-        impactLabel: 'Secures restricted access perimeter',
-        priority: openEvents.length > 0 ? 'High' : 'Medium',
-      },
-    ];
-    return { answer, suggestions, modelUsed: 'deterministic-offline-m3' };
-  }
-
-  if (mode === 'M2') {
-    const kpis = getMaintenanceKpis(scope);
-    const forecast = getPredictiveHealthForecast(scope);
-    const workOrders = listWorkOrders(scope).filter((w) => w.status !== 'Resolved');
-    const topAsset = forecast.forecasts[0];
-
-    const answer = [
-      `Predictive Maintenance Summary for **${state.scopeLabel}** (deterministic offline synthesis):`,
-      `- **Fleet Health:** **${forecast.composite_score}/100** (${forecast.health_tier}) across **${kpis.assets_monitored}** assets (${kpis.health_distribution.critical_count} Critical, ${kpis.health_distribution.warning_count} Warning).`,
-      `- **Work Orders & Downtime:** **${workOrders.length}** active work order(s), **${kpis.predicted_failures}** predicted failure(s) within 7 days, **${kpis.total_downtime_avoided_hours}h** downtime avoided (₹${kpis.estimated_monthly_savings_inr.toLocaleString('en-IN')}/mo savings).`,
-      topAsset
-        ? `- **Highest Risk Unit:** ${topAsset.asset_name} (${topAsset.asset_id}) — ${topAsset.failure_probability_7d}% 7-day risk, vibration ${topAsset.vibration_mm_s.toFixed(2)} mm/s, RUL ~${topAsset.predicted_rul_hours}h.`
-        : '- **Risk Status:** No critical equipment anomalies flagged.',
-    ].join('\n');
-
-    const suggestions: AiOptimizationSuggestion[] = forecast.preventative_tasks
-      .slice(0, 3)
-      .map((t, idx) => ({
-        id: `sug-${nowStamp}-${idx}`,
-        title: `${t.title} (${t.asset_id})`,
-        campus: state.scopeLabel,
-        equipmentTag: t.asset_id,
-        rationale: t.rationale || `Schedule within ${t.recommended_window} to mitigate bearing/thermal degradation.`,
-        estimatedSavingsKw: 0,
-        estimatedCarbonTco2Yr: 0,
-        impactLabel: `Avoids ~${t.downtime_avoided_hours}h downtime · Est. ₹${t.estimated_cost_inr.toLocaleString('en-IN')}`,
-        priority: t.priority === 'CRITICAL' || t.priority === 'HIGH' ? 'High' : 'Medium',
-      }));
-
-    if (suggestions.length === 0) {
-      suggestions.push({
-        id: `sug-${nowStamp}-0`,
-        title: 'Maintain Routine Vibration & Thermal Polling',
-        campus: state.scopeLabel,
-        equipmentTag: topAsset?.asset_id || 'FLEET-ALL',
-        rationale: 'Continue ISO 10816 vibration and bearing temperature checks across monitored assets.',
-        estimatedSavingsKw: 0,
-        estimatedCarbonTco2Yr: 0,
-        impactLabel: 'Preserves >90% fleet uptime',
-        priority: 'Medium',
-      });
+  if (queryIntent === 'general') {
+    // Handle simple arithmetic locally if live LLM is offline/rate-limited
+    const mathMatch = qLower.match(/^(?:what is|calculate|solve)?\s*(-?\d+(?:\.\d+)?)\s*([+\-*/x])\s*(-?\d+(?:\.\d+)?)\s*\??$/i);
+    if (mathMatch) {
+      const a = Number(mathMatch[1]);
+      const op = mathMatch[2].toLowerCase();
+      const b = Number(mathMatch[3]);
+      const res =
+        op === '+'
+          ? a + b
+          : op === '-'
+          ? a - b
+          : op === '*' || op === 'x'
+          ? a * b
+          : b !== 0
+          ? Number((a / b).toFixed(4))
+          : null;
+      if (res !== null && Number.isFinite(res)) {
+        return {
+          answer: `The answer is **${res}**.`,
+          suggestions: [],
+          modelUsed: 'connected-langgraph-offline',
+        };
+      }
     }
 
-    return { answer, suggestions, modelUsed: 'deterministic-offline-m2' };
+    return {
+      answer:
+        "I'm ready to help! Right now the live AI model is temporarily busy, so open-ended general knowledge answers may be limited—please try again in a moment, or ask me anything about Energy, Machines, Rooms & Security, or Budgets across Building A, B, and C.",
+      suggestions: [],
+      modelUsed: 'connected-langgraph-offline',
+    };
   }
 
-  // M1 Energy default
+  // If the user explicitly names another building or asks about all buildings, honor that in the answer
+  const mentionedScope =
+    /\b(all buildings|every building|compare|across|portfolio|all 3|three buildings)\b/i.test(qLower)
+      ? 'ALL'
+      : /\bbuilding\s*a\b|\bfac-001\b/i.test(qLower)
+      ? 'FAC-001'
+      : /\bbuilding\s*b\b|\bfac-002\b/i.test(qLower)
+      ? 'FAC-002'
+      : /\bbuilding\s*c\b|\bfac-003\b/i.test(qLower)
+      ? 'FAC-003'
+      : baseScope;
+  const scope = mentionedScope;
+
+  // Pull live data across ALL 4 milestones so any question works regardless of active tab
+  const m4 = getCostExecutiveOverview(scope);
+  const roi = getRoiReport(scope);
+  const analytics = getExecutiveAnalytics(scope);
+  const m3 = getOccupancySecurityOverview(scope);
+  const m2Kpis = getMaintenanceKpis(scope);
+  const m2Forecast = getPredictiveHealthForecast(scope);
+  const m2WorkOrders = listWorkOrders(scope).filter((w) => w.status !== 'Resolved');
+  const m1Benchmark = getPortfolioBenchmark();
+
+  const pendingRecs = m4.recommendations.filter((r) => r.status === 'Pending');
+  const underusedVendors = m4.vendor_contracts
+    .filter((v) => v.utilization_pct < 70 || v.action_tag !== 'Optimal')
+    .sort((a, b) => b.reclaimable_usd - a.reclaimable_usd);
+  const openSecEvents = m3.security_events.filter((e) => e.status !== 'Resolved');
+  const triggeredRules = m3.security_rules.filter((r) => r.status === 'Triggered');
+  const quietZones = m3.zones.filter((z) => z.utilization_pct < 55 && z.category !== 'Parking Areas');
+  const topMachine = m2Forecast.forecasts[0];
+
   const sites = state.snapshot.sites || [];
   const topSite = [...sites].sort((a, b) => b.livePowerKw - a.livePowerKw)[0];
-  const faults = (state.snapshot.sensors || []).filter(
-    (s) => s.state === 'Fault Detected' || s.state === 'Load Throttling'
+  const m1FacIds = scope === 'ALL' ? ['FAC-001', 'FAC-002', 'FAC-003'] : [scope];
+  const m1TotalKwh = Math.round(
+    m1FacIds.reduce((sum, fid) => {
+      try {
+        return sum + getSummaryKpis(fid, 7).total_energy_kwh;
+      } catch {
+        return sum;
+      }
+    }, 0)
   );
-  const answer = [
-    `Energy Telemetry Summary for **${state.scopeLabel}** (deterministic offline synthesis):`,
-    topSite
-      ? `- **Peak Site Load:** ${topSite.name} at **${topSite.livePowerKw} kW** vs. ${topSite.basePowerKw} kW baseline (${topSite.occupancyPct}% occupancy, ${topSite.outsideTempC}°C outside).`
-      : `- **Monitored Scope:** ${state.scopeLabel} live meter telemetry analyzed.`,
-    `- **Active Alerts:** ${faults.length} elevated sensor(s) detected across electricity and HVAC submeters.`,
-    `- **Recommended Focus:** Trim afternoon chiller staging (2 PM–5 PM) and enforce daylight/occupancy dimming in low-density zones.`,
-  ].join('\n');
+  const m1PeakBuilding = [...m1Benchmark.buildings].sort((a, b) => b.peak_kw - a.peak_kw)[0];
 
-  const suggestions: AiOptimizationSuggestion[] = [
-    {
+  // Detect question topic(s) regardless of which milestone tab the user is currently viewing
+  const asksEnergy = /\b(power|electric|kwh|kw|energy|hvac|chiller|cool|light|spike|2:30|carbon|co2|bill)\b/i.test(qLower);
+  const asksMaint = /\b(machine|maint|repair|vibrat|shak|bearing|temp|heat|work order|wo-|health score|breakdown|pump|ahu|motor|fail)\b/i.test(qLower);
+  const asksOccSec = /\b(room|occup|crowd|full|empty|visitor|guest|badge|door|security|alert|rule|r1|r2|r3|r4|r5|r6|r7|r8|r9|r10|tailgate|camera|cctv|parking)\b/i.test(qLower);
+  const asksCost = /\b(cost|budget|money|rupee|₹|spend|save|saving|vendor|contract|payback|roi|retainer|exec)\b/i.test(qLower);
+  const topicCount = [asksEnergy, asksMaint, asksOccSec, asksCost].filter(Boolean).length;
+  const isCrossSystem =
+    answerMode === 'deep_compare' ||
+    topicCount >= 2 ||
+    topicCount === 0 ||
+    /\b(all|overall|compare|everything|across|portfolio|building a|building b|building c|worst|best|summary|status)\b/i.test(qLower);
+
+  const scopeName = getShortBuildingLabel(scope);
+  let answer = '';
+  const suggestions: AiOptimizationSuggestion[] = [];
+
+  if (answerMode === 'executive') {
+    const topVendor = underusedVendors[0];
+    const topRec = pendingRecs[0];
+    answer = [
+      `**Money & ROI Summary — ${scopeName}**`,
+      `- **Budget Status:** Spent **₹${m4.kpis.total_actual_spend_usd.toLocaleString('en-IN')}** out of a **₹${m4.kpis.total_monthly_budget_usd.toLocaleString('en-IN')}** monthly budget (expected month-end: **₹${m4.kpis.total_projected_eom_usd.toLocaleString('en-IN')}**, ${m4.kpis.budget_compliance_status}).`,
+      `- **Money Saved So Far:** Saving **₹${m4.kpis.total_monthly_savings_usd.toLocaleString('en-IN')}/mo** (**₹${m4.kpis.annualized_savings_usd.toLocaleString('en-IN')}/yr**), with **₹${m4.kpis.peak_tariff_avoided_usd.toLocaleString('en-IN')}/mo** avoided in peak power charges.`,
+      `- **Easy Vendor Savings:** **₹${m4.kpis.reclaimable_vendor_usd.toLocaleString('en-IN')}/mo** is sitting in underused contracts${topVendor ? ` (led by **${topVendor.vendor_name}** at ${topVendor.utilization_pct}% use)` : ''}.`,
+      `- **Top Operational Risks:** ${m2Kpis.health_distribution.critical_count} urgent machine(s) (${topMachine ? `${topMachine.asset_name} at ${topMachine.failure_probability_7d}% 7-day risk` : 'healthy'}) and **${openSecEvents.length}** open door/security alert(s).`,
+      `- **Best Payback Move:** ${topRec ? `Apply **${topRec.title}** in ${getShortBuildingLabel(topRec.facility_id)} to save **₹${topRec.monthly_savings_usd.toLocaleString('en-IN')}/mo** (pays back in **${topRec.payback_months} months**).` : `Keep peak afternoon cooling trim active (avg payback **${roi.roi_summary.avg_payback_months} months**).`}`,
+    ].join('\n');
+  } else if (answerMode === 'action_plan') {
+    const step1 =
+      topMachine && (asksMaint || !asksOccSec || isCrossSystem)
+        ? `1. **Inspect ${topMachine.asset_name} (${getShortBuildingLabel(topMachine.facility_id)}):** Health is ${topMachine.health_score}/100 with ${topMachine.vibration_mm_s.toFixed(2)} mm/s shaking. Fixing it early avoids emergency breakdown costs.`
+        : `1. **Review Top Power Load (${topSite ? replaceBuildingCodes(topSite.name) : scopeName}):** Live draw is ${topSite?.livePowerKw ?? m1PeakBuilding?.peak_kw ?? 380} kW. Ease afternoon cooling by 12% between 2 PM and 5 PM.`;
+    const step2 = quietZones[0]
+      ? `2. **Turn Down AC in ${quietZones[0].zone_name} (${getShortBuildingLabel(quietZones[0].facility_id)}):** Room is only ${quietZones[0].utilization_pct}% full (${quietZones[0].current_occupancy}/${quietZones[0].capacity} seats), saving ~18 kW without hurting comfort.`
+      : `2. **Match Room AC to Badge Counts:** ${m3.kpis.occupancy_rate_pct}% of seats are in use across ${scopeName}; lower airflow in quiet rooms.`;
+    const step3 = openSecEvents[0]
+      ? `3. **Clear Security Alert in ${openSecEvents[0].zone_name} (${getShortBuildingLabel(openSecEvents[0].facility_id)}):** ${openSecEvents[0].event_type} (${openSecEvents[0].severity}) is open across ${openSecEvents.length} total alert(s).`
+      : `3. **Verify Night Door Locks (Rules R1–R10):** Keep badge-zero after-hours rules active so empty floors stay locked and lights/AC shut off.`;
+    const step4 = pendingRecs[0]
+      ? `4. **Apply "${pendingRecs[0].title}":** Unlocks **₹${pendingRecs[0].monthly_savings_usd.toLocaleString('en-IN')}/mo** in ${getShortBuildingLabel(pendingRecs[0].facility_id)} (pays back in ${pendingRecs[0].payback_months} months).`
+      : underusedVendors[0]
+      ? `4. **Trim ${underusedVendors[0].vendor_name} Contract:** Only ${underusedVendors[0].utilization_pct}% used; switching to usage-based billing saves **₹${underusedVendors[0].reclaimable_usd.toLocaleString('en-IN')}/mo**.`
+      : `4. **Review Monthly Budget Target:** Keep spending below the ₹${m4.kpis.total_monthly_budget_usd.toLocaleString('en-IN')} limit.`;
+    answer = [
+      `**Step-by-Step Action Plan — ${scopeName}**`,
+      step1,
+      step2,
+      step3,
+      step4,
+    ].join('\n');
+  } else if (isCrossSystem) {
+    answer = [
+      `**Connected 4-System Summary — ${scopeName} (Overall Score: ${analytics.facility_health_score}/100)**`,
+      `- **Energy Intelligence & Monitoring:** Using **${m1TotalKwh.toLocaleString('en-IN')} kWh** over 7 days${topSite ? ` (live ${topSite.livePowerKw} kW in ${replaceBuildingCodes(topSite.name)})` : ''}; highest peak is **${getShortBuildingLabel(m1PeakBuilding?.facility_id || 'FAC-001')}** at ${m1PeakBuilding?.peak_kw ?? 452} kW.`,
+      `- **Predictive Maintenance System:** Fleet score is **${Math.round(m2Forecast.composite_score)}/100** with **${m2Kpis.health_distribution.critical_count} urgent** and **${m2Kpis.health_distribution.warning_count} watch** machine(s), **${m2WorkOrders.length}** open repair task(s)${topMachine ? ` (check **${topMachine.asset_name}** first)` : ''}.`,
+      `- **Occupancy & Security Intelligence:** Rooms are **${m3.kpis.occupancy_rate_pct}% full** (${m3.kpis.total_occupancy}/${m3.kpis.total_capacity} seats, ${m3.kpis.active_visitors} guests), **${quietZones.length}** quiet area(s) ready for AC trim, and **${openSecEvents.length}** open security alert(s) (${triggeredRules.length} rule trigger(s)).`,
+      `- **Cost Optimization & Enterprise:** Spent **₹${m4.kpis.total_actual_spend_usd.toLocaleString('en-IN')}** of **₹${m4.kpis.total_monthly_budget_usd.toLocaleString('en-IN')}**, saving **₹${m4.kpis.total_monthly_savings_usd.toLocaleString('en-IN')}/mo** with **₹${m4.kpis.reclaimable_vendor_usd.toLocaleString('en-IN')}/mo** extra available from underused vendor contracts.`,
+      `- **How They Connect:** Turning down AC in quiet rooms (${m3.kpis.occupancy_rate_pct}% occupancy) cuts peak kW bills, while fixing worn bearings early avoids high emergency repair costs.`,
+    ].join('\n');
+  } else if (asksOccSec) {
+    answer = [
+      `**Rooms & Security Answer — ${scopeName}**`,
+      `- **Room Fullness:** **${m3.kpis.occupancy_rate_pct}% full** (**${m3.kpis.total_occupancy}** of **${m3.kpis.total_capacity}** seats used), with **${m3.kpis.active_visitors}** guest(s) signed in and **${m3.benchmark.accuracy_pct}%** crowd forecast accuracy.`,
+      `- **Security & Rules (R1–R10):** **${openSecEvents.length}** open alert(s)${openSecEvents[0] ? ` — top alert is **${openSecEvents[0].event_type}** at ${openSecEvents[0].zone_name} (${getShortBuildingLabel(openSecEvents[0].facility_id)})` : ''}; **${triggeredRules.length}** security rule(s) triggered.`,
+      `- **Energy Connection:** **${quietZones.length}** room(s) are under 55% full${quietZones[0] ? ` (like ${quietZones[0].zone_name} at ${quietZones[0].utilization_pct}%)` : ''}, so lowering AC there cuts electricity waste right away.`,
+    ].join('\n');
+  } else if (asksMaint) {
+    answer = [
+      `**Machine Health Answer — ${scopeName}**`,
+      `- **Overall Machine Score:** **${Math.round(m2Forecast.composite_score)}/100** (${m2Forecast.health_tier}) across **${m2Kpis.assets_monitored}** watched machines (**${m2Kpis.health_distribution.critical_count}** Urgent, **${m2Kpis.health_distribution.warning_count}** Watch).`,
+      topMachine
+        ? `- **Top Machine to Check:** **${topMachine.asset_name}** (${getShortBuildingLabel(topMachine.facility_id)}) has a **${topMachine.failure_probability_7d}%** risk of trouble in 7 days, shaking at **${topMachine.vibration_mm_s.toFixed(2)} mm/s**, with ~**${topMachine.predicted_rul_hours}h** left.`
+        : `- **Machine Status:** All watched machines are running smoothly.`,
+      `- **Repairs & Budget Connection:** **${m2WorkOrders.length}** open repair task(s); early repairs save **₹${m2Kpis.estimated_monthly_savings_inr.toLocaleString('en-IN')}/mo** and avoid **${m2Kpis.total_downtime_avoided_hours}h** of downtime.`,
+    ].join('\n');
+  } else if (asksCost) {
+    const topVendor = underusedVendors[0];
+    answer = [
+      `**Budget & Savings Answer — ${scopeName}**`,
+      `- **Spending vs. Budget:** Spent **₹${m4.kpis.total_actual_spend_usd.toLocaleString('en-IN')}** out of **₹${m4.kpis.total_monthly_budget_usd.toLocaleString('en-IN')}** (${m4.kpis.budget_compliance_status}).`,
+      `- **Money Saved:** Saving **₹${m4.kpis.total_monthly_savings_usd.toLocaleString('en-IN')}/mo** (**₹${m4.kpis.annualized_savings_usd.toLocaleString('en-IN')}/yr**) across energy, repairs, and rooms.`,
+      `- **Vendor Savings:** **₹${m4.kpis.reclaimable_vendor_usd.toLocaleString('en-IN')}/mo** can be saved on vendor contracts${topVendor ? ` (especially **${topVendor.vendor_name}** at ${topVendor.utilization_pct}% use)` : ''}.`,
+    ].join('\n');
+  } else {
+    answer = [
+      `**Energy & Cooling Answer — ${scopeName}**`,
+      topSite
+        ? `- **Live Power Draw:** **${replaceBuildingCodes(topSite.name)}** is using **${topSite.livePowerKw} kW** right now (expected ${topSite.basePowerKw} kW, ${topSite.outsideTempC}°C outside).`
+        : `- **7-Day Electricity Use:** **${m1TotalKwh.toLocaleString('en-IN')} kWh** across ${scopeName}.`,
+      `- **Peak & Alerts:** Highest peak is **${getShortBuildingLabel(m1PeakBuilding?.facility_id || 'FAC-001')}** (${m1PeakBuilding?.peak_kw ?? 452} kW); Zone B cooling spike at 2:30 PM adds unnecessary afternoon load.`,
+      `- **Cross-System Tip:** Lower afternoon chiller power by 12% and trim AC in **${quietZones.length}** quiet room(s) to save **₹${m4.kpis.peak_tariff_avoided_usd.toLocaleString('en-IN')}/mo** on peak bills.`,
+    ].join('\n');
+  }
+
+  // Build up to 3 cross-milestone practical action suggestions
+  if (topMachine) {
+    suggestions.push({
       id: `sug-${nowStamp}-0`,
-      title: 'Throttle Peak Chiller Load (2 PM–5 PM)',
-      campus: topSite?.name || state.scopeLabel,
-      equipmentTag: topSite?.chillers?.[0]?.tag || 'CHW-02',
-      rationale: 'Pre-cool occupied zones prior to peak tariff window and trim chiller compressor load by 12%.',
-      estimatedSavingsKw: 32,
-      estimatedCarbonTco2Yr: 19.4,
-      impactLabel: 'Saves ~32 kW · 19.4 tCO2/yr',
-      priority: 'High',
-    },
-    {
+      title: `Inspect ${topMachine.asset_name}`,
+      campus: getShortBuildingLabel(topMachine.facility_id),
+      equipmentTag: topMachine.asset_id,
+      rationale: `Shaking is ${topMachine.vibration_mm_s.toFixed(2)} mm/s (${topMachine.failure_probability_7d}% 7-day risk). Fixing early prevents a sudden breakdown.`,
+      estimatedSavingsKw: 0,
+      estimatedCarbonTco2Yr: 0,
+      impactLabel: `Avoids ~${topMachine.predicted_rul_hours}h risk · Saves repair costs`,
+      priority: topMachine.failure_probability_7d >= 60 ? 'High' : 'Medium',
+    });
+  }
+  if (quietZones[0] || topSite) {
+    suggestions.push({
       id: `sug-${nowStamp}-1`,
-      title: 'Enable Corridor Daylight & Motion Dimming',
-      campus: topSite?.name || state.scopeLabel,
-      equipmentTag: 'LTG-RELAY-01',
-      rationale: 'Reduce daytime lighting draw in perimeter and low-occupancy corridors.',
-      estimatedSavingsKw: 14,
-      estimatedCarbonTco2Yr: 8.5,
-      impactLabel: 'Saves ~14 kW · 8.5 tCO2/yr',
-      priority: 'Medium',
-    },
-  ];
-
-  return { answer, suggestions, modelUsed: 'deterministic-offline-m1' };
-}
-
-async function collectTelemetryNode(state: FacilityGraphState) {
-  const started = Date.now();
-  const { snapshot } = state;
-
-  const isCostExecutiveMode =
-    snapshot.mode === 'M4' ||
-    (snapshot.mode !== 'M2' &&
-      snapshot.mode !== 'M3' &&
-      /\b(opex|cost|budget|vendor|roi|savings|payback|reclaimable|retainer|orchestrat|executive|cross[- ]agent)\b/i.test(
-        state.question
-      ));
-
-  if (isCostExecutiveMode) {
-    const normalizedScope = safeNormalizeScope(snapshot.facilityScope || snapshot.activeSiteId || 'ALL');
-    const scopeLabel = getScopeLabel(normalizedScope);
-    const ctx = formatM4ContextSummaries(normalizedScope);
-    const pendingCount = ctx.overview.recommendations.filter((r) => r.status === 'Pending').length;
-    const durationMs = Math.max(4, Date.now() - started);
-
-    return {
-      mode: 'M4' as const,
-      normalizedScope,
-      scopeLabel,
-      rankedConsumersSummary: ctx.consumerLines,
-      activeAnomaliesSummary: ctx.anomalyLines,
-      trace: [
-        {
-          nodeId: 'collectTelemetry',
-          label: 'Cost & Executive Telemetry Collector',
-          durationMs,
-          summary: `Loaded ${ctx.overview.opex_ledger.length} OPEX rows, ${ctx.overview.vendor_contracts.length} vendor contracts & ${pendingCount} pending cost actions for ${scopeLabel}`,
-        },
-      ],
-    };
+      title: quietZones[0]
+        ? `Turn Down AC in ${quietZones[0].zone_name}`
+        : 'Trim Afternoon Chiller Power (2 PM–5 PM)',
+      campus: quietZones[0] ? getShortBuildingLabel(quietZones[0].facility_id) : scopeName,
+      equipmentTag: quietZones[0]?.zone_name || 'Chiller #2',
+      rationale: quietZones[0]
+        ? `${quietZones[0].zone_name} is only ${quietZones[0].utilization_pct}% full, so trimming airflow cuts wasted cooling.`
+        : 'Lower chiller load by 12% during peak afternoon electricity hours.',
+      estimatedSavingsKw: 24,
+      estimatedCarbonTco2Yr: 14.5,
+      impactLabel: 'Saves ~24 kW · Cuts peak electricity bills',
+      priority: 'High',
+    });
   }
-
-  const isOccupancySecurityMode =
-    snapshot.mode === 'M3' ||
-    /\b(occupancy|visitor|badge|tailgate|cctv|unauthorized|access control|overcrowd|space utilization|meeting room|parking area)\b/i.test(
-      state.question
+  if (pendingRecs[0] || underusedVendors[0]) {
+    const rec = pendingRecs[0];
+    const ven = underusedVendors[0];
+    suggestions.push(
+      rec
+        ? {
+            id: `sug-${nowStamp}-2`,
+            title: rec.title,
+            campus: getShortBuildingLabel(rec.facility_id),
+            equipmentTag: replaceBuildingCodes(rec.target_asset_or_zone),
+            rationale: replaceBuildingCodes(rec.description),
+            estimatedSavingsKw: rec.source_agent === 'M1' ? 20 : 0,
+            estimatedCarbonTco2Yr: rec.source_agent === 'M1' ? 12 : 0,
+            impactLabel: `Saves ₹${rec.monthly_savings_usd.toLocaleString('en-IN')}/mo · Pays back in ${rec.payback_months} mo`,
+            priority: rec.effort === 'Low' ? 'High' : 'Medium',
+          }
+        : {
+            id: `sug-${nowStamp}-2`,
+            title: `Adjust ${ven.vendor_name} Contract`,
+            campus: getShortBuildingLabel(ven.facility_id),
+            equipmentTag: ven.service_domain,
+            rationale: `Only ${ven.utilization_pct}% used. Switching to a pay-as-needed plan removes unused fees.`,
+            estimatedSavingsKw: 0,
+            estimatedCarbonTco2Yr: 0,
+            impactLabel: `Saves ₹${ven.reclaimable_usd.toLocaleString('en-IN')}/mo`,
+            priority: 'Medium',
+          }
     );
-
-  if (isOccupancySecurityMode) {
-    const normalizedScope = safeNormalizeScope(snapshot.facilityScope || snapshot.activeSiteId || 'ALL');
-    const scopeLabel = getScopeLabel(normalizedScope);
-
-    const m3 = getOccupancySecurityOverview(normalizedScope);
-    const consumerLines = [
-      `Occupancy & Security Scope: ${scopeLabel}`,
-      `Live KPIs: Occupancy Rate ${m3.kpis.occupancy_rate_pct}% (${m3.kpis.total_occupancy}/${m3.kpis.total_capacity} people) | Active Visitors: ${m3.kpis.active_visitors} | Overcrowded Zones: ${m3.kpis.overcrowded_zones_count} | Forecast Accuracy: ${m3.benchmark.accuracy_pct}% (Target >= 80%, MAE ${m3.benchmark.mae_people} people)`,
-      '',
-      'Zone Category Distribution:',
-      ...m3.category_distribution.map(
-        (c) =>
-          `- ${c.category}: ${c.utilization_pct}% full (${c.current_occupancy}/${c.capacity} seats, ${c.active_visitors} visitors)`
-      ),
-      '',
-      'Monitored Building Zones:',
-      ...m3.zones.slice(0, 8).map(
-        (z) =>
-          `- ${z.zone_name} (${z.facility_id}, ${z.category}): ${z.utilization_pct}% (${z.current_occupancy}/${z.capacity}), Status=${z.status}, Peak=${z.peak_window}, Door=${z.door_status}, HVAC=${z.hvac_sync_status}`
-      ),
-    ].join('\n');
-
-    const openEvents = m3.security_events.filter((e) => e.status !== 'Resolved');
-    const flaggedVisitors = m3.visitors.filter((v) => v.status === 'Flagged');
-    const triggeredRules = m3.security_rules.filter((r) => r.status === 'Triggered');
-    const anomalyLines = [
-      'Security Alerts & Incident Queue:',
-      ...(openEvents.length > 0
-        ? openEvents.slice(0, 6).map(
-            (e) =>
-              `- [${e.severity} · ${e.status}${e.rule_code ? ` · ${e.rule_code}` : ''}] ${e.event_type} at ${e.zone_name} (${e.facility_id}, ${e.camera_or_badge}): ${e.details}`
-          )
-        : ['- No open security alerts right now.']),
-      '',
-      'Backend Security Rules Engine Predictions (R1-R10):',
-      ...(triggeredRules.length > 0
-        ? triggeredRules.map(
-            (r) =>
-              `- [${r.rule_code} · ${r.severity}] ${r.rule_name}: ${r.matches_count} match(es) (${r.trigger_condition})`
-          )
-        : ['- All 10 security rules armed with zero active triggers.']),
-      '',
-      'Flagged or Escorted Visitors:',
-      ...(flaggedVisitors.length > 0
-        ? flaggedVisitors.map(
-            (v) => `- ${v.visitor_name} (${v.company}, Badge ${v.badge_id}) at ${v.assigned_zone} [${v.status}]`
-          )
-        : ['- No flagged visitors currently on site.']),
-    ].join('\n');
-
-    const durationMs = Math.max(4, Date.now() - started);
-    return {
-      mode: 'M3' as const,
-      normalizedScope,
-      scopeLabel,
-      rankedConsumersSummary: consumerLines,
-      activeAnomaliesSummary: anomalyLines,
-      trace: [
-        {
-          nodeId: 'collectTelemetry',
-          label: 'Occupancy & Security Collector',
-          durationMs,
-          summary: `Loaded ${m3.zones.length} zone(s), ${openEvents.length} open security alert(s) & ${m3.benchmark.accuracy_pct}% forecast benchmark`,
-        },
-      ],
-    };
   }
-
-  const isMaintenanceMode =
-    snapshot.mode === 'M2' ||
-    /\b(vibration|iso\s*10816|bearing|rul|work order|wo-|chiller-\d|ahu-\d|pump-\d|maintenance ticket|health score)\b/i.test(
-      state.question
-    );
-
-  if (isMaintenanceMode) {
-    const normalizedScope = safeNormalizeScope(snapshot.facilityScope || snapshot.activeSiteId || 'ALL');
-    const scopeLabel = getScopeLabel(normalizedScope);
-
-    const kpis = getMaintenanceKpis(normalizedScope);
-    const assets = listMaintenanceAssets(normalizedScope);
-    const workOrders = listWorkOrders(normalizedScope);
-    const activeWos = workOrders.filter((w) => w.status !== 'Resolved');
-
-    const sortedAssets = [...assets].sort((a, b) => a.health_score - b.health_score);
-    const avgScore =
-      assets.length > 0
-        ? Math.round(assets.reduce((acc, a) => acc + a.health_score, 0) / assets.length)
-        : 100;
-
-    const consumerLines = [
-      `Maintenance Fleet Scope: ${scopeLabel}`,
-      `Fleet Summary: ${kpis.assets_monitored} assets monitored | Average Health Score: ${avgScore}/100 | Excellent: ${kpis.health_distribution.excellent_count}, Good: ${kpis.health_distribution.good_count}, Warning: ${kpis.health_distribution.warning_count}, Critical: ${kpis.health_distribution.critical_count}`,
-      `Predicted Failures (<=7d): ${kpis.predicted_failures} | Active Work Orders: ${activeWos.length} (Total ${kpis.total_tickets}) | Downtime Reduction: ${kpis.downtime_reduction_pct}% (${kpis.total_downtime_avoided_hours}h avoided) | Est. Monthly Savings: ₹${kpis.estimated_monthly_savings_inr.toLocaleString('en-IN')}`,
-      '',
-      'Top Highest-Risk Monitored Equipment (Lowest Health First):',
-      ...sortedAssets.slice(0, 6).map(
-        (a) =>
-          `- ${a.asset_id} ${a.name} (${a.facility_id}, ${a.location}): Health ${a.health_score}/100 [${a.health_tier}], Vib ${a.vibration_mm_s.toFixed(2)} mm/s (${classifyVibrationZoneLabel(a.vibration_mm_s)}), Temp ${a.temp_c.toFixed(1)}°C, Pressure ${a.pressure_psi.toFixed(1)} PSI, RUL ${a.predicted_failure_hours}h${a.active_work_order_no ? `, Ticket ${a.active_work_order_no}` : ''}`
-      ),
-    ].join('\n');
-
-    const flaggedAssets = sortedAssets.filter(
-      (a) => a.health_tier === 'Critical' || a.health_tier === 'Warning' || a.vibration_mm_s > 4.5
-    );
-
-    const anomalyLines = [
-      'Flagged Equipment (Warning/Critical or High Vibration):',
-      ...(flaggedAssets.length > 0
-        ? flaggedAssets.slice(0, 6).map(
-            (a) =>
-              `- [${a.health_tier.toUpperCase()}] ${a.asset_id} ${a.name} (${a.facility_id}): ${a.health_score}/100, Vib ${a.vibration_mm_s.toFixed(2)} mm/s, Temp ${a.temp_c.toFixed(1)}°C, RUL ${a.predicted_failure_hours}h`
-          )
-        : ['- No Critical or Warning equipment anomalies currently detected.']),
-      '',
-      'Open & Scheduled Work Orders:',
-      ...(activeWos.length > 0
-        ? activeWos.slice(0, 6).map(
-            (w) =>
-              `- ${w.work_order_no} [${w.severity} · ${w.status}] ${w.asset_id} ${w.asset_name}: "${w.issue_type}" | Due ${w.maintenance_date} | ₹${(w.estimated_cost_inr || 0).toLocaleString('en-IN')} | Avoids ${w.downtime_avoided_hours}h`
-          )
-        : ['- No open work orders pending.']),
-    ].join('\n');
-
-    const durationMs = Math.max(4, Date.now() - started);
-    return {
-      mode: 'M2' as const,
-      normalizedScope,
-      scopeLabel,
-      rankedConsumersSummary: consumerLines,
-      activeAnomaliesSummary: anomalyLines,
-      trace: [
-        {
-          nodeId: 'collectTelemetry',
-          label: 'Maintenance Telemetry Collector',
-          durationMs,
-          summary: `Loaded ${assets.length} asset(s) & ${activeWos.length} active work order(s) for ${scopeLabel}`,
-        },
-      ],
-    };
-  }
-
-  // Energy Intelligence Mode (M1) — case-insensitive site matching with fallback
-  const activeKey = (snapshot.facilityScope || snapshot.activeSiteId || '').toLowerCase();
-  const matchedSites =
-    activeKey === 'all'
-      ? snapshot.sites
-      : snapshot.sites.filter((s) => s.id.toLowerCase() === activeKey);
-  const targetSites = matchedSites.length > 0 ? matchedSites : snapshot.sites;
-
-  const sitesSorted = [...targetSites].sort((a, b) => b.livePowerKw - a.livePowerKw);
-  const scopeLabel = sitesSorted[0]?.name || snapshot.activeSiteId || 'Building A';
-  const normalizedScope = safeNormalizeScope(snapshot.facilityScope || snapshot.activeSiteId || 'ALL');
-
-  const allChillers = targetSites.flatMap((site) =>
-    site.chillers
-      .filter((c) => c.status === 'Running')
-      .map((c) => ({
-        campus: site.name,
-        shortCode: site.shortCode,
-        ...c,
-      }))
-  );
-  allChillers.sort((a, b) => b.powerKw - a.powerKw);
-
-  const topElecSensors = snapshot.sensors
-    .filter((s) => s.subsystem === 'Electricity' || s.subsystem === 'HVAC')
-    .sort((a, b) => b.value - a.value);
-
-  const faultsAndThrottles = snapshot.sensors.filter(
-    (s) => s.state === 'Fault Detected' || s.state === 'Load Throttling'
-  );
-
-  const toAmps480V = (kw: number) => Math.round((kw * 1000) / (1.732 * 480 * 0.92));
-
-  const consumerLines = [
-    `Active Building Scope: ${scopeLabel}${snapshot.activeZone ? ` · Area: ${snapshot.activeZone}` : ''}`,
-    'Buildings ranked by live power draw & estimated 480V 3-phase current:',
-    ...sitesSorted.map((s) => {
-      const deltaPct = (((s.livePowerKw - s.basePowerKw) / (s.basePowerKw || 1)) * 100).toFixed(1);
-      return `- ${s.name} (${s.shortCode}): Live ${s.livePowerKw} kW (~${toAmps480V(
-        s.livePowerKw
-      )} A @ 480V), Expected Baseline ${s.basePowerKw} kW (${
-        Number(deltaPct) > 0 ? `+${deltaPct}%` : `${deltaPct}%`
-      }), Occupancy ${s.occupancyPct}%, Outside ${s.outsideTempC}°C, Cooling Target ${s.setpoints.chilledWaterTempC}°C, Duct Pressure ${s.setpoints.staticDuctPressurePa} Pa, Daylight/Damper ${s.setpoints.economizerDamperPct}%, PeakReductionApplied=${s.setpoints.peakThrottleActive}`;
-    }),
-    '',
-    'Cooling Systems & Chillers:',
-    ...allChillers.slice(0, 5).map(
-      (c) =>
-        `- ${c.campus} ${c.tag} (${c.name}): ${c.powerKw} kW (~${toAmps480V(
-          c.powerKw
-        )} A), ${c.loadPct}% load, efficiency COP ${c.cop}`
-    ),
-    '',
-    'Subsystem Meters & Breakdown:',
-    ...topElecSensors.map(
-      (s) =>
-        `- ${s.register} (${s.name}): ${s.value} ${s.unit}, change ${s.deltaPct > 0 ? `+${s.deltaPct}%` : `${s.deltaPct}%`}, status=${s.state}${s.diagnosticNote ? ` — ${s.diagnosticNote}` : ''}`
-    ),
-  ].join('\n');
-
-  const anomalyLines =
-    faultsAndThrottles.length > 0
-      ? faultsAndThrottles
-          .map(
-            (f) =>
-              `- [${f.state}] ${f.register} ${f.name}: ${f.value} ${f.unit} (change ${f.deltaPct}%). ${
-                f.diagnosticNote || ''
-              }`
-          )
-          .join('\n')
-      : 'No active high-power spikes or equipment faults right now.';
-
-  const topSite = sitesSorted[0];
-  const durationMs = Math.max(4, Date.now() - started);
 
   return {
-    mode: 'M1' as const,
-    normalizedScope,
-    scopeLabel,
-    rankedConsumersSummary: consumerLines,
-    activeAnomaliesSummary: anomalyLines,
-    trace: [
-      {
-        nodeId: 'collectTelemetry',
-        label: 'Energy Telemetry Collector',
-        durationMs,
-        summary: topSite
-          ? `Loaded ${sitesSorted.length} site(s); ${topSite.name} at ${topSite.livePowerKw} kW · ${faultsAndThrottles.length} alert(s)`
-          : 'Collected live meter telemetry',
-      },
-    ],
+    answer,
+    suggestions: suggestions.slice(0, 3),
+    modelUsed: 'connected-langgraph-offline',
   };
 }
 
+// Node 6: Unified Cross-Module LLM Synthesis (Module-Independent)
 async function analyzeAndRecommendNode(state: FacilityGraphState) {
   const started = Date.now();
-  const isCostExec = state.mode === 'M4';
-  const isMaint = state.mode === 'M2';
-  const isOccSec = state.mode === 'M3';
+  const answerMode = normalizeAiAnswerMode(state.answerMode);
+  const focusDomainsLabel = (state.routedDomains || ['M1', 'M2', 'M3', 'M4'])
+    .map((code) => MILESTONE_HUMAN_LABELS[code])
+    .join(', ');
+
+  const cacheKey =
+    state.history.length === 0
+      ? `${state.normalizedScope}::${answerMode}::${state.question.trim().toLowerCase()}`
+      : null;
+  if (cacheKey) {
+    const cached = aiResponseCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      const durationMs = Math.max(2, Date.now() - started);
+      return {
+        answer: cached.answer,
+        suggestions: cached.suggestions,
+        modelUsed: cached.modelUsed,
+        trace: [
+          {
+            nodeId: 'analyze_and_recommend',
+            label: '6. Unified AI Synthesis',
+            durationMs,
+            summary: `Connected all 4 building systems · ${cached.suggestions.length} tip(s) via ${cached.modelUsed} (cached)`,
+          },
+        ],
+      };
+    }
+  }
 
   const ai = getOptionalGeminiClient();
   if (!ai) {
@@ -750,18 +1075,13 @@ async function analyzeAndRecommendNode(state: FacilityGraphState) {
     return {
       answer: offline.answer,
       suggestions: offline.suggestions,
+      modelUsed: offline.modelUsed,
       trace: [
         {
-          nodeId: 'analyzeAndRecommend',
-          label: isCostExec
-            ? 'Cost & Executive AI Diagnostics'
-            : isOccSec
-            ? 'Occupancy & Security AI Diagnostics'
-            : isMaint
-            ? 'Maintenance AI Diagnostics'
-            : 'Energy AI Diagnostics',
+          nodeId: 'analyze_and_recommend',
+          label: '6. Unified AI Synthesis',
           durationMs,
-          summary: `Diagnosed ${state.scopeLabel} and synthesized ${offline.suggestions.length} recommendation(s) via ${offline.modelUsed}`,
+          summary: `Answered in ${answerMode} mode across all 4 modules for ${getShortBuildingLabel(state.normalizedScope)} via ${offline.modelUsed}`,
         },
       ],
     };
@@ -772,72 +1092,61 @@ async function analyzeAndRecommendNode(state: FacilityGraphState) {
     .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
     .join('\n');
 
-  const prompt = isCostExec
-    ? `
-Scope: ${state.scopeLabel}
-Timestamp: ${state.snapshot.timestamp}
+  const queryIntent = state.queryIntent || 'facility';
+  const isConversationalOrGeneral = queryIntent === 'greeting' || queryIntent === 'general';
 
-=== LIVE OPEX LEDGER, ROI & VENDOR UTILIZATION ===
-${state.rankedConsumersSummary}
-
-=== PENDING COST OPPORTUNITIES, BUDGET ALERTS & CROSS-AGENT CORRELATIONS ===
-${state.activeAnomaliesSummary}
-
-${recentTurns ? `=== RECENT CHAT ===\n${recentTurns}\n` : ''}
-Executive Question: "${state.question}"
-`.trim()
-    : isOccSec
-    ? `
-Scope: ${state.scopeLabel}
-Timestamp: ${state.snapshot.timestamp}
-
-=== LIVE OCCUPANCY ANALYTICS & ZONE UTILIZATION ===
-${state.rankedConsumersSummary}
-
-=== SECURITY EVENTS, ACCESS ALERTS & VISITORS ===
-${state.activeAnomaliesSummary}
-
-${recentTurns ? `=== RECENT CHAT ===\n${recentTurns}\n` : ''}
-Operations Question: "${state.question}"
-`.trim()
-    : isMaint
-    ? `
-Scope: ${state.scopeLabel}
-Timestamp: ${state.snapshot.timestamp}
-
-=== LIVE PREDICTIVE MAINTENANCE FLEET & TELEMETRY ===
-${state.rankedConsumersSummary}
-
-=== FLAGGED ASSETS & WORK ORDERS ===
-${state.activeAnomaliesSummary}
-
-${recentTurns ? `=== RECENT CHAT ===\n${recentTurns}\n` : ''}
-Engineer Question: "${state.question}"
-`.trim()
+  const prompt = isConversationalOrGeneral
+    ? `${recentTurns ? `=== RECENT CHAT ===\n${recentTurns}\n\n` : ''}User Message: "${state.question}"`
     : `
-Scope: ${state.scopeLabel}${state.snapshot.activeZone ? ` · Selected Area: ${state.snapshot.activeZone}` : ''}
-Snapshot Timestamp: ${state.snapshot.timestamp}
+Primary Question Focus: ${focusDomainsLabel}
+Selected Building Scope: ${state.scopeLabel}
+Requested Answer Mode: ${answerMode}
+Snapshot Time: ${state.snapshot?.timestamp || new Date().toISOString()}
 
-=== LIVE BUILDING ELECTRICITY & COOLING DATA ===
-${state.rankedConsumersSummary}
+=== 1. ENERGY INTELLIGENCE & MONITORING ===
+${state.m1Summary}
 
-=== ACTIVE ALERTS ===
-${state.activeAnomaliesSummary}
+=== 2. PREDICTIVE MAINTENANCE SYSTEM ===
+${state.m2Summary}
 
-=== PENDING SAVING TIPS ===
-${state.snapshot.pendingAgentTitles.length ? state.snapshot.pendingAgentTitles.join('; ') : 'None'}
+=== 3. OCCUPANCY & SECURITY INTELLIGENCE ===
+${state.m3Summary}
+
+=== 4. COST OPTIMIZATION & ENTERPRISE ===
+${state.m4Summary}
 
 ${recentTurns ? `=== RECENT CHAT ===\n${recentTurns}\n` : ''}
 User Question: "${state.question}"
 `.trim();
 
-  const systemInstruction = isCostExec
-    ? `You are the AI Cost Optimization & Executive Orchestration Analyst for ${state.scopeLabel}. Answer the user's question directly using live OPEX budget vs. actual vs. projected EOM figures, monthly/annualized USD savings, vendor contract utilization %, reclaimable USD, cross-agent ROI %, and composite facility health scores in the prompt. Write concise bullet points under 170 words, and generate 2 to 3 actionable cost-saving or vendor consolidation suggestions with clear USD impact labels (e.g., "Saves $1,840/mo · 0.5 mo payback"). Never invent vendor IDs or dollar values.`
-    : isOccSec
-    ? `You are the AI Occupancy & Security Assistant for ${state.scopeLabel}. Answer the user's question directly using the live occupancy percentages, seat counts, active visitors, 7-day forecast accuracy (%), security alerts, badge denials, and CCTV/door logs in the prompt. Write clear, practical bullet points under 170 words, and generate 2 to 3 actionable space optimization or security response suggestions with concise impact labels (e.g. "Frees ~24 seats · Cuts HVAC waste" or "Secures Floor 2 riser door"). Never invent badge IDs or room names not in the prompt.`
-    : isMaint
-    ? `You are the AI Maintenance Assistant for ${state.scopeLabel}. Answer the user's question directly using the live SQLite equipment health scores (/100), ISO 10816 vibration (mm/s), bearing temperatures (°C), pressure (PSI), remaining useful life (RUL hours), and work orders (WO-...) provided in the prompt. Write clear, practical, structured bullet points under 170 words, and generate 2 to 3 actionable maintenance recommendations with realistic downtime/cost impact labels (e.g., "Avoids ~18h downtime · Est. ₹24,000"). Never invent equipment IDs not present in the prompt and never claim you already dispatched a technician.`
-    : `You are the AI Energy Assistant for ${state.scopeLabel}. Write in simple, clear everyday English without complicated engineering jargon. Answer directly using the exact kW, kWh, %, °C, and area names in the prompt. Keep the answer concise with readable bullet points under 170 words, and generate 2 to 3 practical electricity-saving suggestions with realistic kW and CO2 estimates. Never claim you already changed a building setting.`;
+  const systemInstruction = isConversationalOrGeneral
+    ? `
+You are a helpful, friendly, intelligent AI Assistant (like a general LLM assistant) inside the FacilityOps application.
+- The user just sent a greeting, small talk, or a general non-facility question.
+- Reply naturally, warmly, accurately, and directly in simple, easy-to-read English — just like a modern LLM assistant!
+- If they say "hello" or "hi", greet them back warmly and let them know you can help with general questions or anything in their buildings.
+- Do NOT dump building statistics, energy numbers, rupee budgets, or forced bullet lists unless they specifically ask about building operations.
+- Return "suggestions": [] (an empty array) for greetings, casual chat, and general knowledge questions.
+`.trim()
+    : `
+You are the ONE **Unified FacilityOps AI Assistant** connected across all four building modules via LangGraph:
+1) Energy Intelligence & Monitoring (Energy Agent)
+2) Predictive Maintenance System (Maintenance Agent)
+3) Occupancy & Security Intelligence (Occupancy & Security Agents)
+4) Cost Optimization & Enterprise Deployment (Cost Optimization Agent)
+
+CRITICAL RULES:
+- **Completely Module-Independent:** You serve the entire application as one assistant. Answer ANY question about Energy, Machines & Repairs, Rooms & Security, Costs & Vendors, or combine multiple modules together in a single response based purely on what the user asked. Never limit or anchor your answer to a single screen.
+- **Simple, Everyday English:** Avoid technical or finance jargon (never write OPEX, EOM, arbitrage, SLA, ISO 10816, VAV static pressure, or kBTU). Always explain clearly so any manager or team member understands immediately.
+- **Building Names:** Always say **Building A**, **Building B**, and **Building C** (NEVER write FAC-001, FAC-002, or FAC-003).
+- **Currency:** Always write money in **Indian Rupees (₹)** using commas like ₹12,500 — NEVER dollars ($) or USD.
+- **Point-Wise Formatting:** Format building analysis point-wise (clean bullet points "- **Label:** ..." or numbered points "1. **Step:** ...") with each point separated by a real newline (\\n) and zero dense paragraphs. Use "**bold**" for key point labels and key numbers.
+- **Follow Exact Data:** Cite exact live numbers from the 4 sections above when relevant. Never invent machine IDs, vendor names, or claim you already sent a technician or changed a live building setting.
+
+${getAnswerModeInstructions(answerMode)}
+
+Return 2 to 3 practical action cards in "suggestions" with short plain-English titles, Building A/B/C in "campus", clear 1-sentence "rationale", and simple "impactLabel" (e.g. "Saves ₹2,400/mo · Cuts peak cooling" or "Avoids ~18h breakdown risk"). If the user only asked a casual or clarifying follow-up that doesn't warrant action cards, return [].
+`.trim();
 
   try {
     const { result: response, modelUsed } = await withGeminiFallback((model) =>
@@ -856,7 +1165,7 @@ User Question: "${state.question}"
               answer: {
                 type: Type.STRING,
                 description:
-                  'Direct, clear answer with bullet points under 170 words citing exact numbers from the live data.',
+                  'Natural conversational reply for greetings/general questions, or point-wise simple English answer for building questions.',
               },
               suggestions: {
                 type: Type.ARRAY,
@@ -865,32 +1174,32 @@ User Question: "${state.question}"
                   properties: {
                     title: {
                       type: Type.STRING,
-                      description: 'Short action title under 10 words',
+                      description: 'Short plain-English action title under 10 words',
                     },
                     campus: {
                       type: Type.STRING,
-                      description: 'Building or zone name',
+                      description: 'Building A, Building B, Building C, or All Buildings',
                     },
                     equipmentTag: {
                       type: Type.STRING,
-                      description: 'Equipment ID, vendor ID, asset name, or system name',
+                      description: 'Machine name, room name, vendor name, or system',
                     },
                     rationale: {
                       type: Type.STRING,
-                      description: '1-2 short sentences explaining why this action helps',
+                      description: '1 short sentence explaining why this helps',
                     },
                     estimatedSavingsKw: {
                       type: Type.NUMBER,
-                      description: 'Estimated kW saved (0 if purely mechanical/financial)',
+                      description: 'Estimated kW saved (0 if not electrical)',
                     },
                     estimatedCarbonTco2Yr: {
                       type: Type.NUMBER,
-                      description: 'Estimated annual tons CO2 saved (0 if purely mechanical/financial)',
+                      description: 'Estimated annual tons CO2 saved (0 if not electrical)',
                     },
                     impactLabel: {
                       type: Type.STRING,
                       description:
-                        'Short summary of expected benefit, e.g. "Saves $1,840/mo · 0.5 mo payback" or "Saves ~28 kW · 18 tCO2/yr"',
+                        'Short benefit summary in ₹ or kW/hours, e.g. "Saves ₹1,840/mo · Pays back in 0.5 mo"',
                     },
                     priority: {
                       type: Type.STRING,
@@ -926,15 +1235,18 @@ User Question: "${state.question}"
       parsed = {
         answer:
           response.text?.trim() ||
-          'Unable to parse diagnostic response at this time. Please retry your query.',
+          'Unable to format the response right now. Please try asking again.',
         suggestions: [],
       };
     }
 
-    const answerText =
-      typeof parsed.answer === 'string' && parsed.answer.trim()
-        ? parsed.answer.trim()
-        : 'Unable to synthesize a telemetry response at this time. Please retry your query.';
+    const answerText = normalizePointWiseFormatting(
+      replaceBuildingCodes(
+        typeof parsed.answer === 'string' && parsed.answer.trim()
+          ? parsed.answer.trim()
+          : 'Unable to prepare an answer right now. Please try asking again.'
+      )
+    );
 
     const suggestions: AiOptimizationSuggestion[] = (
       Array.isArray(parsed.suggestions) ? parsed.suggestions : []
@@ -942,24 +1254,15 @@ User Question: "${state.question}"
       .slice(0, 3)
       .map((item, idx) => ({
         id: `sug-${Date.now()}-${idx}`,
-        title: String(
-          item.title ||
-            (isCostExec
-              ? 'Execute Cost Optimization'
-              : isMaint
-              ? 'Inspect Flagged Equipment'
-              : 'Optimize Cooling Setpoint')
-        ),
-        campus: String(item.campus || state.scopeLabel),
-        equipmentTag: String(
-          item.equipmentTag || (isCostExec ? 'OPEX Portfolio' : isMaint ? 'Asset Fleet' : 'HVAC')
-        ),
-        rationale: String(item.rationale || ''),
+        title: replaceBuildingCodes(String(item.title || 'Apply Building Improvement')),
+        campus: replaceBuildingCodes(String(item.campus || getShortBuildingLabel(state.normalizedScope))),
+        equipmentTag: replaceBuildingCodes(String(item.equipmentTag || 'Building Systems')),
+        rationale: replaceBuildingCodes(String(item.rationale || '')),
         estimatedSavingsKw: Number(item.estimatedSavingsKw) || 0,
         estimatedCarbonTco2Yr: Number(item.estimatedCarbonTco2Yr) || 0,
         impactLabel:
           typeof item.impactLabel === 'string' && item.impactLabel.trim()
-            ? item.impactLabel.trim()
+            ? replaceBuildingCodes(item.impactLabel.trim())
             : undefined,
         priority:
           item.priority === 'High' || item.priority === 'Medium' || item.priority === 'Low'
@@ -967,45 +1270,49 @@ User Question: "${state.question}"
             : 'Medium',
       }));
 
+    if (cacheKey) {
+      if (aiResponseCache.size >= 30) {
+        const oldestKey = aiResponseCache.keys().next().value;
+        if (oldestKey) aiResponseCache.delete(oldestKey);
+      }
+      aiResponseCache.set(cacheKey, {
+        answer: answerText,
+        suggestions,
+        modelUsed,
+        expiresAt: Date.now() + AI_CACHE_TTL_MS,
+      });
+    }
+
     const durationMs = Math.max(4, Date.now() - started);
 
     return {
       answer: answerText,
       suggestions,
+      modelUsed,
       trace: [
         {
-          nodeId: 'analyzeAndRecommend',
-          label: isCostExec
-            ? 'Cost & Executive AI Diagnostics'
-            : isOccSec
-            ? 'Occupancy & Security AI Diagnostics'
-            : isMaint
-            ? 'Maintenance AI Diagnostics'
-            : 'Energy AI Diagnostics',
+          nodeId: 'analyze_and_recommend',
+          label: '6. Unified AI Synthesis',
           durationMs,
-          summary: `Diagnosed ${state.scopeLabel} and synthesized ${suggestions.length} recommendation(s) via ${modelUsed}`,
+          summary: `Connected all 4 building systems · ${suggestions.length} tip(s) via ${modelUsed}`,
         },
       ],
     };
   } catch (err) {
-    console.warn('[FacilityAgentGraph] Falling back to offline synthesis:', err);
+    const reason = err instanceof Error ? err.message : 'Gemini unavailable';
+    console.info(`[FacilityAgentGraph] Using connected offline synthesis (${reason}).`);
     const offline = buildOfflineFacilityAnalystResponse(state);
     const durationMs = Math.max(4, Date.now() - started);
     return {
       answer: offline.answer,
       suggestions: offline.suggestions,
+      modelUsed: offline.modelUsed,
       trace: [
         {
-          nodeId: 'analyzeAndRecommend',
-          label: isCostExec
-            ? 'Cost & Executive AI Diagnostics'
-            : isOccSec
-            ? 'Occupancy & Security AI Diagnostics'
-            : isMaint
-            ? 'Maintenance AI Diagnostics'
-            : 'Energy AI Diagnostics',
+          nodeId: 'analyze_and_recommend',
+          label: '6. Unified AI Synthesis',
           durationMs,
-          summary: `Diagnosed ${state.scopeLabel} via ${offline.modelUsed} fallback`,
+          summary: `Connected all 4 building systems via ${offline.modelUsed}`,
         },
       ],
     };
@@ -1013,404 +1320,93 @@ User Question: "${state.question}"
 }
 
 const compiledWorkflow = new StateGraph(FacilityGraphAnnotation)
-  .addNode('collectTelemetry', collectTelemetryNode)
-  .addNode('analyzeAndRecommend', analyzeAndRecommendNode)
-  .addEdge(START, 'collectTelemetry')
-  .addEdge('collectTelemetry', 'analyzeAndRecommend')
-  .addEdge('analyzeAndRecommend', END)
+  .addNode('route_query_scope', routeQueryScopeNode)
+  .addNode('collect_m1_energy', collectM1EnergyNode)
+  .addNode('collect_m2_maintenance', collectM2MaintenanceNode)
+  .addNode('collect_m3_occupancy_security', collectM3OccupancySecurityNode)
+  .addNode('collect_m4_cost_executive', collectM4CostExecutiveNode)
+  .addNode('analyze_and_recommend', analyzeAndRecommendNode)
+  .addEdge(START, 'route_query_scope')
+  .addEdge('route_query_scope', 'collect_m1_energy')
+  .addEdge('collect_m1_energy', 'collect_m2_maintenance')
+  .addEdge('collect_m2_maintenance', 'collect_m3_occupancy_security')
+  .addEdge('collect_m3_occupancy_security', 'collect_m4_cost_executive')
+  .addEdge('collect_m4_cost_executive', 'analyze_and_recommend')
+  .addEdge('analyze_and_recommend', END)
   .compile();
 
 export async function runFacilityAnalystGraph(input: {
   question: string;
   history?: { role: 'user' | 'assistant'; content: string }[];
   snapshot: BackendTelemetrySnapshot;
+  answerMode?: AiAnswerMode;
 }): Promise<{
   answer: string;
   suggestions: AiOptimizationSuggestion[];
   trace: LangGraphTraceStep[];
+  modelUsed: string;
 }> {
+  const answerMode = normalizeAiAnswerMode(input.answerMode ?? input.snapshot.answerMode);
   const result = await compiledWorkflow.invoke({
     question: input.question,
     history: input.history || [],
     snapshot: input.snapshot,
+    answerMode,
   });
 
   return {
     answer: result.answer,
     suggestions: result.suggestions,
     trace: result.trace,
+    modelUsed: result.modelUsed || 'connected-langgraph-offline',
   };
 }
 
 // ============================================================================
-// 2. Milestone 4 LangGraph Cost Optimization Analyst Graph
+// 2. Unified Compatibility Wrapper for /api/m4/analyze
+//    Routes through the exact same ONE cross-module LangGraph assistant above.
 // ============================================================================
-
-const CostOptimizationAnnotation = Annotation.Root({
-  question: Annotation<string>({
-    reducer: (_left, right) => right,
-    default: () => '',
-  }),
-  facilityId: Annotation<string>({
-    reducer: (_left, right) => right,
-    default: () => 'ALL',
-  }),
-  history: Annotation<{ role: 'user' | 'assistant'; content: string }[]>({
-    reducer: (_left, right) => right,
-    default: () => [],
-  }),
-  kpiContext: Annotation<M4AnalyzeKpiContext>({
-    reducer: (_left, right) => right,
-  }),
-  contextSummary: Annotation<string>({
-    reducer: (_left, right) => right,
-    default: () => '',
-  }),
-  opportunitiesSummary: Annotation<string>({
-    reducer: (_left, right) => right,
-    default: () => '',
-  }),
-  answer: Annotation<string>({
-    reducer: (_left, right) => right,
-    default: () => '',
-  }),
-  suggestions: Annotation<AiOptimizationSuggestion[]>({
-    reducer: (_left, right) => right,
-    default: () => [],
-  }),
-  modelUsed: Annotation<string>({
-    reducer: (_left, right) => right,
-    default: () => 'deterministic-offline-cost-analyst',
-  }),
-  trace: Annotation<LangGraphTraceStep[]>({
-    reducer: (left, right) => left.concat(right),
-    default: () => [],
-  }),
-});
-
-type CostOptimizationState = typeof CostOptimizationAnnotation.State;
-
-async function collectCostContextNode(state: CostOptimizationState) {
-  const started = Date.now();
-  const scope = normalizeM4FacilityScope(state.facilityId);
-  const ctx = formatM4ContextSummaries(scope);
-
-  const kpiContext: M4AnalyzeKpiContext = {
-    facility_id: scope,
-    total_monthly_budget_usd: ctx.overview.kpis.total_monthly_budget_usd,
-    total_actual_spend_usd: ctx.overview.kpis.total_actual_spend_usd,
-    total_monthly_savings_usd: ctx.overview.kpis.total_monthly_savings_usd,
-    reclaimable_vendor_usd: ctx.overview.kpis.reclaimable_vendor_usd,
-    cross_agent_roi_pct: ctx.overview.kpis.cross_agent_roi_pct,
-    composite_facility_health_score: ctx.overview.kpis.composite_facility_health_score,
-  };
-
-  const durationMs = Math.max(4, Date.now() - started);
-
-  return {
-    facilityId: scope,
-    kpiContext,
-    contextSummary: ctx.consumerLines,
-    opportunitiesSummary: ctx.anomalyLines,
-    trace: [
-      {
-        nodeId: 'collect_cost_context',
-        label: 'Cost & Cross-Agent Context Collector',
-        durationMs,
-        summary: `Aggregated OPEX ($${kpiContext.total_actual_spend_usd.toLocaleString()}/$${kpiContext.total_monthly_budget_usd.toLocaleString()}), $${kpiContext.reclaimable_vendor_usd.toLocaleString()} vendor reclaimable & ${kpiContext.cross_agent_roi_pct}% ROI for ${scope}`,
-      },
-    ],
-  };
-}
-
-function buildOfflineCostOptimizationAnswer(state: CostOptimizationState): {
-  answer: string;
-  suggestions: AiOptimizationSuggestion[];
-  modelUsed: string;
-} {
-  const scope = state.facilityId;
-  const overview = getCostExecutiveOverview(scope);
-  const roi = getRoiReport(scope);
-  const analytics = getExecutiveAnalytics(scope);
-  const qLower = state.question.toLowerCase();
-
-  const pendingRecs = overview.recommendations.filter((r) => r.status === 'Pending');
-  const underusedVendors = overview.vendor_contracts
-    .filter((v) => v.utilization_pct < 70 || v.action_tag !== 'Optimal')
-    .sort((a, b) => b.reclaimable_usd - a.reclaimable_usd);
-
-  const bullets: string[] = [
-    `**Cost & Executive Analysis (${getScopeLabel(scope)}):**`,
-    `- **Monthly & Annualized Savings:** **$${overview.kpis.total_monthly_savings_usd.toLocaleString()}/mo** (**$${overview.kpis.annualized_savings_usd.toLocaleString()}/yr**), delivering **${overview.kpis.cost_reduction_pct}%** OPEX reduction, **${overview.kpis.cross_agent_roi_pct}%** cross-agent ROI, and **${roi.roi_summary.net_roi_pct}%** net ROI (${roi.roi_summary.avg_payback_months} mo avg payback).`,
-    `- **Budget Compliance:** Actual spend is **$${overview.kpis.total_actual_spend_usd.toLocaleString()}** against a **$${overview.kpis.total_monthly_budget_usd.toLocaleString()}** monthly budget (projected EOM $${overview.kpis.total_projected_eom_usd.toLocaleString()}, **${overview.kpis.budget_variance_pct}%** variance — **${overview.kpis.budget_compliance_status}**).`,
-  ];
-
-  if (
-    qLower.includes('vendor') ||
-    qLower.includes('consolidat') ||
-    qLower.includes('renegoti') ||
-    qLower.includes('retainer') ||
-    underusedVendors.length > 0
-  ) {
-    const vendorNames = underusedVendors
-      .slice(0, 3)
-      .map(
-        (v) =>
-          `${v.vendor_name} (${v.utilization_pct}% used, $${v.reclaimable_usd.toLocaleString()}/mo -> ${v.action_tag})`
-      )
-      .join('; ');
-    bullets.push(
-      `- **Vendor Optimization ($${overview.kpis.reclaimable_vendor_usd.toLocaleString()}/mo reclaimable):** ${vendorNames || 'Contracts currently operating optimally.'}`
-    );
-  }
-
-  if (pendingRecs.length > 0) {
-    const topRec = pendingRecs[0];
-    bullets.push(
-      `- **Top Pending Action (${topRec.rec_id}):** ${topRec.title} saves **$${topRec.monthly_savings_usd.toLocaleString()}/mo** ($${topRec.annual_savings_usd.toLocaleString()}/yr, ${topRec.payback_months} mo payback).`
-    );
-  }
-
-  bullets.push(
-    `- **Cross-Agent Health:** Composite score **${analytics.facility_health_score}/100** (Peak Tariff Avoided: **$${overview.kpis.peak_tariff_avoided_usd.toLocaleString()}/mo**).`
-  );
-
-  const nowStamp = Date.now();
-  const suggestions: AiOptimizationSuggestion[] = [];
-
-  for (const rec of pendingRecs.slice(0, 2)) {
-    suggestions.push({
-      id: `m4-sug-${nowStamp}-${suggestions.length}`,
-      title: rec.title,
-      campus: FACILITY_LABELS[rec.facility_id] || rec.facility_id,
-      equipmentTag: `${rec.rec_id} · ${rec.target_asset_or_zone}`,
-      rationale: rec.description,
-      estimatedSavingsKw: rec.source_agent === 'M1' ? 24 : 0,
-      estimatedCarbonTco2Yr: rec.source_agent === 'M1' ? 14.5 : 0,
-      impactLabel: `Saves $${rec.monthly_savings_usd.toLocaleString()}/mo · ${rec.payback_months} mo payback`,
-      priority: rec.effort === 'Low' ? 'High' : 'Medium',
-    });
-  }
-
-  for (const v of underusedVendors) {
-    if (suggestions.length >= 3) break;
-    suggestions.push({
-      id: `m4-sug-${nowStamp}-${suggestions.length}`,
-      title: `${v.action_tag} ${v.vendor_name}`,
-      campus: FACILITY_LABELS[v.facility_id] || v.facility_id,
-      equipmentTag: `${v.vendor_id} · ${v.service_domain}`,
-      rationale: `Current utilization is ${v.utilization_pct}% with SLA ${v.sla_score_pct}%; converting to demand-tiered SLA reclaims $${v.reclaimable_usd.toLocaleString()}/mo.`,
-      estimatedSavingsKw: 0,
-      estimatedCarbonTco2Yr: 0,
-      impactLabel: `Reclaims $${v.reclaimable_usd.toLocaleString()}/mo · ${v.action_tag}`,
-      priority: v.reclaimable_usd >= 900 ? 'High' : 'Medium',
-    });
-  }
-
-  if (suggestions.length === 0) {
-    const topBuilding = [...overview.building_benchmarks].sort(
-      (a, b) => b.monthly_savings_usd - a.monthly_savings_usd
-    )[0];
-    suggestions.push({
-      id: `m4-sug-${nowStamp}-0`,
-      title: 'Scale Cross-Agent Peak Tariff Playbook',
-      campus: topBuilding?.facility_name || getScopeLabel(scope),
-      equipmentTag: topBuilding?.facility_id || scope,
-      rationale: 'Replicate automated chiller tariff shedding and demand-controlled HVAC across all buildings.',
-      estimatedSavingsKw: 22,
-      estimatedCarbonTco2Yr: 12.8,
-      impactLabel: `Protects $${overview.kpis.peak_tariff_avoided_usd.toLocaleString()}/mo tariff savings`,
-      priority: 'Medium',
-    });
-  }
-
-  return {
-    answer: bullets.join('\n'),
-    suggestions,
-    modelUsed: 'deterministic-offline-cost-analyst',
-  };
-}
-
-async function analyzeCostAndRoiNode(state: CostOptimizationState) {
-  const started = Date.now();
-  const ai = getOptionalGeminiClient();
-
-  if (!ai) {
-    const offline = buildOfflineCostOptimizationAnswer(state);
-    const durationMs = Math.max(4, Date.now() - started);
-    return {
-      answer: offline.answer,
-      suggestions: offline.suggestions,
-      modelUsed: offline.modelUsed,
-      trace: [
-        {
-          nodeId: 'analyze_cost_and_roi',
-          label: 'Cost & ROI Synthesis',
-          durationMs,
-          summary: `Synthesized ${offline.suggestions.length} cost/vendor action(s) for ${state.facilityId} via ${offline.modelUsed}`,
-        },
-      ],
-    };
-  }
-
-  const recentTurns = state.history
-    .slice(-4)
-    .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
-    .join('\n');
-
-  const prompt = `
-Scope: ${getScopeLabel(state.facilityId)} (${state.facilityId})
-
-=== OPEX LEDGER, ROI & VENDOR CONTRACTS ===
-${state.contextSummary}
-
-=== PENDING OPPORTUNITIES, BUDGET ALERTS & CROSS-AGENT CORRELATIONS ===
-${state.opportunitiesSummary}
-
-${recentTurns ? `=== RECENT CHAT ===\n${recentTurns}\n` : ''}
-Executive Question: "${state.question}"
-`.trim();
-
-  try {
-    const { result: response, modelUsed } = await withGeminiFallback((model) =>
-      ai.models.generateContent({
-        model,
-        contents: prompt,
-        config: {
-          ...(model === 'gemini-4-hydrogen'
-            ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-            : {}),
-          systemInstruction:
-            'You are the Milestone 4 Cost Optimization & Executive Finance Agent. Answer directly using the exact USD budget, actual spend, projected EOM variance, monthly/annualized savings, vendor contract utilization %, reclaimable USD, payback months, and cross-agent ROI % in the prompt. Provide clear bullet points under 180 words and 2 to 3 prioritized cost/vendor recommendations with impactLabel values.',
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              answer: { type: Type.STRING },
-              suggestions: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    title: { type: Type.STRING },
-                    campus: { type: Type.STRING },
-                    equipmentTag: { type: Type.STRING },
-                    rationale: { type: Type.STRING },
-                    estimatedSavingsKw: { type: Type.NUMBER },
-                    estimatedCarbonTco2Yr: { type: Type.NUMBER },
-                    impactLabel: { type: Type.STRING },
-                    priority: { type: Type.STRING },
-                  },
-                  required: [
-                    'title',
-                    'campus',
-                    'equipmentTag',
-                    'rationale',
-                    'estimatedSavingsKw',
-                    'estimatedCarbonTco2Yr',
-                    'impactLabel',
-                    'priority',
-                  ],
-                },
-              },
-            },
-            required: ['answer', 'suggestions'],
-          },
-        },
-      })
-    );
-
-    const parsed = JSON.parse((response.text ?? '{}').trim()) as {
-      answer?: string;
-      suggestions?: Omit<AiOptimizationSuggestion, 'id'>[];
-    };
-
-    const offlineBackup = buildOfflineCostOptimizationAnswer(state);
-    const answerText =
-      typeof parsed.answer === 'string' && parsed.answer.trim()
-        ? parsed.answer.trim()
-        : offlineBackup.answer;
-
-    const suggestions: AiOptimizationSuggestion[] =
-      Array.isArray(parsed.suggestions) && parsed.suggestions.length > 0
-        ? parsed.suggestions.slice(0, 3).map((item, idx) => ({
-            id: `m4-sug-${Date.now()}-${idx}`,
-            title: String(item.title || 'Optimize OPEX Allocation'),
-            campus: String(item.campus || getScopeLabel(state.facilityId)),
-            equipmentTag: String(item.equipmentTag || 'OPEX Portfolio'),
-            rationale: String(item.rationale || ''),
-            estimatedSavingsKw: Number(item.estimatedSavingsKw) || 0,
-            estimatedCarbonTco2Yr: Number(item.estimatedCarbonTco2Yr) || 0,
-            impactLabel:
-              typeof item.impactLabel === 'string' && item.impactLabel.trim()
-                ? item.impactLabel.trim()
-                : undefined,
-            priority:
-              item.priority === 'High' || item.priority === 'Medium' || item.priority === 'Low'
-                ? item.priority
-                : 'Medium',
-          }))
-        : offlineBackup.suggestions;
-
-    const durationMs = Math.max(4, Date.now() - started);
-    return {
-      answer: answerText,
-      suggestions,
-      modelUsed,
-      trace: [
-        {
-          nodeId: 'analyze_cost_and_roi',
-          label: 'Cost & ROI Synthesis',
-          durationMs,
-          summary: `Synthesized ${suggestions.length} cost/vendor action(s) for ${state.facilityId} via ${modelUsed}`,
-        },
-      ],
-    };
-  } catch (err) {
-    console.warn('[CostOptimizationGraph] Falling back to offline synthesis:', err);
-    const offline = buildOfflineCostOptimizationAnswer(state);
-    const durationMs = Math.max(4, Date.now() - started);
-    return {
-      answer: offline.answer,
-      suggestions: offline.suggestions,
-      modelUsed: offline.modelUsed,
-      trace: [
-        {
-          nodeId: 'analyze_cost_and_roi',
-          label: 'Cost & ROI Synthesis',
-          durationMs,
-          summary: `Synthesized ${offline.suggestions.length} cost/vendor action(s) via ${offline.modelUsed} fallback`,
-        },
-      ],
-    };
-  }
-}
-
-const compiledCostWorkflow = new StateGraph(CostOptimizationAnnotation)
-  .addNode('collect_cost_context', collectCostContextNode)
-  .addNode('analyze_cost_and_roi', analyzeCostAndRoiNode)
-  .addEdge(START, 'collect_cost_context')
-  .addEdge('collect_cost_context', 'analyze_cost_and_roi')
-  .addEdge('analyze_cost_and_roi', END)
-  .compile();
 
 export async function runCostOptimizationGraph(input: {
   question: string;
   facility_id?: string;
   history?: { role: 'user' | 'assistant'; content: string }[];
+  answerMode?: AiAnswerMode;
 }): Promise<M4AnalyzeResponse> {
   const scope = normalizeM4FacilityScope(input.facility_id);
-  const result = await compiledCostWorkflow.invoke({
+  const overview = getCostExecutiveOverview(scope);
+  const kpiContext: M4AnalyzeKpiContext = {
+    facility_id: scope,
+    total_monthly_budget_usd: overview.kpis.total_monthly_budget_usd,
+    total_actual_spend_usd: overview.kpis.total_actual_spend_usd,
+    total_monthly_savings_usd: overview.kpis.total_monthly_savings_usd,
+    reclaimable_vendor_usd: overview.kpis.reclaimable_vendor_usd,
+    cross_agent_roi_pct: overview.kpis.cross_agent_roi_pct,
+    composite_facility_health_score: overview.kpis.composite_facility_health_score,
+  };
+
+  const unifiedSnapshot: BackendTelemetrySnapshot = {
+    answerMode: normalizeAiAnswerMode(input.answerMode),
+    facilityScope: scope,
+    activeSiteId: scope,
+    timestamp: new Date().toISOString(),
+    sites: [],
+    sensors: [],
+    pendingAgentTitles: [],
+  };
+
+  const result = await runFacilityAnalystGraph({
     question: input.question,
-    facilityId: scope,
     history: input.history || [],
+    snapshot: unifiedSnapshot,
+    answerMode: input.answerMode,
   });
 
   return {
     answer: result.answer,
     suggestions: result.suggestions,
     trace: result.trace,
-    kpi_context: result.kpiContext,
+    kpi_context: kpiContext,
     model_used: result.modelUsed,
   };
 }
@@ -1555,9 +1551,9 @@ async function collectEnergySignalsNode(state: OrchestrationGraphState) {
     trace: [
       {
         nodeId: 'collect_energy_signals',
-        label: 'M1 Energy Signal Collector',
+        label: '1. Energy Agent',
         durationMs,
-        summary: `${energySignals.total_kwh.toLocaleString()} kWh (7d), peak ${energySignals.peak_kw} kW, efficiency ${energySignals.avg_efficiency_score}%, ${energySignals.anomalies_count} anomalies, ${energySignals.pending_recs_count} pending recs`,
+        summary: `${energySignals.total_kwh.toLocaleString()} kWh (7d), peak ${energySignals.peak_kw} kW, ${energySignals.avg_efficiency_score}% efficiency, ${energySignals.anomalies_count} alerts, ${energySignals.pending_recs_count} tips`,
       },
     ],
   };
@@ -1587,9 +1583,9 @@ async function collectMaintenanceSignalsNode(state: OrchestrationGraphState) {
     trace: [
       {
         nodeId: 'collect_maintenance_signals',
-        label: 'M2 Maintenance Signal Collector',
+        label: '2. Maintenance Agent',
         durationMs,
-        summary: `Health ${maintenanceSignals.composite_score}/100 (${maintenanceSignals.health_tier}), ${maintenanceSignals.critical_count} critical / ${maintenanceSignals.warning_count} warning, ${maintenanceSignals.open_work_orders} open WOs, ${maintenanceSignals.downtime_avoided_hours}h downtime avoided`,
+        summary: `Health ${maintenanceSignals.composite_score}/100, ${maintenanceSignals.critical_count} urgent / ${maintenanceSignals.warning_count} watch, ${maintenanceSignals.open_work_orders} open repairs, ${maintenanceSignals.downtime_avoided_hours}h downtime saved`,
       },
     ],
   };
@@ -1620,9 +1616,9 @@ async function collectOccupancySecuritySignalsNode(state: OrchestrationGraphStat
     trace: [
       {
         nodeId: 'collect_occupancy_security_signals',
-        label: 'M3 Occupancy & Security Collector',
+        label: '3. Occupancy & Security',
         durationMs,
-        summary: `${occupancySignals.occupancy_rate_pct}% occupancy, ${occupancySignals.underutilized_zones_count} underutilized zone(s), ${occupancySignals.open_security_events_count} open security events, ${triggeredRules.length} triggered rule(s)`,
+        summary: `${occupancySignals.occupancy_rate_pct}% full, ${occupancySignals.underutilized_zones_count} quiet area(s), ${occupancySignals.open_security_events_count} open alerts, ${triggeredRules.length} rule alert(s)`,
       },
     ],
   };
@@ -1655,9 +1651,9 @@ async function optimizeCostAndVendorsNode(state: OrchestrationGraphState) {
     trace: [
       {
         nodeId: 'optimize_cost_and_vendors',
-        label: 'M4 Cost & Vendor Optimizer',
+        label: '4. Cost Optimization',
         durationMs,
-        summary: `Budget variance ${costVendorSignals.budget_variance_pct}%, ${costVendorSignals.underutilized_vendors_count} underutilized vendor(s) ($${costVendorSignals.reclaimable_vendor_usd.toLocaleString()}/mo reclaimable), ${pendingRecs.length} pending ROI action(s)`,
+        summary: `${costVendorSignals.budget_variance_pct}% vs budget, ${costVendorSignals.underutilized_vendors_count} underused vendor(s) (₹${costVendorSignals.reclaimable_vendor_usd.toLocaleString('en-IN')}/mo unused), ${pendingRecs.length} open saving plan(s)`,
       },
     ],
   };
@@ -1675,12 +1671,12 @@ async function synthesizeExecutiveOrchestrationNode(state: OrchestrationGraphSta
 
   const defaultPlaybookName =
     trigger === 'M1'
-      ? 'Cross-Agent Peak Tariff & HVAC Arbitrage'
+      ? 'Lower Peak Power & Cooling Costs'
       : trigger === 'M2'
-      ? 'Predictive Maintenance & Outage Cost Shield'
+      ? 'Fix Machines Early to Prevent Breakdowns'
       : trigger === 'M3'
-      ? 'Occupancy-Driven HVAC Setback & Security Lock'
-      : 'Executive OPEX & Vendor Consolidation Cycle';
+      ? 'Turn Down Cooling in Quiet Rooms'
+      : 'Balance Budgets & Trim Unused Vendor Fees';
 
   const playbookName = focus
     ? `${defaultPlaybookName} (${focus.slice(0, 48)})`
@@ -1705,26 +1701,26 @@ async function synthesizeExecutiveOrchestrationNode(state: OrchestrationGraphSta
   );
 
   let actionSummary =
-    `${collaboratingAgents} synchronized on ${getScopeLabel(scope)} (Composite Health ${costVendorSignals.composite_health_score}/100): ` +
-    `M1 (${energySignals.avg_efficiency_score}% eff, ${energySignals.peak_kw} kW peak), ` +
-    `M2 (${maintenanceSignals.composite_score}/100 health, ${maintenanceSignals.open_work_orders} open WOs), ` +
-    `M3 (${occupancySignals.occupancy_rate_pct}% occ, ${occupancySignals.open_security_events_count} open security events), ` +
-    `M4 ($${costVendorSignals.total_ai_savings_usd.toLocaleString()}/mo OPEX savings, $${costVendorSignals.reclaimable_vendor_usd.toLocaleString()}/mo vendor reclaimable).` +
+    `Checked all 4 systems for ${getShortBuildingLabel(scope)} (Overall Score ${costVendorSignals.composite_health_score}/100): ` +
+    `Energy (${energySignals.avg_efficiency_score}% efficiency, ${energySignals.peak_kw} kW peak), ` +
+    `Repairs (${maintenanceSignals.composite_score}/100 health, ${maintenanceSignals.open_work_orders} open tasks), ` +
+    `Rooms & Security (${occupancySignals.occupancy_rate_pct}% full, ${occupancySignals.open_security_events_count} open alerts), ` +
+    `Budget (₹${costVendorSignals.total_ai_savings_usd.toLocaleString('en-IN')}/mo saved, ₹${costVendorSignals.reclaimable_vendor_usd.toLocaleString('en-IN')}/mo unused vendor spend).` +
     (focus ? ` Focus: ${focus}.` : '');
   let modelUsed = 'deterministic-offline-orchestrator';
 
   const ai = getOptionalGeminiClient();
   if (ai) {
     const prompt = `
-Synthesize a concise 2-sentence executive cross-agent orchestration action summary for ${getScopeLabel(scope)} (${scope}).
-Trigger Agent: ${trigger}
-Focus: ${focus || 'Autonomous cross-agent optimization'}
-Composite Facility Health Score: ${costVendorSignals.composite_health_score}/100
-M1 Energy: ${energySignals.total_kwh} kWh (7d), peak ${energySignals.peak_kw} kW, efficiency ${energySignals.avg_efficiency_score}%, ${energySignals.anomalies_count} anomalies
-M2 Maintenance: health ${maintenanceSignals.composite_score}/100 (${maintenanceSignals.health_tier}), ${maintenanceSignals.critical_count} critical, ${maintenanceSignals.open_work_orders} open WOs
-M3 Occupancy & Security: ${occupancySignals.occupancy_rate_pct}% occupied, ${occupancySignals.underutilized_zones_count} underutilized zones, ${occupancySignals.open_security_events_count} open security events
-M4 Cost & Vendors: ${costVendorSignals.budget_variance_pct}% budget variance, $${costVendorSignals.total_ai_savings_usd}/mo AI savings, $${costVendorSignals.reclaimable_vendor_usd}/mo reclaimable vendor spend
-Top Correlation: ${leadCorrelation?.title || 'Cross-agent energy/maintenance/occupancy coordination'}
+Write a short, 2-sentence plain-English summary of what this all-systems check found for ${getScopeLabel(scope)}.
+Started From: ${trigger}
+Focus: ${focus || 'Save money and keep buildings running smoothly'}
+Overall Building Score: ${costVendorSignals.composite_health_score}/100
+Energy Intelligence & Monitoring: ${energySignals.total_kwh} kWh (7d), peak ${energySignals.peak_kw} kW, efficiency ${energySignals.avg_efficiency_score}%, ${energySignals.anomalies_count} alerts
+Predictive Maintenance System: health ${maintenanceSignals.composite_score}/100 (${maintenanceSignals.health_tier}), ${maintenanceSignals.critical_count} urgent, ${maintenanceSignals.open_work_orders} open tasks
+Occupancy & Security Intelligence: ${occupancySignals.occupancy_rate_pct}% full, ${occupancySignals.underutilized_zones_count} quiet areas, ${occupancySignals.open_security_events_count} open alerts
+Cost Optimization & Enterprise: ${costVendorSignals.budget_variance_pct}% vs budget, ₹${costVendorSignals.total_ai_savings_usd.toLocaleString('en-IN')}/mo saved, ₹${costVendorSignals.reclaimable_vendor_usd.toLocaleString('en-IN')}/mo unused vendor spend
+Top Linked Issue: ${leadCorrelation?.title || 'Coordinate power, repairs, rooms, and budget'}
 `.trim();
 
     try {
@@ -1737,7 +1733,7 @@ Top Correlation: ${leadCorrelation?.title || 'Cross-agent energy/maintenance/occ
               ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
               : {}),
             systemInstruction:
-              'You are the Executive Cross-Agent Orchestration Synthesizer. Return strict JSON with action_summary (2 concise sentences citing exact live metrics and coordinated actions across M1-M4).',
+              'Write in simple, everyday English with no technical or finance jargon (call buildings Building A, Building B, or Building C — never FAC-001/002/003), and write all money amounts in Indian Rupees (₹), never dollars ($) or USD. Return strict JSON with action_summary (2 short, clear sentences naming the key numbers and savings across Energy, Repairs, Rooms & Security, and Budget).',
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -1755,7 +1751,8 @@ Top Correlation: ${leadCorrelation?.title || 'Cross-agent energy/maintenance/occ
         modelUsed = geminiModel;
       }
     } catch (err) {
-      console.warn('[CrossAgentOrchestration] Gemini unavailable, using deterministic summary:', err);
+      const reason = err instanceof Error ? err.message : 'Gemini unavailable';
+      console.info(`[CrossAgentOrchestration] Using deterministic summary (${reason}).`);
     }
   }
 
@@ -1777,9 +1774,9 @@ Top Correlation: ${leadCorrelation?.title || 'Cross-agent energy/maintenance/occ
   const durationMs = Math.max(4, Date.now() - started);
   const finalStep: LangGraphTraceStep = {
     nodeId: 'synthesize_executive_orchestration',
-    label: 'Executive Cross-Agent Synthesizer',
+    label: '5. Combine Results',
     durationMs,
-    summary: `Recorded ${persistedEvent.event_id} (${collaboratingAgents}, Health ${costVendorSignals.composite_health_score}/100, +$${estimatedRealizedUsd}/mo) via ${modelUsed}`,
+    summary: `Saved ${persistedEvent.event_id} (Overall Score ${costVendorSignals.composite_health_score}/100, +₹${estimatedRealizedUsd.toLocaleString('en-IN')}/mo)`,
   };
 
   const orchestrationResult: M4OrchestrateResponse = {

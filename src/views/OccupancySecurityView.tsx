@@ -139,10 +139,10 @@ export function OccupancySecurityView() {
       if (!res.ok) throw new Error('Agent benchmark simulation failed.');
       await loadOverview(true);
       showToast(
-        `Re-ran Occupancy & Security Agents and forecast benchmark for ${scopeShortName}.`
+        `Updated people forecast and security checks for ${scopeShortName}.`
       );
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Simulation failed', true);
+      showToast(err instanceof Error ? err.message : 'Refresh failed', true);
     } finally {
       setIsSimulating(false);
     }
@@ -154,14 +154,14 @@ export function OccupancySecurityView() {
       const res = await fetch(`/api/m3/zones/${encodeURIComponent(zoneId)}/optimize`, {
         method: 'POST',
       });
-      if (!res.ok) throw new Error('Zone optimization failed.');
+      if (!res.ok) throw new Error('Room cooling adjustment failed.');
       const data = (await res.json()) as { zone?: OccupancyZoneRecord };
       await loadOverview(true);
       showToast(
-        `Optimized workspace & HVAC sync for ${data.zone?.zone_name || zoneId}.`
+        `Adjusted cooling and space balance for ${data.zone?.zone_name || zoneId}.`
       );
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Optimization failed', true);
+      showToast(err instanceof Error ? err.message : 'Adjustment failed', true);
     } finally {
       setOptimizingZoneId(null);
     }
@@ -175,14 +175,14 @@ export function OccupancySecurityView() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ facility_id: occupancyBuildingId }),
       });
-      if (!res.ok) throw new Error('Batch zone rebalancing failed.');
+      if (!res.ok) throw new Error('Could not balance crowded rooms.');
       const data = (await res.json()) as { zones_optimized?: number };
       await loadOverview(true);
       showToast(
-        `Rebalanced ${data.zones_optimized ?? 0} high-density zone(s) and activated VAV airflow boost.`
+        `Balanced cooling and airflow in ${data.zones_optimized ?? 0} busy room(s).`
       );
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Batch rebalancing failed', true);
+      showToast(err instanceof Error ? err.message : 'Balance failed', true);
     } finally {
       setIsBatchOptimizing(false);
     }
@@ -274,24 +274,30 @@ export function OccupancySecurityView() {
   };
 
   const handleAskAiSecurityEvent = (ev: SecurityEventRecord) => {
+    const bName =
+      BUILDING_PROFILES[ev.facility_id as keyof typeof BUILDING_PROFILES]?.shortName ||
+      ev.facility_id;
     const prompt = [
-      `Investigate Security Event #${ev.sec_id} (${ev.event_type}) in ${ev.zone_name} (${ev.facility_id}):`,
-      `- Category: ${ev.category} | Severity: ${ev.severity} | Status: ${ev.status}`,
-      `- Camera/Badge: ${ev.camera_or_badge} | Assigned Officer: ${ev.assigned_officer}`,
+      `Please explain Security Alert #${ev.sec_id} (${ev.event_type}) in ${ev.zone_name}, ${bName} using simple, everyday English:`,
+      `- Type: ${ev.category} | Priority: ${ev.severity} | Status: ${ev.status}`,
+      `- Camera or Badge: ${ev.camera_or_badge} | Officer: ${ev.assigned_officer}`,
       `- Details: ${ev.details}`,
-      `- Investigation Notes: ${ev.investigation_notes || 'None yet'}`,
-      `Recommend immediate containment steps, CCTV/badge correlation checks, and whether to escalate to Security Operations.`,
+      `- Notes so far: ${ev.investigation_notes || 'None yet'}`,
+      `Tell us what happened, what to check on camera or badge logs, and what the security guard should do next.`,
     ].join('\n');
     void askFacilityAnalyst(prompt, true);
   };
 
   const handleAskAiZone = (zone: OccupancyZoneRecord) => {
+    const bName =
+      BUILDING_PROFILES[zone.facility_id as keyof typeof BUILDING_PROFILES]?.shortName ||
+      zone.facility_id;
     const prompt = [
-      `Analyze occupancy and HVAC synchronization for ${zone.zone_name} (${zone.floor_label}, ${zone.category}, ${zone.facility_id}):`,
-      `- Occupancy: ${zone.current_occupancy}/${zone.capacity} (${zone.utilization_pct}%) | Active Visitors: ${zone.active_visitors}`,
-      `- Status: ${zone.status} | +4h Forecast: ${zone.forecast_next_4h_pct}% | Peak Window: ${zone.peak_window}`,
-      `- HVAC Sync: ${zone.hvac_sync_status} | Security: ${zone.camera_count} cameras, ${zone.door_status}`,
-      `Provide workspace allocation and energy-saving ventilation adjustments.`,
+      `Please explain in simple English how busy ${zone.zone_name} (${zone.floor_label}, ${zone.category}, ${bName}) is and how to adjust cooling:`,
+      `- People Inside: ${zone.current_occupancy}/${zone.capacity} (${zone.utilization_pct}%) | Guests: ${zone.active_visitors}`,
+      `- Crowd Status: ${zone.status} | Next 4 Hours: ${zone.forecast_next_4h_pct}% | Busiest Time: ${zone.peak_window}`,
+      `- Cooling Mode: ${zone.hvac_sync_status} | Security: ${zone.camera_count} cameras, ${zone.door_status}`,
+      `Give plain-English suggestions for balancing seating and saving cooling power.`,
     ].join('\n');
     void askFacilityAnalyst(prompt, true);
   };
@@ -301,7 +307,10 @@ export function OccupancySecurityView() {
       void handleOptimizeZone(insight.zone_id);
       return;
     }
-    const prompt = `[${insight.agent}] ${insight.title} (${insight.facility_id}): ${insight.summary}. Recommend next operational action.`;
+    const bName =
+      BUILDING_PROFILES[insight.facility_id as keyof typeof BUILDING_PROFILES]?.shortName ||
+      'All Buildings';
+    const prompt = `Explain in simple words: ${insight.title} (${bName}) — ${insight.summary}. What simple next step should our team take?`;
     void askFacilityAnalyst(prompt, true);
   };
 
@@ -435,11 +444,11 @@ export function OccupancySecurityView() {
                 <div className="flex items-center gap-2">
                   <ClipboardList className="w-4 h-4 text-[#2B4C7E] dark:text-[#7BA6E0]" />
                   <h3 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-                    Security Escalation &amp; Alert Email Log ({securityEmailLogs.length})
+                    Sent Security &amp; Crowd Alert Emails ({securityEmailLogs.length})
                   </h3>
                 </div>
                 <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-                  History of R1–R10 incident escalations and flagged visitor notifications sent to Security Managers
+                  History of R1–R10 security alerts and flagged visitor emails sent to your security team
                 </p>
               </div>
 
@@ -450,7 +459,7 @@ export function OccupancySecurityView() {
                     type="text"
                     value={securityLogSearch}
                     onChange={(e) => setSecurityLogSearch(e.target.value)}
-                    placeholder="Search security emails..."
+                    placeholder="Search sent emails..."
                     aria-label="Search security alert emails"
                     className="h-8 pl-8 pr-7 w-48 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] text-xs text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#2B4C7E]"
                   />
@@ -472,14 +481,14 @@ export function OccupancySecurityView() {
                   className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-800 dark:text-neutral-200 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Mail className="w-3.5 h-3.5 text-[#2B4C7E] dark:text-[#7BA6E0]" />
-                  <span>Full Email Audit</span>
+                  <span>All Sent Emails</span>
                 </button>
               </div>
             </div>
 
             {securityEmailLogs.length === 0 ? (
               <div className="rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 p-5 text-center text-xs text-neutral-500 dark:text-neutral-400">
-                No security or occupancy alert emails logged yet.
+                No security or occupancy alert emails sent yet.
               </div>
             ) : (
               <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
@@ -487,7 +496,7 @@ export function OccupancySecurityView() {
                   <thead>
                     <tr className="bg-neutral-50 dark:bg-neutral-900/70 border-b border-neutral-200 dark:border-neutral-800 text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
                       <th className="py-2.5 px-3 font-medium">Sent At</th>
-                      <th className="py-2.5 px-3 font-medium">Recipient</th>
+                      <th className="py-2.5 px-3 font-medium">Sent To</th>
                       <th className="py-2.5 px-3 font-medium">Subject</th>
                       <th className="py-2.5 px-3 font-medium text-right">Status</th>
                     </tr>

@@ -98,6 +98,21 @@ function getReportGeminiClient(): GoogleGenAI | null {
   });
 }
 
+function friendlyFacName(id: string): string {
+  switch ((id || '').toUpperCase()) {
+    case 'FAC-001':
+      return 'Building A';
+    case 'FAC-002':
+      return 'Building B';
+    case 'FAC-003':
+      return 'Building C';
+    case 'ALL':
+      return 'All Buildings';
+    default:
+      return id;
+  }
+}
+
 export async function compileReportDataWithAi(
   input: CompileReportInput
 ): Promise<CompiledReportData> {
@@ -108,7 +123,7 @@ export async function compileReportDataWithAi(
   }
 
   const cacheKey = [
-    'v2',
+    'v4',
     baseReport.reportType,
     baseReport.facilityId,
     baseReport.dateRange,
@@ -144,60 +159,60 @@ export async function compileReportDataWithAi(
   const isFacilityIntelReport = baseReport.reportType === 'FACILITY_INTELLIGENCE';
   const prompt = isFacilityIntelReport
     ? `
-Write a short, easy-to-read Executive Summary and 3 Cross-Agent Recommended Actions for this unified M1-M4 Facility Intelligence Report.
+Write a short, easy-to-read summary and 3 simple next steps for this all-building report.
 
-Scope: ${baseReport.facilityName} (${baseReport.facilityId})
+Building: ${baseReport.facilityName}
 Time Period: ${baseReport.periodLabel}
 
-Cross-Agent Key Metrics:
+Main Numbers:
 ${kpiText}
 
-Portfolio Matrix, Benchmarks & Correlations:
+System Details:
 ${tableText}
 `.trim()
     : isCostRoiReport
     ? `
-Write a short, easy-to-read Executive Summary and 3 Cost Optimization & Vendor Recommendations for this OPEX & ROI report.
+Write a short, easy-to-read summary and 3 simple money-saving steps for this budget and savings report.
 
-Scope: ${baseReport.facilityName} (${baseReport.facilityId})
+Building: ${baseReport.facilityName}
 Time Period: ${baseReport.periodLabel}
 
-Financial & ROI Metrics:
+Main Numbers:
 ${kpiText}
 
-OPEX Ledger, Cost Initiatives & Vendor Contracts:
+Budgets, Saving Plans & Vendor Checks:
 ${tableText}
 `.trim()
     : isMaintReport
     ? `
-Write a short, easy-to-read Report Summary and 3 Suggested Next Steps for this equipment maintenance report.
+Write a short, easy-to-read summary and 3 simple next steps for this machine health and repairs report.
 
-Scope: ${baseReport.facilityName} (${baseReport.facilityId})
+Building: ${baseReport.facilityName}
 Time Period: ${baseReport.periodLabel}
 
-Key Metrics:
+Main Numbers:
 ${kpiText}
 
-Equipment Forecasts & Work Orders:
+Machine Health & Repair Tasks:
 ${tableText}
 `.trim()
     : isOccSecReport
     ? `
-Write a short, easy-to-read Report Summary and 3 Suggested Next Steps for this occupancy and physical security report.
+Write a short, easy-to-read summary and 3 simple next steps for this rooms and security report.
 
-Scope: ${baseReport.facilityName} (${baseReport.facilityId})
+Building: ${baseReport.facilityName}
 Time Period: ${baseReport.periodLabel}
 
-Key Metrics:
+Main Numbers:
 ${kpiText}
 
-Zone Usage, Security Rules (R1-R10) & Incident Details:
+Rooms, Safety Rules (R1-R10) & Security Events:
 ${tableText}
 `.trim()
     : `
-Write a short, easy-to-read Report Summary and 3 Suggested Next Steps for this building energy report.
+Write a short, easy-to-read summary and 3 simple next steps for this building energy report.
 
-Building: ${baseReport.facilityName} (${baseReport.facilityId})
+Building: ${baseReport.facilityName}
 Time Period: ${baseReport.periodLabel}
 
 Main Numbers:
@@ -220,14 +235,14 @@ ${tableText}
             ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
             : {}),
           systemInstruction: isFacilityIntelReport
-            ? 'You write unified Facility Intelligence Reports in clear, simple, professional English synthesizing Energy (M1), Predictive Maintenance (M2), Occupancy & Security (M3), and Cost/Vendor Optimization (M4). Cite exact composite health scores, efficiency %, asset health scores, occupancy %, USD savings, ROI %, and vendor reclaimable amounts from the prompt. Return strict JSON with executiveSummary (2 to 3 concise sentences) and recommendations (array of 3 cross-agent actions formatted as "Action — Expected benefit").'
+            ? 'Write an all-building report in simple, clear, everyday English that anyone can understand. Never use technical or finance jargon (avoid words like OPEX, arbitrage, tariff, retainer, telemetry, utilization, posture, orchestration, or composite), and always call buildings Building A, Building B, or Building C (never FAC-001/002/003). Always write all money amounts in Indian Rupees (₹), never dollars ($) or USD. Cite exact numbers from the prompt (overall score, energy score, machine health, how full rooms are, monthly rupee savings, return %, and unused vendor spend). Return strict JSON with executiveSummary (2 to 3 short, clear sentences) and recommendations (array of 3 simple steps formatted as "Step — Expected benefit").'
             : isCostRoiReport
-            ? 'You write Executive Cost Optimization & ROI reports in clear, simple, professional English for finance and operations leaders. Cite exact USD budgets, actual spend, projected EOM variance %, monthly/annualized savings, peak tariff avoided, vendor contract utilization %, reclaimable USD, and cross-agent ROI % from the prompt. Return strict JSON with executiveSummary (2 to 3 clear sentences) and recommendations (array of 3 prioritized cost/vendor actions formatted as "Action — Expected USD savings & payback").'
+            ? 'Write a money-saved and budget report in simple, clear, everyday English that anyone can understand. Never use finance or technical jargon (avoid OPEX, EOM variance, arbitrage, tariff, retainer, utilization, SLA, or reclaimable), and always call buildings Building A, Building B, or Building C (never FAC-001/002/003). Always write all money amounts in Indian Rupees (₹), never dollars ($) or USD. Cite exact rupee budgets, spent so far, expected month-end difference, monthly/yearly savings, unused vendor fees, and return % from the prompt. Return strict JSON with executiveSummary (2 to 3 short, clear sentences) and recommendations (array of 3 clear steps formatted as "Step — Expected savings & payback").'
             : isMaintReport
-            ? 'You write facility maintenance reports in clear, simple, professional English that any manager can read quickly. Avoid stiff technical jargon, use short sentences, and cite exact numbers from the prompt (health scores, vibration in mm/s, temperature in °C, remaining operating hours, work order numbers, and INR savings). Return strict JSON with executiveSummary (2 to 3 clear sentences) and recommendations (array of 3 practical next steps formatted as "Action — Expected result").'
+            ? 'Write a machine health and repairs report in simple, clear, everyday English that anyone can read quickly. Avoid technical jargon, use short sentences, call buildings Building A/B/C (never FAC-001/002/003), and cite exact numbers from the prompt (health scores, vibration in mm/s, temperature in °C, remaining hours, repair ticket numbers, and ₹ savings). Return strict JSON with executiveSummary (2 to 3 clear sentences) and recommendations (array of 3 practical next steps formatted as "Step — Expected result").'
             : isOccSecReport
-            ? 'You write building occupancy and security reports in clear, simple, professional English that any site leader can skim quickly. Use short, direct sentences, explain any security rule triggers (such as R8 tailgating, R9 visitor overstay, or R10 expired/revoked badges) in plain words, and cite exact numbers from the prompt (occupancy %, headcount vs. capacity, visitors on site, forecast accuracy %, and open alerts). Return strict JSON with executiveSummary (2 to 3 clear sentences) and recommendations (array of 3 practical next steps formatted as "Action — Expected result").'
-            : 'You write building energy reports in clear, simple, professional English for executives and site managers. Use short, direct sentences with no technical jargon while keeping exact figures from the prompt (MWh, kW, %, °C, kg CO2). Return strict JSON with executiveSummary (2 to 3 clear sentences covering total electricity use, main load drivers, efficiency rating, and carbon savings) and recommendations (array of 3 practical next steps formatted as "Action — Expected result").',
+            ? 'Write a rooms and security report in simple, clear, everyday English that anyone can skim quickly. Use short, direct sentences, explain any triggered safety rules (such as R8 sneaking in behind someone, R9 visitor staying too long, or R10 expired badge) in plain words, call buildings Building A/B/C (never FAC-001/002/003), and cite exact numbers from the prompt (how full %, people vs. seats, guests on site, forecast accuracy %, and open alerts). Return strict JSON with executiveSummary (2 to 3 clear sentences) and recommendations (array of 3 practical next steps formatted as "Step — Expected result").'
+            : 'Write a building energy report in simple, clear, everyday English with no technical jargon. Use short, direct sentences, call buildings Building A/B/C (never FAC-001/002/003), and keep exact figures from the prompt (MWh, kW, %, °C, kg CO2). Return strict JSON with executiveSummary (2 to 3 clear sentences covering total power used, main power users, efficiency score, and carbon cut) and recommendations (array of 3 practical next steps formatted as "Step — Expected result").',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -235,13 +250,13 @@ ${tableText}
               executiveSummary: {
                 type: Type.STRING,
                 description:
-                  '2 to 3 concise, professional sentences in clear, simple English summarizing key numbers and status.',
+                  '2 to 3 short, clear sentences in simple everyday English summarizing key numbers and status.',
               },
               recommendations: {
                 type: Type.ARRAY,
                 items: { type: Type.STRING },
                 description:
-                  '3 concise, actionable next steps written in clear, simple business English.',
+                  '3 short, practical next steps written in simple everyday English.',
               },
             },
             required: ['executiveSummary', 'recommendations'],
@@ -370,7 +385,7 @@ function withCsvTelemetryMetadata(
   });
 
   const zoneBadge =
-    selectedZones.length > 0 ? `Filtered Zones: ${selectedZones.join(', ')}` : '';
+    selectedZones.length > 0 ? `Selected Areas: ${selectedZones.join(', ')}` : '';
   const subtitle = zoneBadge ? `${report.subtitle} · ${zoneBadge}` : report.subtitle;
 
   return {
@@ -403,8 +418,8 @@ function resolveScopeMetadata(facilityId: string): {
     return {
       scopeFacilityId: 'ALL',
       isAllScope: true,
-      scopeName: 'All Buildings (A, B & C Portfolio)',
-      scopeLocation: 'Palo Alto Campus (FAC-001 – FAC-003)',
+      scopeName: 'All Buildings (Building A, B & C)',
+      scopeLocation: 'Palo Alto Campus (Buildings A, B & C)',
     };
   }
   const facRecord =
@@ -412,7 +427,7 @@ function resolveScopeMetadata(facilityId: string): {
   return {
     scopeFacilityId: normalized,
     isAllScope: false,
-    scopeName: facRecord?.name || normalized,
+    scopeName: facRecord?.name || friendlyFacName(normalized),
     scopeLocation: facRecord?.location || 'Palo Alto, CA',
   };
 }
@@ -492,9 +507,9 @@ function buildBaseCompiledReportData(
 
       return {
         reportType: input.reportType,
-        title: 'Energy & Carbon Performance Report',
+        title: 'Energy & Carbon Savings Report',
         subtitle:
-          'Portfolio electricity usage, building system breakdown, and recommended savings actions',
+          'Power used across buildings, system breakdown, and simple ways to save',
         targetDepartment: 'ENERGY',
         facilityId: 'ALL',
         facilityName: scopeName,
@@ -502,37 +517,37 @@ function buildBaseCompiledReportData(
         dateRange: input.dateRange,
         periodLabel,
         generatedAt,
-        executiveSummary: `During the ${periodLabel.toLowerCase()}, the portfolio used ${totalMwh} MWh of electricity across Buildings A, B, and C with a combined peak demand of ${totalPeakKw} kW. Heating and cooling averaged ${avgHvacPct}% of usage and lighting averaged ${avgLightPct}%, achieving a ${avgEff}/100 efficiency score and ${avgCarbonPct}% carbon reduction (${totalCarbonKg.toLocaleString()} kg CO₂ tracked).${zoneClause}`,
+        executiveSummary: `Over the ${periodLabel.toLowerCase()}, Buildings A, B, and C used ${totalMwh} MWh of electricity with a combined top draw of ${totalPeakKw} kW. Cooling and heating averaged ${avgHvacPct}% of power use and lighting averaged ${avgLightPct}%, giving an efficiency score of ${avgEff}/100 and cutting carbon by ${avgCarbonPct}% (${totalCarbonKg.toLocaleString()} kg CO₂ tracked).${zoneClause}`,
         kpis: [
           {
-            label: 'Total Electricity Used',
+            label: 'Total Power Used',
             value: `${totalMwh} MWh`,
-            delta: `${totalKwh.toLocaleString()} kWh portfolio`,
+            delta: `${totalKwh.toLocaleString()} kWh across all buildings`,
             tone: 'blue',
           },
           {
-            label: 'Combined Peak Demand',
+            label: 'Combined Top Power Draw',
             value: `${totalPeakKw} kW`,
-            delta: 'Across FAC-001 – FAC-003',
+            delta: 'Across Buildings A, B & C',
             tone: 'slate',
           },
           {
-            label: 'HVAC vs. Lighting Split',
+            label: 'Cooling vs. Lights Split',
             value: `${avgHvacPct}% / ${avgLightPct}%`,
-            delta: 'Portfolio average share',
+            delta: 'Average across buildings',
             tone: 'amber',
           },
           {
-            label: 'Efficiency & Carbon Saved',
+            label: 'Efficiency & Carbon Cut',
             value: `${avgEff}/100 · -${avgCarbonPct}% CO₂`,
-            delta: `${totalCarbonKg.toLocaleString()} kg CO₂ footprint`,
+            delta: `${totalCarbonKg.toLocaleString()} kg CO₂ tracked`,
             tone: 'emerald',
           },
         ],
         tables: [
           {
-            title: 'Building Energy Benchmark Breakdown',
-            columns: ['Building', 'Peak kW', 'Daily kWh', 'HVAC / Light', 'Efficiency Score'],
+            title: 'Power Use by Building',
+            columns: ['Building', 'Top Power', 'Daily kWh', 'Cooling / Lights', 'Efficiency Score'],
             rows: bm.buildings.map((b) => [
               b.label,
               `${b.peak_kw} kW`,
@@ -542,40 +557,40 @@ function buildBaseCompiledReportData(
             ]),
           },
           {
-            title: 'Portfolio System Consumption Estimate',
-            columns: ['Building System', 'Avg Share', 'Est. Energy', 'Operating Mode'],
+            title: 'Power Use by System',
+            columns: ['System', 'Share', 'Est. Power Used', 'How It Runs'],
             rows: [
               [
                 'Heating & Cooling (HVAC)',
                 `${avgHvacPct}%`,
                 `${Math.round(totalKwh * (avgHvacPct / 100)).toLocaleString()} kWh`,
-                'Automated TOU Chiller Staging',
+                'Smart Cooling Schedule',
               ],
               [
-                'Interior Lighting',
+                'Indoor Lighting',
                 `${avgLightPct}%`,
                 `${Math.round(totalKwh * (avgLightPct / 100)).toLocaleString()} kWh`,
-                'Daylight & Motion Dimming',
+                'Auto Daylight & Motion Dimming',
               ],
               [
-                'IT & Equipment Plug Loads',
+                'Computers & Wall Outlets',
                 `${avgEquipPct}%`,
                 `${Math.round(totalKwh * (avgEquipPct / 100)).toLocaleString()} kWh`,
-                'After-Hours Standby Control',
+                'After-Hours Power Off',
               ],
               [
-                'Auxiliary & Standby',
+                'Other & Standby Power',
                 `${avgOtherPct}%`,
                 `${Math.round(totalKwh * (avgOtherPct / 100)).toLocaleString()} kWh`,
-                'Baseline Monitoring',
+                'Normal Watch',
               ],
             ],
           },
         ],
         recommendations: [
-          'Shift Chiller #2 peak cooling load in Building A (2 PM–5 PM) to capture maximum demand-charge savings.',
-          'Coordinate Building B and Building C VAV setbacks with M3 low-occupancy periods after 6 PM.',
-          'Keep automated daylight harvesting active across East Lab and Main Office perimeter zones.',
+          'Run Chiller #2 cooling earlier in Building A (2 PM–5 PM) to cut afternoon peak electric fees.',
+          'Turn down heating and cooling in quiet rooms in Building B and Building C after 6 PM.',
+          'Keep automatic window-light dimming turned on across East Lab and Main Office.',
         ],
       };
     }
@@ -610,28 +625,28 @@ function buildBaseCompiledReportData(
     const recs =
       facility.facility_id === 'FAC-001'
         ? [
-            'Reduce Chiller #2 cooling output by 12% between 2:00 PM and 4:00 PM to save approximately ₹3,450 per day during peak utility rates.',
+            'Lower Chiller #2 cooling by 12% between 2:00 PM and 4:00 PM to save around ₹3,450 a day during peak power rates.',
             input.liveOverrides?.anomalyResolved
-              ? 'Maintain the 12% cooling reduction on Zone B (VAV-B-04), which has successfully stabilized afternoon demand.'
-              : 'Lower Zone B cooling (VAV-B-04) by 12% immediately to resolve the 2:30 PM demand spike.',
-            'Keep automated daylight and corridor motion dimming enabled to trim unnecessary daytime lighting consumption.',
+              ? 'Keep the 12% cooling cut in Zone B (VAV-B-04), which has kept afternoon power draw steady.'
+              : 'Lower Zone B cooling (VAV-B-04) by 12% now to fix the 2:30 PM power spike.',
+            'Keep automatic daylight and hallway motion dimming on to cut wasted daytime lighting power.',
           ]
         : facility.facility_id === 'FAC-002'
         ? [
-            'Schedule Building B chiller staging smoothly from 2:00 PM to 4:00 PM to prevent afternoon peak tariff surcharges.',
-            'Raise cooling setpoints by 0.5°C in unoccupied annex zones after 6:00 PM to reduce evening baseload.',
-            'Keep hallway occupancy dimming active to hold lighting consumption near 22% of total building load.',
+            'Stagger Building B cooling units from 2:00 PM to 4:00 PM to avoid extra peak power fees.',
+            'Raise cooling temperatures by 0.5°C in empty Building B rooms after 6:00 PM to save evening power.',
+            'Keep hallway motion dimming on so lighting stays near 22% of total power use.',
           ]
         : [
-            'Keep East Lab automated daylight dimming enabled to sustain a 16% reduction in daytime lighting demand.',
-            'Automate power-off schedules for non-critical lab bench equipment after 7:00 PM.',
-            'Monitor afternoon cooling demand around 2:00 PM to keep Building C total load below 270 kW.',
+            'Keep East Lab automatic window dimming on to hold a 16% drop in daytime lighting power.',
+            'Schedule non-essential lab bench gear to power down automatically after 7:00 PM.',
+            'Watch afternoon cooling around 2:00 PM to keep Building C total power below 270 kW.',
           ];
 
     return {
       reportType: input.reportType,
-      title: 'Energy & Carbon Performance Report',
-      subtitle: 'Electricity usage, building system breakdown, and recommended savings actions',
+      title: 'Energy & Carbon Savings Report',
+      subtitle: 'Power used, system breakdown, and simple ways to save',
       targetDepartment: 'ENERGY',
       facilityId: facility.facility_id,
       facilityName: facility.name,
@@ -639,34 +654,34 @@ function buildBaseCompiledReportData(
       dateRange: input.dateRange,
       periodLabel,
       generatedAt,
-      executiveSummary: `During the ${periodLabel.toLowerCase()}, ${facility.name} consumed ${totalMwh} MWh of electricity with a peak demand of ${peakKw} kW. Heating and cooling accounted for ${hvacPct}% of total usage while lighting used ${lightingPct}%, earning an efficiency rating of ${effScore}/100 and avoiding ${carbonKg.toLocaleString()} kg of CO₂ (${carbonPct.toFixed(1)}% reduction).${zoneClause}`,
+      executiveSummary: `Over the ${periodLabel.toLowerCase()}, ${facility.name} used ${totalMwh} MWh of electricity with a top draw of ${peakKw} kW. Cooling and heating used ${hvacPct}% of total power and lighting used ${lightingPct}%, earning an efficiency score of ${effScore}/100 and cutting ${carbonKg.toLocaleString()} kg of CO₂ (${carbonPct.toFixed(1)}% lower).${zoneClause}`,
       kpis: [
-        { label: 'Total Electricity Used', value: `${totalMwh} MWh`, delta: '8.2% below baseline', tone: 'blue' },
+        { label: 'Total Power Used', value: `${totalMwh} MWh`, delta: '8.2% below normal', tone: 'blue' },
         {
-          label: 'Peak Power Demand',
+          label: 'Top Power Draw',
           value: `${peakKw} kW`,
           delta:
             facility.facility_id === 'FAC-001' && !input.liveOverrides?.anomalyResolved
-              ? '2:30 PM spike detected'
-              : 'Within normal operating range',
+              ? '2:30 PM spike spotted'
+              : 'Inside normal range',
           tone: 'slate',
         },
-        { label: 'HVAC vs. Lighting Split', value: `${hvacPct}% / ${lightingPct}%`, delta: 'Primary building loads', tone: 'amber' },
-        { label: 'Efficiency & Carbon Saved', value: `${effScore}/100 · -${carbonPct}% CO₂`, delta: `${carbonKg.toLocaleString()} kg CO₂ avoided`, tone: 'emerald' },
+        { label: 'Cooling vs. Lights Split', value: `${hvacPct}% / ${lightingPct}%`, delta: 'Main power users', tone: 'amber' },
+        { label: 'Efficiency & Carbon Cut', value: `${effScore}/100 · -${carbonPct}% CO₂`, delta: `${carbonKg.toLocaleString()} kg CO₂ saved`, tone: 'emerald' },
       ],
       tables: [
         {
-          title: 'Energy Consumption by Building System',
-          columns: ['Building System', 'Load Share', 'Energy Used', 'Current Operating Mode'],
+          title: 'Power Used by Building System',
+          columns: ['System', 'Share', 'Power Used', 'How It Runs'],
           rows: [
             ['Heating & Cooling (HVAC)', `${hvacPct}%`, `${Math.round(Number(totalMwh) * 1000 * (hvacPct / 100)).toLocaleString()} kWh`, `Target ${input.liveOverrides?.hvacSetpoint?.toFixed(1) ?? '22.5'}°C · High Efficiency`],
-            ['Interior Lighting', `${lightingPct}%`, `${Math.round(Number(totalMwh) * 1000 * (lightingPct / 100)).toLocaleString()} kWh`, 'Automated Daylight Dimming Active'],
-            ['IT & Equipment Plug Loads', `${equipPct}%`, `${Math.round(Number(totalMwh) * 1000 * (equipPct / 100)).toLocaleString()} kWh`, 'After-Hours Power Management'],
-            ['Auxiliary & Standby Systems', `${otherPct}%`, `${Math.round(Number(totalMwh) * 1000 * (otherPct / 100)).toLocaleString()} kWh`, 'Normal Standby Baseline'],
+            ['Indoor Lighting', `${lightingPct}%`, `${Math.round(Number(totalMwh) * 1000 * (lightingPct / 100)).toLocaleString()} kWh`, 'Auto Daylight Dimming On'],
+            ['Computers & Wall Outlets', `${equipPct}%`, `${Math.round(Number(totalMwh) * 1000 * (equipPct / 100)).toLocaleString()} kWh`, 'After-Hours Power Off'],
+            ['Other & Standby Systems', `${otherPct}%`, `${Math.round(Number(totalMwh) * 1000 * (otherPct / 100)).toLocaleString()} kWh`, 'Normal Standby'],
           ],
         },
         {
-          title: 'Active Energy Alerts',
+          title: 'Open Energy Alerts',
           columns: ['Alert ID', 'Area / Unit', 'Priority', 'Details'],
           rows: alerts
             .filter(
@@ -689,8 +704,8 @@ function buildBaseCompiledReportData(
   if (input.reportType === 'PREDICTIVE_MAINTENANCE') {
     const isAllScope = input.facilityId.toUpperCase() === 'ALL';
     const scopeFacilityId = isAllScope ? 'ALL' : facility.facility_id;
-    const scopeName = isAllScope ? 'All Buildings (A, B & C Portfolio)' : facility.name;
-    const scopeLocation = isAllScope ? 'Palo Alto Campus (FAC-001 – FAC-003)' : facility.location;
+    const scopeName = isAllScope ? 'All Buildings (Building A, B & C)' : facility.name;
+    const scopeLocation = isAllScope ? 'Palo Alto Campus (Buildings A, B & C)' : facility.location;
 
     const kpisLive = getMaintenanceKpis(scopeFacilityId);
     const assetsLive = listMaintenanceAssets(scopeFacilityId);
@@ -704,8 +719,8 @@ function buildBaseCompiledReportData(
 
     const summaryLead =
       topForecast && (forecastLive.high_risk_count > 0 || forecastLive.warning_count > 0)
-        ? `Across ${kpisLive.assets_monitored} monitored machines in ${scopeName}, the overall Equipment Health Score is ${forecastLive.composite_score}/100 (${forecastLive.health_tier}), with ${forecastLive.high_risk_count} critical-risk and ${forecastLive.warning_count} warning units. The highest near-term risk is ${topForecast.asset_name} (${topForecast.failure_probability_7d}% 7-day failure risk, ~${topForecast.predicted_rul_hours} operating hours remaining due to ${topForecast.primary_risk_driver}). Completing the scheduled preventative actions improves the 7-day projected health score from ${forecastLive.projected_score_7d}/100 to ${forecastLive.projected_score_mitigated_7d}/100.${zoneClause}`
-        : `All ${kpisLive.assets_monitored} monitored machines in ${scopeName} maintain an Equipment Health Score of ${forecastLive.composite_score}/100 (${forecastLive.health_tier}) across ${forecastLive.telemetry_readings_analyzed.toLocaleString()} sensor readings, with ${activeWos.length} open repair tickets.${zoneClause}`;
+        ? `Across ${kpisLive.assets_monitored} checked machines in ${scopeName}, the overall Machine Health Score is ${forecastLive.composite_score}/100, with ${forecastLive.high_risk_count} urgent and ${forecastLive.warning_count} watch machines. The top near-term risk is ${topForecast.asset_name} (${topForecast.failure_probability_7d}% 7-day breakdown risk, ~${topForecast.predicted_rul_hours} hours left because of ${topForecast.primary_risk_driver}). Doing the early repair work lifts the 7-day health score from ${forecastLive.projected_score_7d}/100 to ${forecastLive.projected_score_mitigated_7d}/100.${zoneClause}`
+        : `All ${kpisLive.assets_monitored} checked machines in ${scopeName} have an overall Machine Health Score of ${forecastLive.composite_score}/100 across ${forecastLive.telemetry_readings_analyzed.toLocaleString()} sensor checks, with ${activeWos.length} open repair tasks.${zoneClause}`;
 
     const dynamicRecs =
       forecastLive.preventative_tasks.length > 0
@@ -713,20 +728,20 @@ function buildBaseCompiledReportData(
             .slice(0, 3)
             .map(
               (t) =>
-                `[${t.priority}] ${t.asset_name}: ${t.title} — schedule within ${t.recommended_window} to avoid roughly ${t.downtime_avoided_hours} hours of unplanned downtime (est. ₹${t.estimated_cost_inr.toLocaleString('en-IN')}).`
+                `[${t.priority}] ${t.asset_name}: ${t.title} — book within ${t.recommended_window} to save ~${t.downtime_avoided_hours} hours of downtime (est. ₹${t.estimated_cost_inr.toLocaleString('en-IN')}).`
             )
         : [
-            `Continue routine vibration and temperature monitoring across ${scopeName}.`,
+            `Keep regular vibration and heat checks running across ${scopeName}.`,
             topTask
               ? `${topTask.asset_name}: ${topTask.title}.`
-              : 'Review quarterly lubrication and air-filter replacement schedules.',
-            'Keep automated predictive alerts enabled for the Maintenance Manager.',
+              : 'Check seasonal oil and air-filter replacement schedules.',
+            'Keep early-warning alerts turned on for the Maintenance Manager.',
           ];
 
     return {
       reportType: input.reportType,
-      title: 'Predictive Maintenance & Asset Health Report',
-      subtitle: 'Equipment reliability scores, 7-day failure outlook, and scheduled work orders',
+      title: 'Machine Health & Repairs Report',
+      subtitle: 'Machine health scores, upcoming breakdown risks, and repair tasks',
       targetDepartment: 'MAINTENANCE',
       facilityId: scopeFacilityId,
       facilityName: scopeName,
@@ -737,40 +752,40 @@ function buildBaseCompiledReportData(
       executiveSummary: summaryLead,
       kpis: [
         {
-          label: 'Equipment Health Score',
+          label: 'Machine Health Score',
           value: `${forecastLive.composite_score} / 100`,
-          delta: `7-day outlook: ${forecastLive.projected_score_7d} → ${forecastLive.projected_score_mitigated_7d} with maintenance`,
+          delta: `7-day outlook: ${forecastLive.projected_score_7d} → ${forecastLive.projected_score_mitigated_7d} after repairs`,
           tone: forecastLive.composite_score >= 75 ? 'emerald' : 'amber',
         },
         {
-          label: 'Monitored Fleet Status',
-          value: `${assetsLive.length} Units`,
-          delta: `${dist.critical_count} Critical · ${dist.warning_count} Warning · ${dist.excellent_count + dist.good_count} Healthy`,
+          label: 'Checked Machines',
+          value: `${assetsLive.length} Machines`,
+          delta: `${dist.critical_count} Urgent · ${dist.warning_count} Watch · ${dist.excellent_count + dist.good_count} Healthy`,
           tone: dist.critical_count > 0 ? 'rose' : 'blue',
         },
         {
-          label: 'Open Work Orders',
-          value: `${activeWos.length} Active`,
-          delta: `${kpisLive.predicted_failures} units flagged within 7 days`,
+          label: 'Open Repair Tasks',
+          value: `${activeWos.length} Open`,
+          delta: `${kpisLive.predicted_failures} machine(s) flagged within 7 days`,
           tone: 'amber',
         },
         {
-          label: 'Avoided Downtime & Savings',
+          label: 'Downtime & Money Saved',
           value: `₹${kpisLive.estimated_monthly_savings_inr.toLocaleString('en-IN')}/mo`,
-          delta: `${kpisLive.total_downtime_avoided_hours} hours of downtime prevented`,
+          delta: `${kpisLive.total_downtime_avoided_hours} hours of downtime saved`,
           tone: 'emerald',
         },
       ],
       tables: [
         {
-          title: 'Equipment Failure Outlook & Sensor Readings',
-          columns: ['Asset ID', 'Equipment', 'Health Rating', 'Vibration / Temp', '7-Day Risk & Lead Time', 'Primary Risk Factor'],
+          title: 'Machine Risk & Sensor Check',
+          columns: ['Machine ID', 'Machine', 'Health Score', 'Vibration / Heat', '7-Day Risk & Time Left', 'Main Risk Reason'],
           rows: forecastLive.forecasts
             .filter((f) => matchesZone(`${f.asset_name} ${f.location || ''} ${f.primary_risk_driver}`))
             .slice(0, 8)
             .map((f) => [
               f.asset_id,
-              isAllScope ? `${f.asset_name} (${f.facility_id})` : f.asset_name,
+              isAllScope ? `${f.asset_name} (${friendlyFacName(f.facility_id)})` : f.asset_name,
               `${f.health_score}/100 (${f.health_tier})`,
               `${f.vibration_mm_s.toFixed(2)} mm/s · ${f.temp_c.toFixed(1)}°C`,
               `${f.failure_probability_7d}% · ${f.estimated_failure_window}`,
@@ -778,14 +793,14 @@ function buildBaseCompiledReportData(
             ]),
         },
         {
-          title: 'Scheduled Work Orders',
-          columns: ['Ticket ID', 'Equipment', 'Priority', 'Issue Summary', 'Target Date', 'Status'],
+          title: 'Scheduled Repair Tasks',
+          columns: ['Task ID', 'Machine', 'Priority', 'Problem', 'Target Date', 'Status'],
           rows: (workOrdersLive.length > 0 ? workOrdersLive : [])
             .filter((w) => matchesZone(`${w.asset_name} ${w.issue_type}`))
             .slice(0, 8)
             .map((w) => [
               w.work_order_no,
-              isAllScope ? `${w.asset_name} (${w.facility_id})` : w.asset_name,
+              isAllScope ? `${w.asset_name} (${friendlyFacName(w.facility_id)})` : w.asset_name,
               w.severity,
               w.issue_type,
               w.maintenance_date,
@@ -800,8 +815,8 @@ function buildBaseCompiledReportData(
   if (input.reportType === 'SECURITY_OCCUPANCY') {
     const isAllScope = input.facilityId.toUpperCase() === 'ALL';
     const scopeFacilityId = isAllScope ? 'ALL' : facility.facility_id;
-    const scopeName = isAllScope ? 'All Buildings (A, B & C Portfolio)' : facility.name;
-    const scopeLocation = isAllScope ? 'Palo Alto Campus (FAC-001 – FAC-003)' : facility.location;
+    const scopeName = isAllScope ? 'All Buildings (Building A, B & C)' : facility.name;
+    const scopeLocation = isAllScope ? 'Palo Alto Campus (Buildings A, B & C)' : facility.location;
     const m3 = getOccupancySecurityOverview(scopeFacilityId);
 
     const openEvents = m3.security_events.filter((e) => e.status !== 'Resolved');
@@ -873,9 +888,9 @@ function buildBaseCompiledReportData(
 
     return {
       reportType: input.reportType,
-      title: 'Occupancy & Physical Security Report',
+      title: 'Rooms & Security Report',
       subtitle:
-        'Clear overview of space usage, visitor activity, 7-day forecast accuracy, and security rules (R1–R10)',
+        'How full rooms are, guest sign-ins, 7-day crowd forecast accuracy, and safety rules (R1–R10)',
       targetDepartment: 'SECURITY',
       facilityId: scopeFacilityId,
       facilityName: scopeName,
@@ -883,48 +898,48 @@ function buildBaseCompiledReportData(
       dateRange: input.dateRange,
       periodLabel,
       generatedAt,
-      executiveSummary: `During the ${periodLabel.toLowerCase()}, ${scopeName} operated at ${m3.kpis.occupancy_rate_pct}% occupancy (${m3.kpis.total_occupancy} of ${m3.kpis.total_capacity} seats used), with ${m3.kpis.active_visitors} visitors on site and ${m3.benchmark.accuracy_pct}% attendance forecast accuracy. Security checks recorded ${m3.kpis.security_events_count} events (${openEvents.length} still open) and triggered ${triggeredRules.length} of 10 security rules (R1–R10).${topTriggeredText}${zoneClause}`,
+      executiveSummary: `Over the ${periodLabel.toLowerCase()}, ${scopeName} was ${m3.kpis.occupancy_rate_pct}% full (${m3.kpis.total_occupancy} of ${m3.kpis.total_capacity} seats used), with ${m3.kpis.active_visitors} guests on site and ${m3.benchmark.accuracy_pct}% crowd forecast accuracy. Security checks logged ${m3.kpis.security_events_count} events (${openEvents.length} still open) and flagged ${triggeredRules.length} of 10 safety rules (R1–R10).${topTriggeredText}${zoneClause}`,
       kpis: [
         {
-          label: 'Building Occupancy',
+          label: 'How Full',
           value: `${m3.kpis.occupancy_rate_pct}% (${m3.kpis.total_occupancy} / ${m3.kpis.total_capacity})`,
           delta:
             m3.kpis.overcrowded_zones_count > 0
-              ? `${m3.kpis.overcrowded_zones_count} crowded zone(s) need balancing`
-              : 'All zones within safe capacity',
+              ? `${m3.kpis.overcrowded_zones_count} crowded area(s) need space`
+              : 'All areas within safe limits',
           tone: m3.kpis.overcrowded_zones_count > 0 ? 'amber' : 'blue',
         },
         {
-          label: 'Visitors on Site',
-          value: `${m3.kpis.active_visitors} Visitors`,
+          label: 'Guests on Site',
+          value: `${m3.kpis.active_visitors} Guests`,
           delta:
             flaggedVisitorsCount > 0
-              ? `${flaggedVisitorsCount} flagged for escort or sign-out check`
-              : 'All visitor passes verified',
+              ? `${flaggedVisitorsCount} need escort or sign-out check`
+              : 'All guest passes checked',
           tone: flaggedVisitorsCount > 0 ? 'amber' : 'emerald',
         },
         {
           label: 'Security & Rule Alerts',
           value: `${openEvents.length} Open / ${m3.kpis.security_events_count} Total`,
-          delta: `${triggeredRules.length} of 10 rules triggered (${m3.kpis.unauthorized_access_count} access alerts)`,
+          delta: `${triggeredRules.length} of 10 rules flagged (${m3.kpis.unauthorized_access_count} door alerts)`,
           tone: openEvents.length > 0 ? 'rose' : 'slate',
         },
         {
-          label: '7-Day Forecast Accuracy',
+          label: '7-Day Crowd Forecast Accuracy',
           value: `${m3.benchmark.accuracy_pct}%`,
-          delta: `Target 80%+ · Average variance ±${m3.benchmark.mae_people} people`,
+          delta: `Goal 80%+ · Usually within ±${m3.benchmark.mae_people} people`,
           tone: 'emerald',
         },
       ],
       tables: [
         {
-          title: 'Space Usage by Zone',
-          columns: ['Zone', 'Area Type', 'Seats Used', 'Occupancy', 'Status'],
+          title: 'Room & Space Usage',
+          columns: ['Area', 'Type', 'People / Seats', 'How Full', 'Status'],
           rows: m3.zones
             .filter((z) => matchesZone(`${z.zone_name} ${z.floor_label} ${z.hvac_sync_status}`))
             .slice(0, 8)
             .map((z) => [
-              isAllScope ? `${z.zone_name} (${z.facility_id})` : z.zone_name,
+              isAllScope ? `${z.zone_name} (${friendlyFacName(z.facility_id)})` : z.zone_name,
               z.category,
               `${z.current_occupancy} / ${z.capacity}`,
               `${z.utilization_pct}%`,
@@ -932,8 +947,8 @@ function buildBaseCompiledReportData(
             ]),
         },
         {
-          title: 'Security Rules Engine Summary (R1–R10)',
-          columns: ['Rule', 'Rule Name', 'Focus Area', 'Priority', 'Status', 'Matches & Latest Area'],
+          title: 'Safety Rules Check (R1–R10)',
+          columns: ['Rule', 'Rule Name', 'Area Type', 'Priority', 'Status', 'Matches & Latest Area'],
           rows: orderedRules.map((r) => [
             r.rule_code,
             r.rule_name,
@@ -944,12 +959,12 @@ function buildBaseCompiledReportData(
               ? `${r.matches_count} match${r.matches_count > 1 ? 'es' : ''}${
                   r.last_zone ? ` · ${r.last_zone}` : ''
                 }`
-              : 'No active triggers',
+              : 'Clear',
           ]),
         },
         {
-          title: 'Security & Access Incident Log',
-          columns: ['Time', 'Location', 'Rule & Incident', 'Badge / Camera', 'Priority & Status'],
+          title: 'Security & Door Event Log',
+          columns: ['Time', 'Location', 'Rule & Event', 'Badge / Camera', 'Priority & Status'],
           rows: m3.security_events
             .filter((s) =>
               matchesZone(`${s.zone_name} ${s.event_type} ${s.rule_code || ''} ${s.details}`)
@@ -957,7 +972,7 @@ function buildBaseCompiledReportData(
             .slice(0, 10)
             .map((s) => [
               String(s.occurred_at).slice(0, 16).replace('T', ' '),
-              isAllScope ? `${s.zone_name} (${s.facility_id})` : s.zone_name,
+              isAllScope ? `${s.zone_name} (${friendlyFacName(s.facility_id)})` : s.zone_name,
               s.rule_code ? `[${s.rule_code}] ${s.event_type}` : s.event_type,
               s.camera_or_badge,
               `${s.severity} · ${s.status}`,
@@ -1002,26 +1017,26 @@ function buildBaseCompiledReportData(
         .slice(0, 2)
         .map(
           (c) =>
-            `[${c.source_agents.join('→')}] ${c.title} (${c.facility_id}) — ~$${c.estimated_monthly_impact_usd.toLocaleString()}/mo impact via ${c.recommended_playbook}.`
+            `${c.title} (${friendlyFacName(c.facility_id)}) — saves ~₹${c.estimated_monthly_impact_usd.toLocaleString('en-IN')}/mo with "${c.recommended_playbook}".`
         ),
       ...(pendingRecs[0]
         ? [
-            `[${pendingRecs[0].rec_id}] ${pendingRecs[0].title} (${pendingRecs[0].facility_id}) — saves $${pendingRecs[0].monthly_savings_usd.toLocaleString()}/mo ($${pendingRecs[0].annual_savings_usd.toLocaleString()}/yr, ${pendingRecs[0].payback_months} mo payback).`,
+            `${pendingRecs[0].title} (${friendlyFacName(pendingRecs[0].facility_id)}) — saves ₹${pendingRecs[0].monthly_savings_usd.toLocaleString('en-IN')}/mo (₹${pendingRecs[0].annual_savings_usd.toLocaleString('en-IN')}/yr, pays back in ${pendingRecs[0].payback_months} mo).`,
           ]
         : underusedVendors[0]
         ? [
-            `[${underusedVendors[0].vendor_id}] ${underusedVendors[0].action_tag} ${underusedVendors[0].vendor_name} (${underusedVendors[0].utilization_pct}% utilized) — reclaims $${underusedVendors[0].reclaimable_usd.toLocaleString()}/mo.`,
+            `Review ${underusedVendors[0].vendor_name} (${underusedVendors[0].utilization_pct}% used) — saves ₹${underusedVendors[0].reclaimable_usd.toLocaleString('en-IN')}/mo in unused fees.`,
           ]
         : [
-            `Sustain autonomous M1–M4 orchestration playbooks across ${scopeName} to lock in $${overview.kpis.annualized_savings_usd.toLocaleString()}/yr OPEX savings.`,
+            `Keep smart checks running across ${scopeName} to lock in ₹${overview.kpis.annualized_savings_usd.toLocaleString('en-IN')}/yr in savings.`,
           ]),
     ].slice(0, 4);
 
     return {
       reportType: input.reportType,
-      title: 'Unified Facility Intelligence Report',
+      title: 'All-Building Summary Report',
       subtitle:
-        'Cross-agent executive synthesis across Energy (M1), Maintenance (M2), Occupancy & Security (M3), and Cost/ROI (M4)',
+        'Combined overview of Energy Intelligence & Monitoring, Predictive Maintenance System, Occupancy & Security Intelligence, and Cost Optimization & Enterprise',
       targetDepartment: 'EXECUTIVE_COST',
       facilityId: scopeFacilityId,
       facilityName: scopeName,
@@ -1029,105 +1044,105 @@ function buildBaseCompiledReportData(
       dateRange: input.dateRange,
       periodLabel,
       generatedAt,
-      executiveSummary: `Across ${scopeName} during the ${periodLabel.toLowerCase()}, the composite Facility Health Score stands at ${overview.kpis.composite_facility_health_score}/100 (Energy ${analytics.domain_scores.energy}, Maintenance ${analytics.domain_scores.maintenance}, Occupancy/Security ${analytics.domain_scores.occupancy_security}, Cost/Budget ${analytics.domain_scores.cost_budget}). Live AI operations delivered $${overview.kpis.total_monthly_savings_usd.toLocaleString()}/mo ($${overview.kpis.annualized_savings_usd.toLocaleString()}/yr) in OPEX savings with ${overview.kpis.cross_agent_roi_pct}% cross-agent ROI (${overview.kpis.budget_compliance_status}), while monitoring ${maintKpis.assets_monitored} assets, ${Math.round(totalEnergyKwh).toLocaleString()} kWh (7d), and ${m3.kpis.occupancy_rate_pct}% occupancy.${zoneClause}`,
+      executiveSummary: `Across ${scopeName} over the ${periodLabel.toLowerCase()}, the overall building score is ${overview.kpis.composite_facility_health_score}/100 (Power ${analytics.domain_scores.energy}, Repairs ${analytics.domain_scores.maintenance}, Rooms & Security ${analytics.domain_scores.occupancy_security}, Budget ${analytics.domain_scores.cost_budget}). Smart actions saved ₹${overview.kpis.total_monthly_savings_usd.toLocaleString('en-IN')}/mo (₹${overview.kpis.annualized_savings_usd.toLocaleString('en-IN')}/yr) with a ${overview.kpis.cross_agent_roi_pct}% return (${overview.kpis.budget_compliance_status}), while tracking ${maintKpis.assets_monitored} machines, ${Math.round(totalEnergyKwh).toLocaleString('en-IN')} kWh (7d), and ${m3.kpis.occupancy_rate_pct}% building occupancy.${zoneClause}`,
       kpis: [
         {
-          label: 'Composite Health Score',
+          label: 'Overall Building Score',
           value: `${overview.kpis.composite_facility_health_score} / 100`,
-          delta: `M1 ${analytics.domain_scores.energy} · M2 ${analytics.domain_scores.maintenance} · M3 ${analytics.domain_scores.occupancy_security} · M4 ${analytics.domain_scores.cost_budget}`,
+          delta: `Energy ${analytics.domain_scores.energy} · Maintenance ${analytics.domain_scores.maintenance} · Occupancy & Security ${analytics.domain_scores.occupancy_security} · Cost ${analytics.domain_scores.cost_budget}`,
           tone: overview.kpis.composite_facility_health_score >= 80 ? 'emerald' : 'amber',
         },
         {
-          label: 'Monthly & Annual OPEX Savings',
-          value: `$${overview.kpis.total_monthly_savings_usd.toLocaleString()}/mo`,
-          delta: `$${overview.kpis.annualized_savings_usd.toLocaleString()}/yr · ${overview.kpis.cost_reduction_pct}% OPEX cut`,
+          label: 'Monthly & Yearly Savings',
+          value: `₹${overview.kpis.total_monthly_savings_usd.toLocaleString('en-IN')}/mo`,
+          delta: `₹${overview.kpis.annualized_savings_usd.toLocaleString('en-IN')}/yr · ${overview.kpis.cost_reduction_pct}% spending cut`,
           tone: 'emerald',
         },
         {
-          label: 'Cross-Agent ROI & Tariff Avoided',
-          value: `${overview.kpis.cross_agent_roi_pct}% ROI`,
-          delta: `$${overview.kpis.peak_tariff_avoided_usd.toLocaleString()}/mo peak avoided · ${roi.roi_summary.avg_payback_months} mo payback`,
+          label: 'Savings Return & Peak Fees Cut',
+          value: `${overview.kpis.cross_agent_roi_pct}% Return`,
+          delta: `₹${overview.kpis.peak_tariff_avoided_usd.toLocaleString('en-IN')}/mo peak fees saved · ${roi.roi_summary.avg_payback_months} mo payback`,
           tone: 'blue',
         },
         {
-          label: 'Energy & Asset Reliability',
-          value: `${avgEnergyEff}% Eff · ${maintForecast.composite_score}/100 Maint`,
-          delta: `${totalAnomalies} energy anomalies · ${maintKpis.health_distribution.critical_count} critical assets`,
+          label: 'Power & Machine Health',
+          value: `${avgEnergyEff}% Power · ${maintForecast.composite_score}/100 Machines`,
+          delta: `${totalAnomalies} power alert(s) · ${maintKpis.health_distribution.critical_count} urgent machine(s)`,
           tone: maintKpis.health_distribution.critical_count > 0 ? 'amber' : 'blue',
         },
         {
-          label: 'Occupancy & Security Posture',
-          value: `${m3.kpis.occupancy_rate_pct}% Occ · ${m3.kpis.open_security_events_count} Open Alerts`,
-          delta: `${m3.benchmark.accuracy_pct}% 7d forecast accuracy`,
+          label: 'Rooms & Security Status',
+          value: `${m3.kpis.occupancy_rate_pct}% Full · ${m3.kpis.open_security_events_count} Open Alerts`,
+          delta: `${m3.benchmark.accuracy_pct}% 7-day crowd forecast accuracy`,
           tone: m3.kpis.open_security_events_count > 3 ? 'rose' : 'slate',
         },
         {
-          label: 'Budget & Vendor Reclaimable',
+          label: 'Budget & Unused Vendor Spend',
           value: `${overview.kpis.budget_compliance_status} (${overview.kpis.budget_variance_pct}%)`,
-          delta: `$${overview.kpis.reclaimable_vendor_usd.toLocaleString()}/mo vendor savings available`,
+          delta: `₹${overview.kpis.reclaimable_vendor_usd.toLocaleString('en-IN')}/mo vendor savings ready`,
           tone: 'amber',
         },
       ],
       tables: [
         {
-          title: 'Cross-Agent Health & Savings Matrix (M1–M4)',
-          columns: ['Agent', 'Health Score', 'Status', 'Monthly Savings', 'Live Signals & Summary'],
+          title: 'Health & Savings Across All 4 Systems',
+          columns: ['System', 'Score', 'Status', 'Monthly Savings', 'What Is Happening Now'],
           rows: overview.cross_agent_matrix.map((row) => [
-            `${row.agent_code} · ${row.agent_name}`,
+            row.agent_name,
             `${row.health_score}/100`,
             row.status,
-            `$${row.monthly_savings_usd.toLocaleString()}`,
+            `₹${row.monthly_savings_usd.toLocaleString('en-IN')}`,
             row.summary,
           ]),
         },
         {
-          title: 'Building Portfolio Cross-Agent Benchmark',
-          columns: ['Building', 'Health', 'Budget vs. Actual', 'Monthly Savings', 'Energy / Maint / Occ', 'Vendor Reclaimable'],
+          title: 'Building Comparison',
+          columns: ['Building', 'Score', 'Spent / Budget', 'Monthly Savings', 'Power / Repairs / Rooms', 'Unused Vendor Spend'],
           rows: overview.building_benchmarks.map((b) => [
             b.facility_name,
             `${b.health_score}/100`,
-            `$${b.actual_spend_usd.toLocaleString()} / $${b.monthly_budget_usd.toLocaleString()}`,
-            `$${b.monthly_savings_usd.toLocaleString()}`,
+            `₹${b.actual_spend_usd.toLocaleString('en-IN')} / ₹${b.monthly_budget_usd.toLocaleString('en-IN')}`,
+            `₹${b.monthly_savings_usd.toLocaleString('en-IN')}`,
             `${b.efficiency_score_pct}% / ${b.maintenance_score} / ${b.occupancy_rate_pct}%`,
-            `$${b.reclaimable_vendor_usd.toLocaleString()}`,
+            `₹${b.reclaimable_vendor_usd.toLocaleString('en-IN')}`,
           ]),
         },
         {
-          title: 'Cross-Agent Correlations & Playbooks',
-          columns: ['Agents', 'Building', 'Correlation Insight', 'Est. Impact', 'Recommended Playbook'],
+          title: 'Linked Issues & Quick Fixes',
+          columns: ['Systems', 'Building', 'Issue Found', 'Est. Savings', 'Suggested Fix'],
           rows: analytics.cross_agent_correlations
             .filter((c) => matchesZone(`${c.title} ${c.description}`))
             .map((c) => [
               c.source_agents.join(' → '),
-              c.facility_id,
+              friendlyFacName(c.facility_id),
               `${c.title} (${c.severity})`,
-              `$${c.estimated_monthly_impact_usd.toLocaleString()}/mo`,
+              `₹${c.estimated_monthly_impact_usd.toLocaleString('en-IN')}/mo`,
               c.recommended_playbook,
             ]),
         },
         {
-          title: 'Cost & Vendor Optimization Queue',
-          columns: ['ID', 'Scope', 'Initiative / Vendor', 'Monthly Impact', 'Status / Strategy'],
+          title: 'Top Saving Plans & Vendor Checks',
+          columns: ['ID', 'Building', 'Plan / Vendor', 'Monthly Savings', 'Status / Plan'],
           rows: [
             ...overview.recommendations
               .filter((r) => matchesZone(`${r.title} ${r.target_asset_or_zone}`))
               .slice(0, 5)
               .map((r) => [
                 r.rec_id,
-                r.facility_id,
+                friendlyFacName(r.facility_id),
                 `${r.title} (${r.source_agent})`,
-                `$${r.monthly_savings_usd.toLocaleString()}/mo`,
-                `${r.status} · ${r.payback_months} mo payback`,
+                `₹${r.monthly_savings_usd.toLocaleString('en-IN')}/mo`,
+                `${r.status} · pays back in ${r.payback_months} mo`,
               ]),
             ...overview.vendor_contracts
               .filter((v) => matchesZone(`${v.vendor_name} ${v.service_domain}`))
               .slice(0, 4)
               .map((v) => [
                 v.vendor_id,
-                v.facility_id,
-                `${v.vendor_name} (${v.utilization_pct}% util)`,
-                `$${v.reclaimable_usd.toLocaleString()}/mo`,
-                `${v.action_tag} (SLA ${v.sla_score_pct}%)`,
+                friendlyFacName(v.facility_id),
+                `${v.vendor_name} (${v.utilization_pct}% used)`,
+                `₹${v.reclaimable_usd.toLocaleString('en-IN')}/mo`,
+                `${v.action_tag} (Service ${v.sla_score_pct}%)`,
               ]),
           ],
         },
@@ -1168,27 +1183,27 @@ function buildBaseCompiledReportData(
         .slice(0, 2)
         .map(
           (r) =>
-            `[${r.rec_id}] ${r.title} (${r.facility_id}) — execute to save $${r.monthly_savings_usd.toLocaleString()}/mo ($${r.annual_savings_usd.toLocaleString()}/yr, ${r.payback_months} mo payback).`
+            `${r.title} (${friendlyFacName(r.facility_id)}) — apply to save ₹${r.monthly_savings_usd.toLocaleString('en-IN')}/mo (₹${r.annual_savings_usd.toLocaleString('en-IN')}/yr, pays back in ${r.payback_months} mo).`
         ),
       ...underusedVendors
         .slice(0, 2)
         .map(
           (v) =>
-            `[${v.vendor_id}] ${v.action_tag} ${v.vendor_name} (${v.facility_id}, ${v.utilization_pct}% utilized) — reclaim $${v.reclaimable_usd.toLocaleString()}/mo in idle retainer spend.`
+            `Review ${v.vendor_name} (${friendlyFacName(v.facility_id)}, ${v.utilization_pct}% used) — save ₹${v.reclaimable_usd.toLocaleString('en-IN')}/mo in unused contract fees.`
         ),
     ].slice(0, 3);
 
     if (recommendations.length === 0) {
       recommendations.push(
-        `Sustain current cross-agent cost automation across ${scopeName} ($${overview.kpis.total_monthly_savings_usd.toLocaleString()}/mo realized savings).`
+        `Keep current money-saving settings active across ${scopeName} (₹${overview.kpis.total_monthly_savings_usd.toLocaleString('en-IN')}/mo saved).`
       );
     }
 
     return {
       reportType: input.reportType,
-      title: 'Facility Financial & Cost Optimization ROI Report',
+      title: 'Money Saved & Budget Report',
       subtitle:
-        'Live OPEX budget compliance, cross-agent savings ledger, and vendor contract governance',
+        'Monthly spending vs. budget, money saved across systems, and vendor contract checks',
       targetDepartment: 'EXECUTIVE_COST',
       facilityId: scopeFacilityId,
       facilityName: scopeName,
@@ -1196,71 +1211,71 @@ function buildBaseCompiledReportData(
       dateRange: input.dateRange,
       periodLabel,
       generatedAt,
-      executiveSummary: `${scopeName} achieved a Composite Facility Health Score of ${overview.kpis.composite_facility_health_score}/100 and ${overview.kpis.cost_reduction_pct.toFixed(1)}% OPEX reduction, saving $${overview.kpis.total_monthly_savings_usd.toLocaleString()}/mo ($${overview.kpis.annualized_savings_usd.toLocaleString()}/yr) against a $${overview.kpis.total_monthly_budget_usd.toLocaleString()} monthly budget (${overview.kpis.budget_variance_pct}% variance · ${overview.kpis.budget_compliance_status}). Cross-agent ROI reached ${overview.kpis.cross_agent_roi_pct}% with $${overview.kpis.peak_tariff_avoided_usd.toLocaleString()}/mo in peak tariffs avoided and $${overview.kpis.reclaimable_vendor_usd.toLocaleString()}/mo reclaimable from vendor retainers.${zoneClause}`,
+      executiveSummary: `${scopeName} scored ${overview.kpis.composite_facility_health_score}/100 overall and cut running costs by ${overview.kpis.cost_reduction_pct.toFixed(1)}%, saving ₹${overview.kpis.total_monthly_savings_usd.toLocaleString('en-IN')}/mo (₹${overview.kpis.annualized_savings_usd.toLocaleString('en-IN')}/yr) on a ₹${overview.kpis.total_monthly_budget_usd.toLocaleString('en-IN')} monthly budget (${overview.kpis.budget_variance_pct}% difference · ${overview.kpis.budget_compliance_status}). Overall return reached ${overview.kpis.cross_agent_roi_pct}% with ₹${overview.kpis.peak_tariff_avoided_usd.toLocaleString('en-IN')}/mo saved on peak power fees and ₹${overview.kpis.reclaimable_vendor_usd.toLocaleString('en-IN')}/mo available from unused vendor fees.${zoneClause}`,
       kpis: [
         {
-          label: 'Monthly & Annualized Savings',
-          value: `$${overview.kpis.total_monthly_savings_usd.toLocaleString()}/mo`,
-          delta: `$${overview.kpis.annualized_savings_usd.toLocaleString()} annualized (${overview.kpis.cost_reduction_pct}% cut)`,
+          label: 'Monthly & Yearly Savings',
+          value: `₹${overview.kpis.total_monthly_savings_usd.toLocaleString('en-IN')}/mo`,
+          delta: `₹${overview.kpis.annualized_savings_usd.toLocaleString('en-IN')}/yr (${overview.kpis.cost_reduction_pct}% lower)`,
           tone: 'emerald',
         },
         {
-          label: 'OPEX Budget vs. Projected EOM',
-          value: `$${overview.kpis.total_projected_eom_usd.toLocaleString()} / $${overview.kpis.total_monthly_budget_usd.toLocaleString()}`,
-          delta: `${overview.kpis.budget_variance_pct}% variance · ${overview.kpis.budget_compliance_status}`,
+          label: 'Monthly Budget vs. Expected Spend',
+          value: `₹${overview.kpis.total_projected_eom_usd.toLocaleString('en-IN')} / ₹${overview.kpis.total_monthly_budget_usd.toLocaleString('en-IN')}`,
+          delta: `${overview.kpis.budget_variance_pct}% difference · ${overview.kpis.budget_compliance_status}`,
           tone: overview.kpis.budget_variance_pct <= 0 ? 'emerald' : 'amber',
         },
         {
-          label: 'Cross-Agent & Net ROI',
-          value: `${overview.kpis.cross_agent_roi_pct}% (${roi.roi_summary.net_roi_pct}% Net)`,
-          delta: `$${overview.kpis.peak_tariff_avoided_usd.toLocaleString()} peak tariffs avoided · ${roi.roi_summary.avg_payback_months} mo payback`,
+          label: 'Overall Return & Peak Fees Saved',
+          value: `${overview.kpis.cross_agent_roi_pct}% (${roi.roi_summary.net_roi_pct}% Clear)`,
+          delta: `₹${overview.kpis.peak_tariff_avoided_usd.toLocaleString('en-IN')} peak power fees saved · ${roi.roi_summary.avg_payback_months} mo payback`,
           tone: 'blue',
         },
         {
-          label: 'Vendor Reclaimable & Health',
-          value: `$${overview.kpis.reclaimable_vendor_usd.toLocaleString()}/mo · ${overview.kpis.composite_facility_health_score}/100`,
-          delta: `$${roi.roi_summary.pending_potential_usd.toLocaleString()}/mo pending potential`,
+          label: 'Unused Vendor Spend & Score',
+          value: `₹${overview.kpis.reclaimable_vendor_usd.toLocaleString('en-IN')}/mo · ${overview.kpis.composite_facility_health_score}/100`,
+          delta: `₹${roi.roi_summary.pending_potential_usd.toLocaleString('en-IN')}/mo more savings ready`,
           tone: 'amber',
         },
       ],
       tables: [
         {
-          title: 'Live OPEX Budget & AI Savings Ledger',
-          columns: ['Building / Category', 'Monthly Budget', 'Actual Spend', 'Projected EOM', 'AI Savings'],
+          title: 'Monthly Budget & Savings by Area',
+          columns: ['Building / Category', 'Monthly Budget', 'Spent So Far', 'Expected Month-End', 'Money Saved'],
           rows: overview.opex_ledger
             .filter((row) => matchesZone(`${row.category} ${row.facility_id}`))
             .map((row) => [
-              isAllScope ? `${row.facility_id} · ${row.category}` : row.category,
-              `$${row.monthly_budget_usd.toLocaleString()}`,
-              `$${row.actual_spend_usd.toLocaleString()}`,
-              `$${row.projected_eom_usd.toLocaleString()}`,
-              `$${row.ai_savings_usd.toLocaleString()}`,
+              isAllScope ? `${friendlyFacName(row.facility_id)} · ${row.category}` : row.category,
+              `₹${row.monthly_budget_usd.toLocaleString('en-IN')}`,
+              `₹${row.actual_spend_usd.toLocaleString('en-IN')}`,
+              `₹${row.projected_eom_usd.toLocaleString('en-IN')}`,
+              `₹${row.ai_savings_usd.toLocaleString('en-IN')}`,
             ]),
         },
         {
-          title: 'Cost Optimization Recommendations (M1–M4)',
-          columns: ['Rec ID', 'Initiative', 'Agent / Scope', 'Monthly Savings', 'Payback & Status'],
+          title: 'Money-Saving Plans Across All Systems',
+          columns: ['Plan ID', 'Idea', 'System / Building', 'Monthly Savings', 'Payback & Status'],
           rows: overview.recommendations
             .filter((r) => matchesZone(`${r.title} ${r.target_asset_or_zone}`))
             .map((r) => [
               r.rec_id,
               r.title,
-              `${r.source_agent} · ${r.facility_id}`,
-              `$${r.monthly_savings_usd.toLocaleString()}/mo ($${r.annual_savings_usd.toLocaleString()}/yr)`,
+              `${r.source_agent === 'M1' ? 'Energy Intelligence & Monitoring' : r.source_agent === 'M2' ? 'Predictive Maintenance System' : r.source_agent === 'M3' ? 'Occupancy & Security Intelligence' : 'Cost Optimization & Enterprise Deployment'} · ${friendlyFacName(r.facility_id)}`,
+              `₹${r.monthly_savings_usd.toLocaleString('en-IN')}/mo (₹${r.annual_savings_usd.toLocaleString('en-IN')}/yr)`,
               `${r.payback_months} mo · ${r.status}`,
             ]),
         },
         {
-          title: 'Vendor Contract Utilization & SLA Governance',
-          columns: ['Vendor', 'Domain', 'Retainer', 'Util / SLA', 'Reclaimable & Action'],
+          title: 'Vendor Contracts & Usage Check',
+          columns: ['Vendor', 'Service', 'Monthly Fee', 'Used / Service', 'Can Save & Plan'],
           rows: overview.vendor_contracts
             .filter((v) => matchesZone(`${v.vendor_name} ${v.service_domain}`))
             .map((v) => [
-              isAllScope ? `${v.vendor_name} (${v.facility_id})` : v.vendor_name,
+              isAllScope ? `${v.vendor_name} (${friendlyFacName(v.facility_id)})` : v.vendor_name,
               v.service_domain,
-              `$${v.monthly_retainer_usd.toLocaleString()}/mo`,
-              `${v.utilization_pct}% util · ${v.sla_score_pct}% SLA`,
-              `$${v.reclaimable_usd.toLocaleString()}/mo · ${v.action_tag}`,
+              `₹${v.monthly_retainer_usd.toLocaleString('en-IN')}/mo`,
+              `${v.utilization_pct}% used · ${v.sla_score_pct}% score`,
+              `₹${v.reclaimable_usd.toLocaleString('en-IN')}/mo · ${v.action_tag}`,
             ]),
         },
       ],
@@ -1358,6 +1373,8 @@ export async function generatePdfBuffer(report: CompiledReportData): Promise<Buf
     doc.on('error', reject);
 
     const contentW = doc.page.width - 88;
+    // PDFKit Helvetica (WinAnsi) lacks the Unicode ₹ glyph; render Rs. cleanly in exported PDFs
+    const pdfSafe = (text: string): string => (text ?? '').replace(/₹\s*/g, 'Rs. ');
 
     // Header Banner
     doc.rect(0, 0, doc.page.width, 86).fill('#1E40AF');
@@ -1365,19 +1382,19 @@ export async function generatePdfBuffer(report: CompiledReportData): Promise<Buf
       .fillColor('#FFFFFF')
       .font('Helvetica-Bold')
       .fontSize(17)
-      .text(report.title, 44, 22, { width: contentW });
+      .text(pdfSafe(report.title), 44, 22, { width: contentW });
     doc
       .font('Helvetica')
       .fontSize(9.5)
       .fillColor('#DBEAFE')
-      .text(`${report.subtitle}  |  ${report.facilityId} · ${report.facilityName}`, 44, 50, {
+      .text(pdfSafe(`${report.subtitle}  |  ${report.facilityName}`), 44, 50, {
         width: contentW,
       });
 
     const zoneScopeText =
       report.selectedZones && report.selectedZones.length > 0
         ? report.selectedZones.join(', ')
-        : 'All Facility Zones';
+        : 'All Building Areas';
 
     let y = 104;
     doc
@@ -1385,7 +1402,9 @@ export async function generatePdfBuffer(report: CompiledReportData): Promise<Buf
       .font('Helvetica')
       .fontSize(8.5)
       .text(
-        `Facility: ${report.facilityName} (${report.facilityLocation})   •   Period: ${report.periodLabel}   •   Zones: ${zoneScopeText}   •   Generated: ${report.generatedAt.slice(0, 19).replace('T', ' ')} UTC`,
+        pdfSafe(
+          `Building: ${report.facilityName} (${report.facilityLocation})   •   Dates: ${report.periodLabel}   •   Areas: ${zoneScopeText}   •   Created: ${report.generatedAt.slice(0, 19).replace('T', ' ')} UTC`
+        ),
         44,
         y,
         { width: contentW }
@@ -1396,13 +1415,13 @@ export async function generatePdfBuffer(report: CompiledReportData): Promise<Buf
       .fillColor('#0F172A')
       .font('Helvetica-Bold')
       .fontSize(11)
-      .text('Executive Summary', 44, y);
+      .text('Quick Summary', 44, y);
     y += 16;
     doc
       .fillColor('#334155')
       .font('Helvetica')
       .fontSize(9.5)
-      .text(report.executiveSummary, 44, y, { width: contentW, lineGap: 3.5 });
+      .text(pdfSafe(report.executiveSummary), 44, y, { width: contentW, lineGap: 3.5 });
 
     y = doc.y + 18;
 
@@ -1419,18 +1438,18 @@ export async function generatePdfBuffer(report: CompiledReportData): Promise<Buf
         .fillColor('#64748B')
         .font('Helvetica-Bold')
         .fontSize(7.5)
-        .text(kpi.label.toUpperCase(), bx + 10, by + 9, { width: colW - 20 });
+        .text(pdfSafe(kpi.label.toUpperCase()), bx + 10, by + 9, { width: colW - 20 });
       doc
         .fillColor('#0F172A')
         .font('Helvetica-Bold')
         .fontSize(11.5)
-        .text(kpi.value, bx + 10, by + 22, { width: colW - 20 });
+        .text(pdfSafe(kpi.value), bx + 10, by + 22, { width: colW - 20 });
       if (kpi.delta) {
         doc
           .fillColor('#047857')
           .font('Helvetica')
           .fontSize(7.5)
-          .text(kpi.delta, bx + 10, by + 39, { width: colW - 20, ellipsis: true });
+          .text(pdfSafe(kpi.delta), bx + 10, by + 39, { width: colW - 20, ellipsis: true });
       }
     });
 
@@ -1446,7 +1465,7 @@ export async function generatePdfBuffer(report: CompiledReportData): Promise<Buf
         .fillColor('#0F172A')
         .font('Helvetica-Bold')
         .fontSize(11)
-        .text(tbl.title, 44, y);
+        .text(pdfSafe(tbl.title), 44, y);
       y += 16;
 
       if (tbl.rows.length === 0) {
@@ -1454,7 +1473,7 @@ export async function generatePdfBuffer(report: CompiledReportData): Promise<Buf
           .fillColor('#64748B')
           .font('Helvetica')
           .fontSize(8.5)
-          .text('No records matched the selected zone filter for this period.', 44, y);
+          .text('No items matched the selected areas for this time period.', 44, y);
         y += 22;
         continue;
       }
@@ -1468,7 +1487,7 @@ export async function generatePdfBuffer(report: CompiledReportData): Promise<Buf
             .fillColor('#1E3A8A')
             .font('Helvetica-Bold')
             .fontSize(8)
-            .text(col, 49 + cIdx * cellW, y + 7, { width: cellW - 10, ellipsis: true });
+            .text(pdfSafe(col), 49 + cIdx * cellW, y + 7, { width: cellW - 10, ellipsis: true });
         });
         y += 22;
       };
@@ -1479,7 +1498,7 @@ export async function generatePdfBuffer(report: CompiledReportData): Promise<Buf
       tbl.rows.forEach((rowVals, rIdx) => {
         doc.font('Helvetica').fontSize(8);
         const rowHeights = rowVals.map((val) =>
-          doc.heightOfString(val || '—', { width: cellW - 10, lineGap: 1.5 })
+          doc.heightOfString(pdfSafe(val || '—'), { width: cellW - 10, lineGap: 1.5 })
         );
         const rowH = Math.max(22, Math.ceil(Math.max(...rowHeights) + 12));
 
@@ -1495,7 +1514,7 @@ export async function generatePdfBuffer(report: CompiledReportData): Promise<Buf
             .fillColor('#1E293B')
             .font('Helvetica')
             .fontSize(8)
-            .text(val || '—', 49 + cIdx * cellW, y + 6, {
+            .text(pdfSafe(val || '—'), 49 + cIdx * cellW, y + 6, {
               width: cellW - 10,
               lineGap: 1.5,
             });
@@ -1514,12 +1533,13 @@ export async function generatePdfBuffer(report: CompiledReportData): Promise<Buf
       .fillColor('#0F172A')
       .font('Helvetica-Bold')
       .fontSize(11)
-      .text('Recommended Actions', 44, y);
+      .text('Suggested Next Steps', 44, y);
     y += 16;
 
     report.recommendations.forEach((rec, index) => {
+      const safeRec = pdfSafe(rec);
       doc.font('Helvetica').fontSize(9.2);
-      const itemH = doc.heightOfString(rec, { width: contentW - 22, lineGap: 2.5 });
+      const itemH = doc.heightOfString(safeRec, { width: contentW - 22, lineGap: 2.5 });
       if (y + itemH + 10 > doc.page.height - 44) {
         doc.addPage();
         y = 48;
@@ -1533,7 +1553,7 @@ export async function generatePdfBuffer(report: CompiledReportData): Promise<Buf
         .fillColor('#334155')
         .font('Helvetica')
         .fontSize(9.2)
-        .text(rec, 62, y, { width: contentW - 22, lineGap: 2.5 });
+        .text(safeRec, 62, y, { width: contentW - 22, lineGap: 2.5 });
       y = doc.y + 7;
     });
 
@@ -1545,7 +1565,7 @@ export async function generateDocxBuffer(report: CompiledReportData): Promise<Bu
   const zoneLabel =
     report.selectedZones && report.selectedZones.length > 0
       ? report.selectedZones.join(', ')
-      : 'All Facility Zones';
+      : 'All Building Areas';
 
   const children: (Paragraph | Table)[] = [
     new Paragraph({
@@ -1561,17 +1581,17 @@ export async function generateDocxBuffer(report: CompiledReportData): Promise<Bu
     }),
     new Paragraph({
       children: [
-        new TextRun({ text: 'Facility: ', bold: true }),
-        new TextRun(`${report.facilityName} (${report.facilityId}) — ${report.facilityLocation}   |   `),
-        new TextRun({ text: 'Period: ', bold: true }),
+        new TextRun({ text: 'Building: ', bold: true }),
+        new TextRun(`${report.facilityName} — ${report.facilityLocation}   |   `),
+        new TextRun({ text: 'Dates: ', bold: true }),
         new TextRun(`${report.periodLabel}   |   `),
-        new TextRun({ text: 'Zones: ', bold: true }),
+        new TextRun({ text: 'Areas: ', bold: true }),
         new TextRun(zoneLabel),
       ],
       spacing: { after: 200 },
     }),
     new Paragraph({
-      text: 'Executive Summary',
+      text: 'Quick Summary',
       heading: HeadingLevel.HEADING_2,
       spacing: { after: 80 },
     }),
@@ -1580,7 +1600,7 @@ export async function generateDocxBuffer(report: CompiledReportData): Promise<Bu
       spacing: { after: 200 },
     }),
     new Paragraph({
-      text: 'Key Metrics',
+      text: 'Key Numbers',
       heading: HeadingLevel.HEADING_2,
       spacing: { after: 80 },
     }),
@@ -1588,7 +1608,7 @@ export async function generateDocxBuffer(report: CompiledReportData): Promise<Bu
       width: { size: 100, type: WidthType.PERCENTAGE },
       rows: [
         new TableRow({
-          children: ['Metric', 'Current Value', 'Context'].map(
+          children: ['Item', 'Value', 'Details'].map(
             (h) =>
               new TableCell({
                 shading: { fill: 'EFF6FF', type: ShadingType.CLEAR },
@@ -1662,7 +1682,7 @@ export async function generateDocxBuffer(report: CompiledReportData): Promise<Bu
             ],
           })
         : new Paragraph({
-            text: 'No records matched the selected zone filter for this period.',
+            text: 'No items matched the selected areas for this time period.',
             spacing: { after: 120 },
           })
     );
@@ -1670,7 +1690,7 @@ export async function generateDocxBuffer(report: CompiledReportData): Promise<Bu
 
   children.push(
     new Paragraph({
-      text: 'Recommended Actions',
+      text: 'Suggested Next Steps',
       heading: HeadingLevel.HEADING_2,
       spacing: { before: 240, after: 80 },
     }),
@@ -1687,7 +1707,7 @@ export async function generateDocxBuffer(report: CompiledReportData): Promise<Bu
       spacing: { before: 240 },
       children: [
         new TextRun({
-          text: `Facility Operations & Intelligence Report · ${report.generatedAt}`,
+          text: `Building Operations Report · ${report.generatedAt}`,
           size: 16,
           color: '64748B',
         }),
@@ -1706,22 +1726,22 @@ export function generateMarkdownText(report: CompiledReportData): string {
   const zoneLabel =
     report.selectedZones && report.selectedZones.length > 0
       ? report.selectedZones.join(', ')
-      : 'All Facility Zones';
+      : 'All Building Areas';
   const lines: string[] = [
     `# ${report.title}`,
     `_${report.subtitle}_`,
     '',
-    `- **Facility:** ${report.facilityName} (\`${report.facilityId}\`) — ${report.facilityLocation}`,
-    `- **Time Period:** ${report.periodLabel}`,
-    `- **Zone Scope:** ${zoneLabel}`,
-    `- **Department:** \`${report.targetDepartment}\``,
-    `- **Generated On:** ${report.generatedAt}`,
+    `- **Building:** ${report.facilityName} — ${report.facilityLocation}`,
+    `- **Dates:** ${report.periodLabel}`,
+    `- **Areas:** ${zoneLabel}`,
+    `- **Team:** \`${report.targetDepartment}\``,
+    `- **Created On:** ${report.generatedAt}`,
     '',
-    '## Executive Summary',
+    '## Quick Summary',
     report.executiveSummary,
     '',
-    '## Key Metrics',
-    '| Metric | Current Value | Context |',
+    '## Key Numbers',
+    '| Item | Value | Details |',
     '| :--- | :--- | :--- |',
     ...report.kpis.map((k) => `| ${k.label} | **${k.value}** | ${k.delta || '—'} |`),
     '',
@@ -1730,7 +1750,7 @@ export function generateMarkdownText(report: CompiledReportData): string {
   for (const tbl of report.tables) {
     lines.push(`## ${tbl.title}`);
     if (tbl.rows.length === 0) {
-      lines.push('_No records matched the selected zone filter for this period._');
+      lines.push('_No items matched the selected areas for this time period._');
       lines.push('');
       continue;
     }
@@ -1742,7 +1762,7 @@ export function generateMarkdownText(report: CompiledReportData): string {
     lines.push('');
   }
 
-  lines.push('## Recommended Actions');
+  lines.push('## Suggested Next Steps');
   report.recommendations.forEach((rec, i) => {
     lines.push(`${i + 1}. ${rec}`);
   });

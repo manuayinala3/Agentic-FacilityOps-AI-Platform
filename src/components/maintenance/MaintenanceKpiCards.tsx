@@ -9,32 +9,32 @@ interface MaintenanceKpiCardsProps {
 export function MaintenanceKpiCards({ kpis, buildingName }: MaintenanceKpiCardsProps) {
   const cards = [
     {
-      label: 'Assets Monitored',
+      label: 'Machines Watched',
       value: `${kpis.assets_monitored}`,
-      unit: 'Units',
-      detail: `${buildingName} · ${kpis.health_distribution.excellent_count + kpis.health_distribution.good_count} nominal`,
+      unit: 'Machines',
+      detail: `${buildingName} · ${kpis.health_distribution.excellent_count + kpis.health_distribution.good_count} running fine`,
       icon: Activity,
       tone: 'text-[#2B4C7E] dark:text-[#7BA6E0]',
     },
     {
-      label: 'Active Work Orders',
+      label: 'Open Repair Tasks',
       value: `${kpis.maintenance_tickets}`,
       unit: `of ${kpis.total_tickets} total`,
       detail:
         kpis.maintenance_tickets > 0
-          ? 'Scheduled or awaiting dispatch'
-          : 'All tickets resolved',
+          ? 'Planned or waiting for repair team'
+          : 'All repair tasks finished',
       icon: Wrench,
       tone: 'text-neutral-600 dark:text-neutral-300',
     },
     {
-      label: 'Predicted Failures (≤ 7d)',
+      label: 'Likely Breakdowns (Next 7d)',
       value: `${kpis.predicted_failures}`,
-      unit: 'Assets',
+      unit: 'Machines',
       detail:
         kpis.predicted_failures > 0
-          ? `${kpis.health_distribution.critical_count} Critical · ${kpis.health_distribution.warning_count} Warning`
-          : 'Zero imminent failure risk',
+          ? `${kpis.health_distribution.critical_count} Urgent · ${kpis.health_distribution.warning_count} Watch`
+          : 'No breakdown risk right now',
       icon: AlertTriangle,
       tone:
         kpis.predicted_failures > 0
@@ -42,10 +42,10 @@ export function MaintenanceKpiCards({ kpis, buildingName }: MaintenanceKpiCardsP
           : 'text-emerald-700 dark:text-emerald-400',
     },
     {
-      label: 'Avoided Downtime & Savings',
+      label: 'Saved Downtime & Costs',
       value: `₹${kpis.estimated_monthly_savings_inr.toLocaleString('en-IN')}`,
       unit: `/ mo`,
-      detail: `${kpis.downtime_reduction_pct}% reduction · ${kpis.total_downtime_avoided_hours}h saved`,
+      detail: `${kpis.downtime_reduction_pct}% less downtime · ${kpis.total_downtime_avoided_hours}h saved`,
       icon: IndianRupee,
       tone: 'text-emerald-700 dark:text-emerald-400',
     },

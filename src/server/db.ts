@@ -560,7 +560,7 @@ export function initDatabase() {
       12.4,
       1890.0,
       340.0,
-      'Autonomous pre-cooling, TOU chiller staging (CHW-02 -12%), and DALI daylight harvesting delivered $4,704/mo net utility savings.'
+      'Autonomous pre-cooling, TOU chiller staging (CHW-02 -12%), and DALI daylight harvesting delivered ₹4,704/mo net utility savings.'
     );
     insC.run(
       'FAC-002',
@@ -575,6 +575,11 @@ export function initDatabase() {
       `UPDATE COST_REPORTS
        SET ai_optimization_summary = 'Smart chiller scheduling and fan speed tuning cut peak electricity costs by 14.1%.'
        WHERE facility_id = 'FAC-002' AND ai_optimization_summary LIKE '%water%'`
+    ).run();
+    db.prepare(
+      `UPDATE COST_REPORTS
+       SET ai_optimization_summary = REPLACE(ai_optimization_summary, '$', '₹')
+       WHERE ai_optimization_summary LIKE '%$%'`
     ).run();
   }
 
@@ -603,7 +608,7 @@ export function initDatabase() {
       'Afternoon Chiller #2 Power Saving Tip (2 PM–4 PM)',
       'MEDIUM',
       'Cooling Plant · Chiller #2',
-      'Lower cooling by 12% to save $42/day',
+      'Lower cooling by 12% to save ₹42/day',
       now
     );
     insA.run(
@@ -656,8 +661,13 @@ export function initDatabase() {
       'Afternoon Chiller #2 Power Saving Tip (2 PM–4 PM)',
       'MEDIUM',
       'Cooling Plant · Chiller #2',
-      'Lower cooling by 12% to save $42/day'
+      'Lower cooling by 12% to save ₹42/day'
     );
+    db.prepare(
+      `UPDATE ALERTS
+       SET metric_summary = REPLACE(metric_summary, '$', '₹')
+       WHERE metric_summary LIKE '%$%'`
+    ).run();
     ensureAlert(
       'ALT-2041',
       'FAC-002',

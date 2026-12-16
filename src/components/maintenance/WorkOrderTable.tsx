@@ -44,6 +44,14 @@ const TECHNICIANS = [
   'Rohan Verma (Field Engineer)',
 ];
 
+const STATUS_DISPLAY_LABELS: Record<'ALL' | WorkOrderStatus, string> = {
+  ALL: 'All',
+  'Open — Escalation Ready': 'Needs Action',
+  'Scheduled Check': 'Planned',
+  'In Progress': 'In Progress',
+  Resolved: 'Done',
+};
+
 export function WorkOrderTable({
   workOrders,
   dispatchingNo,
@@ -66,10 +74,10 @@ export function WorkOrderTable({
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-4">
         <div>
           <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-            Predictive Work Orders &amp; Autonomous Dispatch
+            Repair Tasks &amp; Team Assignments
           </h2>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-            Track scheduled preventive interventions, assign engineers, and escalate alerts
+            Track planned fixes, assign a technician, or send a task by email
           </p>
         </div>
 
@@ -91,7 +99,7 @@ export function WorkOrderTable({
                     : 'bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800'
                 }`}
               >
-                {st === 'ALL' ? 'All' : st} ({count})
+                {STATUS_DISPLAY_LABELS[st]} ({count})
               </button>
             );
           })}
@@ -101,7 +109,7 @@ export function WorkOrderTable({
       {filtered.length === 0 ? (
         <div className="rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 p-6 text-center space-y-2">
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            No work orders match the selected filter.
+            No repair tasks match this filter.
           </p>
           {statusFilter !== 'ALL' && (
             <button
@@ -109,7 +117,7 @@ export function WorkOrderTable({
               onClick={() => setStatusFilter('ALL')}
               className="text-xs font-medium text-[#2B4C7E] dark:text-[#7BA6E0] hover:underline cursor-pointer"
             >
-              Reset status filter
+              Show all tasks
             </button>
           )}
         </div>
@@ -118,11 +126,11 @@ export function WorkOrderTable({
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-neutral-200 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400">
-                <th className="py-2.5 pr-4 font-medium">Ticket &amp; Equipment</th>
-                <th className="py-2.5 pr-4 font-medium">Predicted Issue</th>
-                <th className="py-2.5 pr-4 font-medium">Target Date</th>
+                <th className="py-2.5 pr-4 font-medium">Task &amp; Machine</th>
+                <th className="py-2.5 pr-4 font-medium">Problem Found</th>
+                <th className="py-2.5 pr-4 font-medium">Due Date</th>
                 <th className="py-2.5 pr-4 font-medium">Est. Cost</th>
-                <th className="py-2.5 pr-4 font-medium">Assigned Engineer</th>
+                <th className="py-2.5 pr-4 font-medium">Technician</th>
                 <th className="py-2.5 pr-4 font-medium">Status</th>
                 <th className="py-2.5 text-right font-medium">Actions</th>
               </tr>
@@ -160,7 +168,7 @@ export function WorkOrderTable({
                           {showBuildingLabel
                             ? `${BUILDING_SHORT_MAP[wo.facility_id] || wo.facility_id} · `
                             : ''}
-                          {wo.asset_id} · {wo.severity}
+                          {wo.severity} priority
                         </div>
                       </button>
                     </td>
@@ -179,7 +187,7 @@ export function WorkOrderTable({
                             {wo.issue_type}
                           </p>
                           <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
-                            Window: {wo.predicted_failure_window} · {wo.downtime_avoided_hours}h downtime avoided
+                            Check within: {wo.predicted_failure_window} · saves {wo.downtime_avoided_hours}h downtime
                           </p>
                         </div>
                       </div>
@@ -235,7 +243,7 @@ export function WorkOrderTable({
                         }`}
                       >
                         <Wrench className="w-3 h-3 shrink-0" />
-                        <span>{wo.status}</span>
+                        <span>{STATUS_DISPLAY_LABELS[wo.status] || wo.status}</span>
                       </span>
                     </td>
 
@@ -251,7 +259,7 @@ export function WorkOrderTable({
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#2B4C7E] hover:bg-[#223D66] text-white text-[11px] font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap"
                           >
                             <Send className="w-3 h-3" />
-                            <span>{isBusy ? 'Updating...' : 'Dispatch'}</span>
+                            <span>{isBusy ? 'Saving...' : 'Start Work'}</span>
                           </button>
                         )}
 
@@ -265,7 +273,7 @@ export function WorkOrderTable({
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-emerald-700 dark:text-emerald-400 text-[11px] font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap"
                           >
                             <CheckCircle2 className="w-3 h-3" />
-                            <span>Resolve</span>
+                            <span>Mark Done</span>
                           </button>
                         )}
 

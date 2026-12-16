@@ -137,10 +137,10 @@ export function ZoneDistributionAndHeatmap({
         <div className="flex items-start justify-between gap-3 mb-3.5">
           <div>
             <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-              Zone Occupancy Distribution
+              People by Room Type
             </h2>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-              Live space utilization across office floors, meeting rooms, common &amp; parking areas
+              How full offices, meeting rooms, shared spaces, and parking are right now
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -212,7 +212,7 @@ export function ZoneDistributionAndHeatmap({
                         {item.category}
                       </span>
                       <span className="text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">
-                        · {item.zone_count} {item.zone_count === 1 ? 'zone' : 'zones'}
+                        · {item.zone_count} {item.zone_count === 1 ? 'room' : 'rooms'}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0 font-mono tabular-nums">
@@ -233,9 +233,9 @@ export function ZoneDistributionAndHeatmap({
                   </div>
 
                   <div className="mt-1.5 flex items-center justify-between text-[11px] text-neutral-500 dark:text-neutral-400">
-                    <span>{item.active_visitors} active visitors</span>
+                    <span>{item.active_visitors} guests inside</span>
                     <span className={isSelected ? 'text-[#2B4C7E] dark:text-[#7BA6E0] font-medium' : ''}>
-                      {isSelected ? 'Filtered (click to reset)' : 'Click to filter heatmap'}
+                      {isSelected ? 'Filtered (click to show all)' : 'Click to filter rooms'}
                     </span>
                   </div>
                 </button>
@@ -388,20 +388,20 @@ export function ZoneDistributionAndHeatmap({
                   <div className="flex items-center gap-3 text-neutral-600 dark:text-neutral-300">
                     <span className="inline-flex items-center gap-1">
                       <span className="w-2.5 h-2.5 rounded-xs bg-neutral-200 dark:bg-neutral-700 inline-block" />
-                      Capacity
+                      Max Seats
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <span className="w-2.5 h-2.5 rounded-xs bg-[#2B4C7E] inline-block" />
-                      Occupied
+                      People Inside
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block" />
-                      Visitors
+                      Guests
                     </span>
                   </div>
                   {activeHover && (
                     <span className="font-mono text-neutral-800 dark:text-neutral-200 tabular-nums">
-                      {activeHover.category}: {activeHover.current_occupancy}/{activeHover.capacity} ({activeHover.active_visitors} vis)
+                      {activeHover.category}: {activeHover.current_occupancy}/{activeHover.capacity} ({activeHover.active_visitors} guests)
                     </span>
                   )}
                 </div>
@@ -416,10 +416,10 @@ export function ZoneDistributionAndHeatmap({
         <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
           <div>
             <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-              Occupancy Heatmap &amp; Workspace Optimization
+              Room Crowding Map &amp; Smart Cooling
             </h2>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-              Zone density telemetry, CCTV/door status, and automated HVAC &amp; workspace rebalancing
+              Room headcount, door/camera status, and one-click cooling adjustments
             </p>
           </div>
 
@@ -434,8 +434,8 @@ export function ZoneDistributionAndHeatmap({
                 <ThermometerSun className="w-3.5 h-3.5" />
                 <span>
                   {isBatchOptimizing
-                    ? 'Rebalancing...'
-                    : `Rebalance Crowded (${crowdedCount})`}
+                    ? 'Balancing...'
+                    : `Balance Busy Rooms (${crowdedCount})`}
                 </span>
               </button>
             )}
@@ -449,7 +449,7 @@ export function ZoneDistributionAndHeatmap({
               }`}
             >
               <ArrowDownUp className="w-3 h-3" />
-              <span>{sortByHighest ? 'Sorted: Highest %' : 'Sort by Density'}</span>
+              <span>{sortByHighest ? 'Most Full First' : 'Sort: Most Full'}</span>
             </button>
           </div>
         </div>
@@ -458,7 +458,7 @@ export function ZoneDistributionAndHeatmap({
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
           <div
             role="group"
-            aria-label="Filter heatmap by zone category"
+            aria-label="Filter rooms by area type"
             className="inline-flex flex-wrap items-center gap-0.5 rounded-lg bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-0.5"
           >
             {CATEGORIES.map((cat) => {
@@ -474,7 +474,7 @@ export function ZoneDistributionAndHeatmap({
                       : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
                   }`}
                 >
-                  {cat === 'ALL' ? 'All Zones' : cat}
+                  {cat === 'ALL' ? 'All Rooms' : cat}
                 </button>
               );
             })}
@@ -482,7 +482,7 @@ export function ZoneDistributionAndHeatmap({
 
           <div className="flex flex-wrap items-center gap-2">
             <select
-              aria-label="Filter zones by density status"
+              aria-label="Filter rooms by crowd level"
               value={densityFilter}
               onChange={(e) =>
                 setDensityFilter(e.target.value as 'ALL' | ZoneDensityStatus)
@@ -491,7 +491,15 @@ export function ZoneDistributionAndHeatmap({
             >
               {DENSITY_FILTERS.map((st) => (
                 <option key={st} value={st}>
-                  {st === 'ALL' ? 'All Density Levels' : st}
+                  {st === 'ALL'
+                    ? 'All Crowd Levels'
+                    : st === 'Underutilized'
+                    ? 'Lightly Used'
+                    : st === 'High Density'
+                    ? 'Busy'
+                    : st === 'Overcrowded'
+                    ? 'Crowded'
+                    : st}
                 </option>
               ))}
             </select>
@@ -502,14 +510,14 @@ export function ZoneDistributionAndHeatmap({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search zone or floor..."
-                aria-label="Search zones by name or floor"
+                placeholder="Search room or floor..."
+                aria-label="Search rooms by name or floor"
                 className="w-40 sm:w-44 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] pl-7 pr-7 py-1.5 text-[11px] text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#2B4C7E]"
               />
               {searchQuery && (
                 <button
                   type="button"
-                  aria-label="Clear zone search"
+                  aria-label="Clear room search"
                   onClick={() => setSearchQuery('')}
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 cursor-pointer"
                 >
@@ -522,7 +530,7 @@ export function ZoneDistributionAndHeatmap({
 
         {filteredZones.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-2 py-8 text-xs text-neutral-500 dark:text-neutral-400 rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800">
-            <span>No zones match the selected filters.</span>
+            <span>No rooms match your filter.</span>
             {hasActiveZoneFilters && (
               <button
                 type="button"
@@ -533,7 +541,7 @@ export function ZoneDistributionAndHeatmap({
                 }}
                 className="text-[11px] font-medium text-[#2B4C7E] dark:text-[#7BA6E0] hover:underline cursor-pointer"
               >
-                Reset Zone Filters
+                Show All Rooms
               </button>
             )}
           </div>
@@ -583,7 +591,13 @@ export function ZoneDistributionAndHeatmap({
                     </div>
 
                     <span className={`text-[11px] font-semibold shrink-0 ${tone.text}`}>
-                      {zone.status}
+                      {zone.status === 'Underutilized'
+                        ? 'Lightly Used'
+                        : zone.status === 'High Density'
+                        ? 'Busy'
+                        : zone.status === 'Overcrowded'
+                        ? 'Crowded'
+                        : zone.status}
                     </span>
                   </div>
 
@@ -594,7 +608,7 @@ export function ZoneDistributionAndHeatmap({
                         {zone.current_occupancy}/{zone.capacity}
                       </span>
                       <span className="text-[11px] font-normal text-neutral-500 dark:text-neutral-400">
-                        ({zone.active_visitors} visitors)
+                        ({zone.active_visitors} guests)
                       </span>
                     </div>
                     <div className="font-mono text-sm font-semibold tabular-nums text-neutral-900 dark:text-neutral-100">
@@ -634,7 +648,7 @@ export function ZoneDistributionAndHeatmap({
 
                   <div className="mt-2.5 pt-2.5 border-t border-neutral-100 dark:border-neutral-800 flex items-center justify-between gap-2">
                     <span className="text-[10px] font-mono text-neutral-500 dark:text-neutral-400 tabular-nums">
-                      +4h forecast: {zone.forecast_next_4h_pct}% · Peak {zone.peak_window}
+                      Next 4h: {zone.forecast_next_4h_pct}% · Busiest {zone.peak_window}
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
@@ -656,7 +670,7 @@ export function ZoneDistributionAndHeatmap({
                         }`}
                       >
                         <ThermometerSun className="w-3 h-3" />
-                        <span>{isOptimizing ? 'Applying...' : 'Optimize Space & HVAC'}</span>
+                        <span>{isOptimizing ? 'Adjusting...' : 'Balance Cooling'}</span>
                       </button>
                     </div>
                   </div>

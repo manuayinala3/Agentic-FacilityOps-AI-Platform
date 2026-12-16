@@ -182,11 +182,11 @@ export function OccupancyForecastCard({
             <div className="flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-[#2B4C7E] dark:text-[#7BA6E0]" />
               <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-                Occupancy Analytics &amp; 24-Hour Forecasting
+                People Count &amp; 24-Hour Forecast
               </h2>
             </div>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-              Actual building headcount vs Occupancy Agent time-series forecast (click chart to pin hour)
+              Actual people inside vs. expected count (click any hour to pin it)
             </p>
           </div>
 
@@ -200,7 +200,7 @@ export function OccupancyForecastCard({
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span className="font-mono tabular-nums">
-                Accuracy {benchmark.accuracy_pct}% (Target ≥ {benchmark.target_accuracy_pct}%)
+                Match {benchmark.accuracy_pct}% (Goal ≥ {benchmark.target_accuracy_pct}%)
               </span>
             </span>
 
@@ -231,7 +231,7 @@ export function OccupancyForecastCard({
                 }`}
               >
                 <BarChart3 className="w-3.5 h-3.5" />
-                <span>Bar Chart</span>
+                <span>Bars</span>
               </button>
             </div>
 
@@ -242,7 +242,7 @@ export function OccupancyForecastCard({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-800 dark:text-neutral-200 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-colors"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSimulating ? 'animate-spin' : ''}`} />
-              <span>{isSimulating ? 'Running...' : 'Re-run Agents & Benchmark'}</span>
+              <span>{isSimulating ? 'Refreshing...' : 'Refresh Forecast'}</span>
             </button>
           </div>
         </div>
@@ -250,19 +250,19 @@ export function OccupancyForecastCard({
         {/* Benchmark Metric Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/50 px-3.5 py-2.5">
           <div>
-            <div className="text-[11px] text-neutral-500 dark:text-neutral-400">Forecast Accuracy</div>
+            <div className="text-[11px] text-neutral-500 dark:text-neutral-400">Prediction Match</div>
             <div className="font-mono font-semibold text-sm text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">
               {benchmark.accuracy_pct}%
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-neutral-500 dark:text-neutral-400">MAPE / MAE</div>
+            <div className="text-[11px] text-neutral-500 dark:text-neutral-400">Avg Error</div>
             <div className="font-mono font-semibold text-sm text-neutral-900 dark:text-neutral-100 tabular-nums mt-0.5">
               {benchmark.mape_pct}% · ±{benchmark.mae_people} ppl
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-neutral-500 dark:text-neutral-400">Peak Occupancy</div>
+            <div className="text-[11px] text-neutral-500 dark:text-neutral-400">Busiest Hour</div>
             <div className="font-mono font-semibold text-sm text-[#2B4C7E] dark:text-[#7BA6E0] tabular-nums mt-0.5">
               {peakPoint
                 ? `${peakPoint.hour_label} · ${peakPoint.actual_occupancy.toLocaleString('en-IN')}`
@@ -270,9 +270,9 @@ export function OccupancyForecastCard({
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-neutral-500 dark:text-neutral-400">Model Fit / Samples</div>
+            <div className="text-[11px] text-neutral-500 dark:text-neutral-400">Match Score / Data</div>
             <div className="font-mono font-semibold text-sm text-neutral-900 dark:text-neutral-100 tabular-nums mt-0.5">
-              R² {benchmark.r2_score} · {benchmark.sample_points.toLocaleString('en-IN')}h
+              {benchmark.r2_score} · {benchmark.sample_points.toLocaleString('en-IN')}h
             </div>
           </div>
         </div>
@@ -340,7 +340,7 @@ export function OccupancyForecastCard({
                   textAnchor="end"
                   className="fill-amber-700 dark:fill-amber-400 text-[9px] font-mono font-medium"
                 >
-                  Rated Cap {chart.ratedCap.toLocaleString('en-IN')}
+                  Max Seats {chart.ratedCap.toLocaleString('en-IN')}
                 </text>
               </g>
             )}
@@ -551,9 +551,9 @@ export function OccupancyForecastCard({
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-1 border-t border-neutral-100 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400">
-                    <span>Capacity / Visitors</span>
+                    <span>Max Seats / Guests</span>
                     <span className="font-medium text-neutral-800 dark:text-neutral-200">
-                      {activePoint.point.capacity.toLocaleString('en-IN')} · {activePoint.point.visitors} vis
+                      {activePoint.point.capacity.toLocaleString('en-IN')} · {activePoint.point.visitors} guests
                     </span>
                   </div>
                 </div>
@@ -565,16 +565,16 @@ export function OccupancyForecastCard({
             <div className="flex flex-wrap items-center gap-4 text-[11px] font-medium text-neutral-600 dark:text-neutral-400">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 h-0.5 bg-[#2B4C7E] inline-block" />
-                Actual Occupancy
+                Actual People
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 h-0.5 border-t-2 border-dashed border-emerald-500 inline-block" />
-                Predicted Occupancy
+                Expected People
               </span>
               {chart.capacityLineY !== null && (
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-3 h-0.5 border-t-2 border-dashed border-amber-600 inline-block" />
-                  Rated Capacity
+                  Max Seats
                 </span>
               )}
               {pinnedIdx !== null && (
@@ -595,11 +595,11 @@ export function OccupancyForecastCard({
                 <span className="font-semibold text-neutral-900 dark:text-neutral-100">
                   {activePoint.point.actual_occupancy} ({activePoint.point.actual_pct}%)
                 </span>{' '}
-                · Forecast{' '}
+                · Expected{' '}
                 <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                   {activePoint.point.forecast_occupancy} ({activePoint.point.forecast_pct}%)
                 </span>{' '}
-                · {activePoint.point.visitors} visitors
+                · {activePoint.point.visitors} guests
               </div>
             )}
           </div>
@@ -611,10 +611,10 @@ export function OccupancyForecastCard({
         <div className="flex items-center justify-between gap-2 mb-3">
           <div>
             <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-              Agent Recommendations
+              Smart Tips &amp; Next Steps
             </h2>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-              Live Occupancy &amp; Security Agent findings
+              Live suggestions from room &amp; security checks
             </p>
           </div>
           <span className="w-8 h-8 rounded-lg bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 flex items-center justify-center shrink-0">
@@ -625,7 +625,7 @@ export function OccupancyForecastCard({
         <div className="flex-1 flex flex-col justify-between gap-2.5">
           {insights.length === 0 ? (
             <div className="flex-1 flex items-center justify-center rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 p-4 text-center text-xs text-neutral-500 dark:text-neutral-400">
-              All zones and security rules are operating within nominal thresholds.
+              All rooms and security checks look normal right now.
             </div>
           ) : (
             insights.map((insight) => {
@@ -667,7 +667,7 @@ export function OccupancyForecastCard({
                         onClick={() => onFilterSecurityFromInsight(insight)}
                         className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-neutral-100 hover:underline cursor-pointer"
                       >
-                        <span>Filter Workflow</span>
+                        <span>See Related Alerts</span>
                       </button>
                     )}
                   </div>

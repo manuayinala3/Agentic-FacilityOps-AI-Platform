@@ -102,25 +102,25 @@ export function EnergyActivityLogsPanel() {
           <div className="flex items-center gap-2">
             <ClipboardList className="w-4 h-4 text-[#2B4C7E] dark:text-[#7BA6E0]" />
             <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-              Energy Telemetry &amp; Dispatch Logs — {activeBuildingMeta.shortName}
+              Power Alerts &amp; Sent Emails — {activeBuildingMeta.shortName}
             </h2>
           </div>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-            SQLite anomaly detector history and Energy Manager notification audit trail
+            History of power alerts and emails sent to your Energy Manager
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div
             role="group"
-            aria-label="Filter energy logs"
+            aria-label="Filter power logs"
             className="inline-flex items-center gap-0.5 rounded-lg bg-neutral-100 dark:bg-neutral-900 p-0.5 border border-neutral-200 dark:border-neutral-800"
           >
             {(
               [
-                { key: 'all', label: 'All Logs' },
-                { key: 'telemetry', label: `Detector (${anomalies.length})` },
-                { key: 'emails', label: `Dispatched (${energyEmailLogs.length})` },
+                { key: 'all', label: 'All' },
+                { key: 'telemetry', label: `Power Checks (${anomalies.length})` },
+                { key: 'emails', label: `Sent Emails (${energyEmailLogs.length})` },
               ] as const
             ).map((tab) => (
               <button
@@ -166,7 +166,7 @@ export function EnergyActivityLogsPanel() {
             className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-800 dark:text-neutral-200 cursor-pointer whitespace-nowrap shrink-0"
           >
             <Mail className="w-3.5 h-3.5 text-[#2B4C7E] dark:text-[#7BA6E0]" />
-            <span>Open Email Audit Drawer</span>
+            <span>View All Sent Emails</span>
           </button>
         </div>
       </div>
@@ -191,25 +191,25 @@ export function EnergyActivityLogsPanel() {
               <div className="flex items-center justify-between text-xs">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-neutral-900 dark:text-neutral-100">
                   <Sparkles className="w-3.5 h-3.5 text-[#2B4C7E] dark:text-[#7BA6E0]" />
-                  <span>14-Day Telemetry Anomaly Detector Log ({filteredAnomalies.length})</span>
+                  <span>14-Day Power Alert History ({filteredAnomalies.length})</span>
                 </span>
               </div>
 
               {filteredAnomalies.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 p-5 text-center text-xs text-neutral-500 dark:text-neutral-400">
-                  No detector log entries match the current search.
+                  No power alerts match your search.
                 </div>
               ) : (
                 <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="bg-neutral-50 dark:bg-neutral-900/70 border-b border-neutral-200 dark:border-neutral-800 text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                        <th className="py-2.5 px-3 font-medium">Timestamp</th>
-                        <th className="py-2.5 px-3 font-medium">Record ID</th>
-                        <th className="py-2.5 px-3 font-medium">Detected Type</th>
-                        <th className="py-2.5 px-3 font-medium">Severity</th>
-                        <th className="py-2.5 px-3 font-medium text-right">Usage</th>
-                        <th className="py-2.5 px-3 font-medium">Explanation</th>
+                        <th className="py-2.5 px-3 font-medium">Time</th>
+                        <th className="py-2.5 px-3 font-medium">Reading ID</th>
+                        <th className="py-2.5 px-3 font-medium">Issue Type</th>
+                        <th className="py-2.5 px-3 font-medium">Urgency</th>
+                        <th className="py-2.5 px-3 font-medium text-right">Power Used</th>
+                        <th className="py-2.5 px-3 font-medium">Details</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
@@ -244,7 +244,7 @@ export function EnergyActivityLogsPanel() {
                             {row.electricity_usage ?? '—'} kWh
                           </td>
                           <td className="py-2.5 px-3 text-neutral-600 dark:text-neutral-300 max-w-md truncate">
-                            {row.explanation || 'Multivariate telemetry anomaly flagged.'}
+                            {row.explanation || 'Unusual power usage flagged.'}
                           </td>
                         </tr>
                       ))}
@@ -258,12 +258,12 @@ export function EnergyActivityLogsPanel() {
           {showEmails && (
             <div className="space-y-2">
               <div className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
-                Dispatched Energy Alerts &amp; Reports ({filteredEmails.length})
+                Sent Power Alerts &amp; Reports ({filteredEmails.length})
               </div>
 
               {filteredEmails.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 p-5 text-center text-xs text-neutral-500 dark:text-neutral-400">
-                  No Energy alert or report emails logged yet.
+                  No power alerts or report emails sent yet.
                 </div>
               ) : (
                 <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">

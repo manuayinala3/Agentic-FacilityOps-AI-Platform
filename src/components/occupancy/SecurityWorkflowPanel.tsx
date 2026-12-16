@@ -172,11 +172,11 @@ export function SecurityWorkflowPanel({
           <div className="flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-rose-600 dark:text-rose-400" />
             <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-              Security Incident &amp; Investigation Workflow
+              Security Alerts &amp; Follow-Up
             </h2>
           </div>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-            Access control violations, CCTV analytics events, triage notes &amp; team escalation
+            Door alerts, camera events, team notes, and email escalations
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -266,7 +266,7 @@ export function SecurityWorkflowPanel({
           </div>
 
           <select
-            aria-label="Filter security events by severity"
+            aria-label="Filter security alerts by priority"
             value={severityFilter}
             onChange={(e) =>
               setSeverityFilter(e.target.value as 'ALL' | SecurityEventRecord['severity'])
@@ -275,13 +275,13 @@ export function SecurityWorkflowPanel({
           >
             {SEVERITY_FILTERS.map((sev) => (
               <option key={sev} value={sev}>
-                {sev === 'ALL' ? 'All Severities' : sev}
+                {sev === 'ALL' ? 'All Priorities' : sev}
               </option>
             ))}
           </select>
 
           <select
-            aria-label="Filter security events by category"
+            aria-label="Filter security alerts by type"
             value={categoryFilter}
             onChange={(e) =>
               setCategoryFilter(e.target.value as 'ALL' | SecurityEventCategory)
@@ -290,7 +290,7 @@ export function SecurityWorkflowPanel({
           >
             {CATEGORY_FILTERS.map((cat) => (
               <option key={cat} value={cat}>
-                {cat === 'ALL' ? 'All Categories' : cat}
+                {cat === 'ALL' ? 'All Types' : cat}
               </option>
             ))}
           </select>
@@ -299,7 +299,7 @@ export function SecurityWorkflowPanel({
 
       {filteredEvents.length === 0 ? (
         <div className="py-8 text-center text-xs text-neutral-500 dark:text-neutral-400 rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 space-y-2">
-          <p>No security events match the selected filters.</p>
+          <p>No security alerts match your filter.</p>
           {hasActiveFilters && (
             <button
               type="button"
@@ -312,7 +312,7 @@ export function SecurityWorkflowPanel({
               }}
               className="text-[11px] font-medium text-[#2B4C7E] dark:text-[#7BA6E0] hover:underline cursor-pointer"
             >
-              Reset All Security Filters
+              Show All Alerts
             </button>
           )}
         </div>
@@ -416,7 +416,7 @@ export function SecurityWorkflowPanel({
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-emerald-200 dark:border-emerald-800/60 bg-white dark:bg-[#141923] hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-colors"
                       >
                         <CheckCircle2 className="w-3 h-3" />
-                        <span>{isUpdating ? 'Saving...' : 'Resolve'}</span>
+                        <span>{isUpdating ? 'Saving...' : 'Mark Done'}</span>
                       </button>
                     )}
                     <button
@@ -426,7 +426,7 @@ export function SecurityWorkflowPanel({
                       }
                       className="px-2.5 py-1 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-[11px] font-medium text-neutral-800 dark:text-neutral-200 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                     >
-                      {isExpanded ? 'Hide Triage' : 'Investigate'}
+                      {isExpanded ? 'Hide Details' : 'Details'}
                     </button>
                     <button
                       type="button"
@@ -504,7 +504,7 @@ export function SecurityWorkflowPanel({
 
                     <div>
                       <label className="block text-[11px] font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-                        Investigation Findings &amp; CCTV/Badge Notes
+                        Notes &amp; What Was Checked
                       </label>
                       <div className="flex gap-2">
                         <input
@@ -516,7 +516,7 @@ export function SecurityWorkflowPanel({
                               [ev.sec_id]: e.target.value,
                             }))
                           }
-                          placeholder="Record badge verification, CCTV clip review, or guard dispatch..."
+                          placeholder="Write what the guard or camera check showed..."
                           className="flex-1 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] px-2.5 py-1.5 text-xs text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#2B4C7E]"
                         />
                         <button

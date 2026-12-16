@@ -140,11 +140,11 @@ export function VisitorTrackerCard({
           <div className="flex items-center gap-2">
             <UserCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
             <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-              Visitor Tracking &amp; Badge Movement
+              Visitor Sign-Ins &amp; Badges
             </h2>
           </div>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-            Issue temporary visitor passes, track assigned zones, escort guests, or flag deviations
+            Check in guests, see which room they are visiting, or flag a visit
           </p>
         </div>
 

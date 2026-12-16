@@ -62,11 +62,22 @@ const SOURCE_AGENT_TO_CATEGORY: Record<M4AgentCode, string> = {
   M4: 'Vendor Retainers',
 };
 
+const FACILITY_SHORT_NAMES: Record<string, string> = {
+  ALL: 'All Buildings',
+  'FAC-001': 'Building A',
+  'FAC-002': 'Building B',
+  'FAC-003': 'Building C',
+};
+
+function friendlyBuilding(id: string): string {
+  return FACILITY_SHORT_NAMES[id] || id;
+}
+
 const SOURCE_AGENT_ROI_LABEL: Record<M4AgentCode, string> = {
-  M1: 'Energy & HVAC Optimization (M1)',
-  M2: 'Predictive Maintenance Arbitrage (M2)',
-  M3: 'Occupancy & Security Automation (M3)',
-  M4: 'Vendor & OPEX Consolidation (M4)',
+  M1: 'Energy Intelligence & Monitoring',
+  M2: 'Predictive Maintenance System',
+  M3: 'Occupancy & Security Intelligence',
+  M4: 'Cost Optimization & Enterprise Deployment',
 };
 
 export function isValidM4FacilityScope(facilityId?: string): boolean {
@@ -233,7 +244,7 @@ export function initCostExecutiveTables(): void {
         12.4,
         1890.0,
         340.0,
-        'Autonomous pre-cooling, TOU chiller staging (CHW-02 -12%), and DALI daylight harvesting delivered $4,704/mo net utility savings.',
+        'Cooling rooms early, running Chiller #2 12% lighter during peak hours, and auto-dimming lights saved ₹4,704/mo on bills.',
       ],
       [
         'FAC-002',
@@ -249,7 +260,7 @@ export function initCostExecutiveTables(): void {
         13.2,
         890.0,
         280.0,
-        'After-hours cleanbench exhaust setback and daylight relay automation reduced lab utility OPEX by 13.2%.',
+        'Turning down lab fans after hours and dimming lights when sunny cut lab utility bills by 13.2%.',
       ],
     ];
     for (const row of costSeeds) {
@@ -276,8 +287,8 @@ export function initCostExecutiveTables(): void {
         'COST-REC-01',
         'FAC-001',
         'M1',
-        'Shift Chiller #2 Peak Tariff Load (2 PM–5 PM)',
-        'Pre-cool Zone B by 1.5°C before 1:30 PM off-peak window and throttle Chiller #2 compressor by 15% during peak utility tariff.',
+        'Run Chiller #2 Lighter During Peak Hours (2 PM–5 PM)',
+        'Cool Zone B slightly before 1:30 PM when power is cheaper, then run Chiller #2 15% lighter during expensive afternoon hours.',
         'Cooling Plant · Chiller #2',
         1840,
         22080,
@@ -290,9 +301,9 @@ export function initCostExecutiveTables(): void {
         'COST-REC-02',
         'FAC-001',
         'M2',
-        'Preventive Bearing Swap vs. Emergency Outage',
-        'Replace CHW-02 fan motor bearing during scheduled weekend window ($850) instead of risking unscheduled weekday rotor failure ($6,400 outage).',
-        'AST-CHW-02-MTR',
+        'Replace Worn Fan Bearing Early to Avoid Breakdown',
+        'Swap the Chiller #2 motor bearing during a planned weekend check (₹850) instead of paying for a sudden weekday breakdown (₹6,400).',
+        'Chiller #2 Fan Motor',
         1420,
         17040,
         'Low',
@@ -304,9 +315,9 @@ export function initCostExecutiveTables(): void {
         'COST-REC-03',
         'FAC-002',
         'M3',
-        'Demand-Controlled HVAC on Low-Occupancy Annex Floors',
-        'M3 badge telemetry shows North Annex Floor 2 averaging 24% occupancy on Fridays. Auto-setback VAV dampers cuts wasted conditioning.',
-        'North Annex · Floor 2',
+        'Turn Down Cooling on Quiet Building B Floors',
+        'Badge counts show Building B Floor 2 is only 24% full on Fridays. Lowering AC and airflow there stops wasted cooling.',
+        'Building B · Floor 2',
         1180,
         14160,
         'Low',
@@ -318,9 +329,9 @@ export function initCostExecutiveTables(): void {
         'COST-REC-04',
         'FAC-002',
         'M4',
-        'Consolidate ClearAir & EcoClean Off-Peak Vendor Retainers',
-        'Vendor utilization audit shows 48%–54% retainer usage. Consolidating into demand-based SLA tiers eliminates idle retainer fees.',
-        'Vendor Portfolio · FAC-002/003',
+        'Combine ClearAir & EcoClean Vendor Contracts',
+        'Usage checks show only 48%–54% of these fixed contracts are used. Switching to pay-as-needed plans cuts wasted monthly fees.',
+        'Vendor Contracts · Building B & C',
         2080,
         24960,
         'Medium',
@@ -332,9 +343,9 @@ export function initCostExecutiveTables(): void {
         'COST-REC-05',
         'FAC-003',
         'M1',
-        'Automated Lab Daylight Harvesting & After-Hours Lock',
-        'Pair M3 occupancy absence triggers with M1 lighting relays to eliminate overnight lab bay lighting drift.',
-        'East Lab · Floor 1 & 2',
+        'Auto Daylight Dimming & After-Hours Lab Shutoff',
+        'Link room empty checks with light switches to turn off unused lights and vents in East Lab overnight.',
+        'Building C · Floor 1 & 2',
         960,
         11520,
         'Low',
@@ -403,10 +414,10 @@ export function initCostExecutiveTables(): void {
       [
         'ORCH-1001',
         'FAC-001',
-        'Empty-Zone Peak Tariff Shedding',
+        'Cut Cooling in Quiet Rooms',
         'M3',
         'M3 → M1 → M4',
-        'M3 detected <18% occupancy in Zone B West; M1 throttled VAV-B-04 cooling by 12%; M4 logged $310 peak demand tariff avoided.',
+        'Rooms check saw Zone B West was under 18% full; Energy lowered cooling by 12%; Budget recorded ₹310 saved in peak power fees.',
         310,
         'Completed',
         t1,
@@ -414,10 +425,10 @@ export function initCostExecutiveTables(): void {
       [
         'ORCH-1002',
         'FAC-001',
-        'Predictive Repair Cost Arbitrage',
+        'Early Machine Repair vs. Emergency Cost',
         'M2',
         'M2 → M4',
-        'M2 flagged CHW-02 motor vibration (4.6 mm/s); M4 prioritized WO-1089 dispatch to avoid $5,550 emergency downtime penalty.',
+        'Machine check caught high shaking on Chiller #2 fan (4.6 mm/s); scheduled repair early to avoid a ₹5,550 emergency shutdown.',
         1420,
         'Completed',
         t2,
@@ -425,10 +436,10 @@ export function initCostExecutiveTables(): void {
       [
         'ORCH-1003',
         'FAC-003',
-        'After-Hours Security & Energy Lock',
+        'After-Hours Security & Power Shutoff',
         'M3',
         'M3 → M1 → M4',
-        'M3 confirmed zero active badges in East Lab after 8:30 PM; M1 shut down lab lighting & exhaust loop; M4 verified $185 overnight savings.',
+        'Security confirmed zero staff in Building C after 8:30 PM; Energy turned off lab lights and fans; verified ₹185 overnight savings.',
         185,
         'Completed',
         t3,
@@ -469,6 +480,73 @@ export function initCostExecutiveTables(): void {
     });
     txVendor();
   }
+
+  // Keep existing seeded SQLite descriptions in simple English and Rupee display without altering statuses or amounts
+  const normalizeText = db.transaction(() => {
+    const updates: Array<[string, string, string, string]> = [
+      [
+        'COST-REC-01',
+        'Run Chiller #2 Lighter During Peak Hours (2 PM–5 PM)',
+        'Cool Zone B slightly before 1:30 PM when power is cheaper, then run Chiller #2 15% lighter during expensive afternoon hours.',
+        'Cooling Plant · Chiller #2',
+      ],
+      [
+        'COST-REC-02',
+        'Replace Worn Fan Bearing Early to Avoid Breakdown',
+        'Swap the Chiller #2 motor bearing during a planned weekend check (₹850) instead of paying for a sudden weekday breakdown (₹6,400).',
+        'Chiller #2 Fan Motor',
+      ],
+      [
+        'COST-REC-03',
+        'Turn Down Cooling on Quiet Building B Floors',
+        'Badge counts show Building B Floor 2 is only 24% full on Fridays. Lowering AC and airflow there stops wasted cooling.',
+        'Building B · Floor 2',
+      ],
+      [
+        'COST-REC-04',
+        'Combine ClearAir & EcoClean Vendor Contracts',
+        'Usage checks show only 48%–54% of these fixed contracts are used. Switching to pay-as-needed plans cuts wasted monthly fees.',
+        'Vendor Contracts · Building B & C',
+      ],
+      [
+        'COST-REC-05',
+        'Auto Daylight Dimming & After-Hours Lab Shutoff',
+        'Link room empty checks with light switches to turn off unused lights and vents in East Lab overnight.',
+        'Building C · Floor 1 & 2',
+      ],
+    ];
+    const stmtRec = db.prepare(
+      `UPDATE M4_COST_RECOMMENDATIONS SET title = ?, description = ?, target_asset_or_zone = ? WHERE rec_id = ?`
+    );
+    for (const [id, title, desc, target] of updates) {
+      stmtRec.run(title, desc, target, id);
+    }
+    const stmtOrch = db.prepare(
+      `UPDATE M4_ORCHESTRATION_LOG SET playbook_name = ?, action_summary = ? WHERE event_id = ?`
+    );
+    stmtOrch.run(
+      'Cut Cooling in Quiet Rooms',
+      'Rooms check saw Zone B West was under 18% full; Energy lowered cooling by 12%; Budget recorded ₹310 saved in peak power fees.',
+      'ORCH-1001'
+    );
+    stmtOrch.run(
+      'Early Machine Repair vs. Emergency Cost',
+      'Machine check caught high shaking on Chiller #2 fan (4.6 mm/s); scheduled repair early to avoid a ₹5,550 emergency shutdown.',
+      'ORCH-1002'
+    );
+    stmtOrch.run(
+      'After-Hours Security & Power Shutoff',
+      'Security confirmed zero staff in Building C after 8:30 PM; Energy turned off lab lights and fans; verified ₹185 overnight savings.',
+      'ORCH-1003'
+    );
+    db.prepare(
+      `UPDATE COST_REPORTS SET ai_optimization_summary = REPLACE(ai_optimization_summary, '$', '₹') WHERE ai_optimization_summary LIKE '%$%'`
+    ).run();
+    db.prepare(
+      `UPDATE M4_ORCHESTRATION_LOG SET action_summary = REPLACE(action_summary, '$', '₹') WHERE action_summary LIKE '%$%'`
+    ).run();
+  });
+  normalizeText();
 }
 
 interface CrossDomainSnapshot {
@@ -936,7 +1014,7 @@ export function executeCostRecommendation(
     const eventId = `ORCH-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
     const playbookName = `Cost Execution: ${existing.title}`;
     const collaboratingAgents = `${existing.source_agent} → M4`;
-    const actionSummary = `Executed ${existing.rec_id} on ${existing.target_asset_or_zone} (${actor}); realized $${existing.monthly_savings_usd.toFixed(0)}/mo OPEX savings.`;
+    const actionSummary = `Executed ${existing.rec_id} on ${existing.target_asset_or_zone} (${actor}); realized ₹${Math.round(existing.monthly_savings_usd).toLocaleString('en-IN')}/mo budget savings.`;
 
     db.prepare(
       `INSERT INTO M4_ORCHESTRATION_LOG
@@ -1044,7 +1122,7 @@ export function optimizeVendorContract(
     const eventId = `ORCH-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
     const createdAt = new Date().toISOString();
     const playbookName = `Vendor Optimization: ${existing.vendor_name}`;
-    const actionSummary = `Applied '${targetAction}' contract strategy to ${existing.vendor_id} (${existing.vendor_name}, ${existing.service_domain}); utilization ${newUtil}%, SLA ${existing.sla_score_pct}%, retainer $${newRetainer.toFixed(2)}/mo, realized $${realized.toFixed(2)}/mo savings.`;
+    const actionSummary = `Applied '${targetAction}' contract strategy to ${existing.vendor_id} (${existing.vendor_name}, ${existing.service_domain}); utilization ${newUtil}%, SLA ${existing.sla_score_pct}%, retainer ₹${newRetainer.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/mo, realized ₹${realized.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/mo savings.`;
 
     db.prepare(
       `INSERT INTO M4_ORCHESTRATION_LOG
@@ -1167,7 +1245,7 @@ export function getCostExecutiveOverview(facilityId?: string): M4OverviewRespons
   const crossAgentMatrix: M4CrossAgentMatrixRow[] = [
     {
       agent_code: 'M1',
-      agent_name: 'Energy & Sustainability Agent',
+      agent_name: 'Energy Intelligence & Monitoring',
       health_score: domainScores.energy,
       status:
         domainScores.energy >= 82
@@ -1177,11 +1255,11 @@ export function getCostExecutiveOverview(facilityId?: string): M4OverviewRespons
           : 'Action Required',
       monthly_savings_usd: energyLedgerSavings,
       active_signals: totalAnomalies + totalPendingEnergyRecs,
-      summary: `${totalAnomalies} energy anomalies tracked · ${totalPendingEnergyRecs} pending efficiency actions · $${peakTariffAvoided.toLocaleString()}/mo peak tariff avoided.`,
+      summary: `${totalAnomalies} power alert${totalAnomalies === 1 ? '' : 's'} · ${totalPendingEnergyRecs} open saving tip${totalPendingEnergyRecs === 1 ? '' : 's'} · ₹${peakTariffAvoided.toLocaleString('en-IN')}/mo saved on peak power.`,
     },
     {
       agent_code: 'M2',
-      agent_name: 'Predictive Maintenance Agent',
+      agent_name: 'Predictive Maintenance System',
       health_score: domainScores.maintenance,
       status:
         snap.maintenanceKpis.health_distribution.critical_count > 0
@@ -1191,11 +1269,11 @@ export function getCostExecutiveOverview(facilityId?: string): M4OverviewRespons
           : 'Watch',
       monthly_savings_usd: maintLedgerSavings,
       active_signals: snap.maintenanceKpis.maintenance_tickets,
-      summary: `${snap.maintenanceKpis.assets_monitored} assets monitored · ${snap.maintenanceKpis.health_distribution.critical_count} critical, ${snap.maintenanceKpis.health_distribution.warning_count} warning · ${snap.maintenanceKpis.total_downtime_avoided_hours}h downtime avoided.`,
+      summary: `${snap.maintenanceKpis.assets_monitored} machines watched · ${snap.maintenanceKpis.health_distribution.critical_count} urgent, ${snap.maintenanceKpis.health_distribution.warning_count} watch · ${snap.maintenanceKpis.total_downtime_avoided_hours}h breakdown time avoided.`,
     },
     {
       agent_code: 'M3',
-      agent_name: 'Occupancy & Security Agent',
+      agent_name: 'Occupancy & Security Intelligence',
       health_score: domainScores.occupancy_security,
       status:
         snap.occupancyOverview.kpis.open_security_events_count > 4 ||
@@ -1206,11 +1284,11 @@ export function getCostExecutiveOverview(facilityId?: string): M4OverviewRespons
       active_signals:
         snap.occupancyOverview.kpis.open_security_events_count +
         snap.occupancyOverview.kpis.overcrowded_zones_count,
-      summary: `${snap.occupancyOverview.kpis.occupancy_rate_pct}% occupancy utilization · ${snap.occupancyOverview.kpis.open_security_events_count} open security events · ${snap.occupancyOverview.kpis.forecast_accuracy_pct}% forecast accuracy.`,
+      summary: `${snap.occupancyOverview.kpis.occupancy_rate_pct}% seats used · ${snap.occupancyOverview.kpis.open_security_events_count} open security alert${snap.occupancyOverview.kpis.open_security_events_count === 1 ? '' : 's'} · ${snap.occupancyOverview.kpis.forecast_accuracy_pct}% forecast match.`,
     },
     {
       agent_code: 'M4',
-      agent_name: 'Cost & Executive Orchestration Agent',
+      agent_name: 'Cost Optimization & Enterprise Deployment',
       health_score: domainScores.cost_budget,
       status:
         complianceStatus === 'Under Budget' || complianceStatus === 'On Track'
@@ -1220,7 +1298,7 @@ export function getCostExecutiveOverview(facilityId?: string): M4OverviewRespons
       active_signals:
         recommendations.filter((r) => r.status === 'Pending').length +
         vendorContracts.filter((v) => v.action_tag !== 'Optimal').length,
-      summary: `$${totalMonthlySavings.toLocaleString()}/mo total OPEX savings (${opexSummary.budget_variance_pct}% vs budget) · $${reclaimableVendorUsd.toLocaleString()}/mo vendor reclaimable.`,
+      summary: `₹${totalMonthlySavings.toLocaleString('en-IN')}/mo total saved (${opexSummary.budget_variance_pct}% vs budget) · ₹${reclaimableVendorUsd.toLocaleString('en-IN')}/mo unused vendor spend.`,
     },
   ];
 
@@ -1316,17 +1394,17 @@ export function getExecutiveAnalytics(facilityId?: string): M4ExecutiveAnalytics
   correlations.push({
     correlation_id: `CORR-OCC-HVAC-${occFacId}`,
     source_agents: ['M3', 'M1', 'M4'],
-    title: 'Occupancy-Linked HVAC & Peak Tariff Shedding',
+    title: 'Lower Cooling in Quiet Rooms During Peak Hours',
     description: underutilizedZone
-      ? `${underutilizedZone.zone_name} is at ${underutilizedZone.utilization_pct}% utilization (${underutilizedZone.current_occupancy}/${underutilizedZone.capacity}); M1 HVAC accounts for ${facEnergy?.hvac_pct ?? 45}% of load. Coordinating VAV setback saves peak kW tariff.`
-      : `Portfolio occupancy at ${snap.occupancyOverview.kpis.occupancy_rate_pct}% enables demand-controlled HVAC setback during off-peak intervals.`,
+      ? `${underutilizedZone.zone_name} is only ${underutilizedZone.utilization_pct}% full (${underutilizedZone.current_occupancy}/${underutilizedZone.capacity} seats), while cooling uses ${facEnergy?.hvac_pct ?? 45}% of power. Turning down AC there saves on peak utility bills.`
+      : `Current room usage (${snap.occupancyOverview.kpis.occupancy_rate_pct}% full) lets you safely turn down cooling in quiet areas.`,
     facility_id: occFacId,
     severity: 'HIGH',
     estimated_monthly_impact_usd: 1180,
-    recommended_playbook: 'Empty-Zone Peak Tariff Shedding',
+    recommended_playbook: 'Cut Cooling in Quiet Rooms',
   });
 
-  // Correlation 2: M2 Critical/Warning Equipment -> M4 Preventive vs Emergency Cost Arbitrage
+  // Correlation 2: M2 Critical/Warning Equipment -> M4 Early Repair vs. Emergency Breakdown Cost
   const topRiskAsset = snap.maintenanceForecast.forecasts[0];
   const activeCriticalWo =
     snap.workOrders.find((w) => w.severity === 'CRITICAL' && w.status !== 'Resolved') ??
@@ -1336,36 +1414,36 @@ export function getExecutiveAnalytics(facilityId?: string): M4ExecutiveAnalytics
     correlations.push({
       correlation_id: `CORR-MAINT-OPEX-${assetFac}`,
       source_agents: ['M2', 'M4'],
-      title: 'Predictive Repair vs. Emergency Outage Cost Arbitrage',
+      title: 'Fix Machines Early to Avoid Expensive Breakdowns',
       description: topRiskAsset
-        ? `${topRiskAsset.asset_name} (${topRiskAsset.asset_id}) has ${topRiskAsset.failure_probability_7d}% 7-day failure probability (${topRiskAsset.primary_risk_driver}). Planned intervention prevents emergency outage multiplier.`
-        : `Active work order ${activeCriticalWo?.work_order_no} prioritized to avoid reactive downtime escalation.`,
+        ? `${topRiskAsset.asset_name} has a ${topRiskAsset.failure_probability_7d}% chance of trouble within 7 days (${topRiskAsset.primary_risk_driver}). Fixing it early avoids much higher emergency repair costs.`
+        : `Repair task ${activeCriticalWo?.work_order_no} should be done early to prevent an expensive breakdown.`,
       facility_id: assetFac,
       severity:
         topRiskAsset?.health_tier === 'Critical' || activeCriticalWo?.severity === 'CRITICAL'
           ? 'CRITICAL'
           : 'HIGH',
       estimated_monthly_impact_usd: 1420,
-      recommended_playbook: 'Predictive Repair Cost Arbitrage',
+      recommended_playbook: 'Early Machine Repair vs. Emergency Cost',
     });
   }
 
-  // Correlation 3: M3 Security/After-Hours -> M1 Lighting & Exhaust Lock -> M4 OPEX
+  // Correlation 3: M3 Security/After-Hours -> M1 Lighting & Exhaust Lock -> M4 Savings
   const openSecurityCount = snap.occupancyOverview.kpis.open_security_events_count;
   const secFac =
     snap.occupancyOverview.security_events[0]?.facility_id ?? snap.facilityIds[0];
   correlations.push({
     correlation_id: `CORR-SEC-ENG-${secFac}`,
     source_agents: ['M3', 'M1', 'M4'],
-    title: 'After-Hours Security & Standby Load Lockdown',
-    description: `${openSecurityCount} open security/perimeter events correlated with nighttime lighting and HVAC baseline drift; automated badge-zero relays eliminate standby waste.`,
+    title: 'After-Hours Security & Power Shutoff',
+    description: `${openSecurityCount} open security alert${openSecurityCount === 1 ? '' : 's'} matched times when lights and AC stayed on at night. Locking doors and shutting off empty-room power stops overnight waste.`,
     facility_id: secFac,
     severity: openSecurityCount >= 3 ? 'HIGH' : 'MEDIUM',
     estimated_monthly_impact_usd: 960,
-    recommended_playbook: 'After-Hours Security & Energy Lock',
+    recommended_playbook: 'After-Hours Security & Power Shutoff',
   });
 
-  // Correlation 4: M4 Underutilized Vendor Contracts -> M2/M3 SLA Rebalancing
+  // Correlation 4: M4 Underused Vendor Contracts
   const underusedVendors = vendors.filter((v) => v.utilization_pct < 70);
   if (underusedVendors.length > 0) {
     const totalReclaim = round2(underusedVendors.reduce((s, v) => s + v.reclaimable_usd, 0));
@@ -1373,12 +1451,12 @@ export function getExecutiveAnalytics(facilityId?: string): M4ExecutiveAnalytics
     correlations.push({
       correlation_id: `CORR-VND-SLA-${leadVendor.facility_id}`,
       source_agents: ['M4', 'M2', 'M3'],
-      title: 'Underutilized Vendor Retainer Consolidation',
-      description: `${underusedVendors.length} vendor contract(s) running below 70% utilization (e.g., ${leadVendor.vendor_name} at ${leadVendor.utilization_pct}%). Shifting to usage-tiered SLAs unlocks $${totalReclaim.toLocaleString()}/mo.`,
+      title: 'Combine Underused Vendor Contracts',
+      description: `${underusedVendors.length} vendor contract(s) are used less than 70% of the time (for example, ${leadVendor.vendor_name} at ${leadVendor.utilization_pct}%). Switching to pay-as-needed plans saves ₹${totalReclaim.toLocaleString('en-IN')}/mo.`,
       facility_id: leadVendor.facility_id,
       severity: 'MEDIUM',
       estimated_monthly_impact_usd: totalReclaim,
-      recommended_playbook: 'Vendor Retainer Rightsizing',
+      recommended_playbook: 'Adjust Underused Vendor Contracts',
     });
   }
 
@@ -1394,7 +1472,7 @@ export function getExecutiveAnalytics(facilityId?: string): M4ExecutiveAnalytics
         current_allocation_usd: row.monthly_budget_usd,
         recommended_allocation_usd: round2(row.monthly_budget_usd - shift),
         delta_usd: -shift,
-        rationale: `Predictive M2 scheduling lowered emergency spend to $${row.actual_spend_usd.toLocaleString()}; reallocate $${shift.toLocaleString()} toward preventive parts & energy automation.`,
+        rationale: `Early machine repairs kept emergency spending down to ₹${row.actual_spend_usd.toLocaleString('en-IN')}; move ₹${shift.toLocaleString('en-IN')} toward planned parts and energy-saving controls.`,
         priority: 'High',
       });
     } else if (row.category === 'Vendor Retainers') {
@@ -1410,7 +1488,7 @@ export function getExecutiveAnalytics(facilityId?: string): M4ExecutiveAnalytics
           current_allocation_usd: row.monthly_budget_usd,
           recommended_allocation_usd: round2(row.monthly_budget_usd - facReclaim),
           delta_usd: -facReclaim,
-          rationale: `Reclaim $${facReclaim.toLocaleString()}/mo from underutilized retainer tiers (${row.facility_id}) into demand-based SLA pools.`,
+          rationale: `Save ₹${facReclaim.toLocaleString('en-IN')}/mo in ${friendlyBuilding(row.facility_id)} by moving underused fixed contracts to pay-as-needed plans.`,
           priority: 'Medium',
         });
       }
@@ -1422,7 +1500,7 @@ export function getExecutiveAnalytics(facilityId?: string): M4ExecutiveAnalytics
         current_allocation_usd: row.monthly_budget_usd,
         recommended_allocation_usd: round2(row.monthly_budget_usd + boost),
         delta_usd: boost,
-        rationale: `Fund proactive bearing & actuator interventions to sustain >3x emergency-outage cost avoidance.`,
+        rationale: `Put a little more into planned part swaps to avoid costly emergency breakdowns later.`,
         priority: 'Medium',
       });
     }
@@ -1466,7 +1544,7 @@ export function getExecutiveAnalytics(facilityId?: string): M4ExecutiveAnalytics
         severity: variancePct > 8 ? 'CRITICAL' : 'HIGH',
         status: variancePct > 5 ? 'Over Budget' : 'At Risk',
         variance_pct: variancePct,
-        message: `${row.facility_id} ${row.category} projected EOM ($${row.projected_eom_usd.toLocaleString()}) exceeds budget ($${row.monthly_budget_usd.toLocaleString()}) by ${variancePct}%.`,
+        message: `${friendlyBuilding(row.facility_id)} ${row.category} expected spend (₹${row.projected_eom_usd.toLocaleString('en-IN')}) is ${variancePct}% over the ₹${row.monthly_budget_usd.toLocaleString('en-IN')} budget.`,
       });
     } else if (variancePct > -6) {
       budgetAlerts.push({
@@ -1476,7 +1554,7 @@ export function getExecutiveAnalytics(facilityId?: string): M4ExecutiveAnalytics
         severity: 'LOW',
         status: 'On Track',
         variance_pct: variancePct,
-        message: `${row.facility_id} ${row.category} tracking within tight threshold (${variancePct}% variance; $${row.ai_savings_usd.toLocaleString()} AI savings).`,
+        message: `${friendlyBuilding(row.facility_id)} ${row.category} is close to its limit (${variancePct}% difference; ₹${row.ai_savings_usd.toLocaleString('en-IN')} saved).`,
       });
     }
   }
@@ -1485,11 +1563,11 @@ export function getExecutiveAnalytics(facilityId?: string): M4ExecutiveAnalytics
     budgetAlerts.push({
       alert_id: `BUD-${scope}-COMPLIANT`,
       facility_id: scope,
-      category: 'Portfolio OPEX',
+      category: 'All Categories',
       severity: 'LOW',
       status: 'Under Budget',
       variance_pct: opexSummary.budget_variance_pct,
-      message: `All OPEX categories in ${scope} are tracking under budget (${opexSummary.budget_variance_pct}% variance) with $${opexSummary.total_ai_savings_usd.toLocaleString()}/mo AI savings.`,
+      message: `All budget categories in ${friendlyBuilding(scope)} are under budget (${opexSummary.budget_variance_pct}% difference) with ₹${opexSummary.total_ai_savings_usd.toLocaleString('en-IN')}/mo saved.`,
     });
   }
 

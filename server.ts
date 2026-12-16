@@ -1152,6 +1152,7 @@ async function startServer() {
         question?: unknown;
         facility_id?: unknown;
         facilityId?: unknown;
+        answerMode?: unknown;
         history?: { role: 'user' | 'assistant'; content: string }[];
       };
 
@@ -1182,6 +1183,7 @@ async function startServer() {
         question: body.question.trim(),
         facility_id: scope,
         history: Array.isArray(body.history) ? body.history : [],
+        answerMode: body.answerMode as import('./src/types/facility').AiAnswerMode | undefined,
       });
       res.json(result);
     } catch (err) {
@@ -1949,10 +1951,11 @@ async function startServer() {
   // Existing LangGraph AI Facility Analyst Endpoint
   app.post('/api/agent/analyze', async (req, res) => {
     try {
-      const { question, history, snapshot } = req.body as {
+      const { question, history, snapshot, answerMode } = req.body as {
         question?: string;
         history?: { role: 'user' | 'assistant'; content: string }[];
         snapshot?: TelemetrySnapshotPayload;
+        answerMode?: TelemetrySnapshotPayload['answerMode'];
       };
 
       if (!question || typeof question !== 'string' || !question.trim()) {
@@ -1969,6 +1972,7 @@ async function startServer() {
         question: question.trim(),
         history: Array.isArray(history) ? history : [],
         snapshot,
+        answerMode,
       });
 
       res.json(result);

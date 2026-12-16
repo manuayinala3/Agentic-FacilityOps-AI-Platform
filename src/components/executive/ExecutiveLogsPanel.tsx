@@ -19,6 +19,13 @@ interface ExecutiveLogsPanelProps {
   budgetAlerts: M4BudgetAlert[];
 }
 
+const AGENT_NAME_LABELS: Record<string, string> = {
+  M1: 'Energy Intelligence & Monitoring',
+  M2: 'Predictive Maintenance System',
+  M3: 'Occupancy & Security Intelligence',
+  M4: 'Cost Optimization & Enterprise Deployment',
+};
+
 export function ExecutiveLogsPanel({
   orchestrationLogs,
   budgetAlerts,
@@ -91,18 +98,18 @@ export function ExecutiveLogsPanel({
           <div className="flex items-center gap-2">
             <FileText className="w-4 h-4 text-[#2B4C7E] dark:text-[#7BA6E0]" />
             <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-              Executive Activity, Orchestration &amp; Audit Logs
+              Cost Activity, Smart Coordination &amp; History
             </h2>
           </div>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-            Search cross-agent playbook runs, budget threshold alerts, and governance audit entries
+            Search smart fix runs, budget warning alerts, and past activity records
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div
             role="group"
-            aria-label="Filter executive log type"
+            aria-label="Filter cost activity type"
             className="inline-flex items-center gap-0.5 rounded-lg bg-neutral-100 dark:bg-neutral-900 p-0.5 border border-neutral-200 dark:border-neutral-800"
           >
             {(
@@ -110,10 +117,10 @@ export function ExecutiveLogsPanel({
                 { key: 'all', label: 'All' },
                 {
                   key: 'orchestration',
-                  label: `Orchestration (${orchestrationLogs.length})`,
+                  label: `Smart Fixes (${orchestrationLogs.length})`,
                 },
-                { key: 'alerts', label: `Budget Alerts (${budgetAlerts.length})` },
-                { key: 'audit', label: `Audit (${auditLogs.length})` },
+                { key: 'alerts', label: `Budget Warnings (${budgetAlerts.length})` },
+                { key: 'audit', label: `Activity (${auditLogs.length})` },
               ] as const
             ).map((tab) => (
               <button
@@ -160,22 +167,22 @@ export function ExecutiveLogsPanel({
         <div className="space-y-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-neutral-900 dark:text-neutral-100">
             <Workflow className="w-3.5 h-3.5 text-[#2B4C7E] dark:text-[#7BA6E0]" />
-            <span>Cross-Agent Orchestration Logs ({filteredOrch.length})</span>
+            <span>Smart Coordination Runs ({filteredOrch.length})</span>
           </div>
           {filteredOrch.length === 0 ? (
             <div className="rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 p-4 text-center text-xs text-neutral-500 dark:text-neutral-400">
-              No orchestration runs match the current filter.
+              No smart coordination runs match your search.
             </div>
           ) : (
             <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-neutral-50 dark:bg-neutral-900/70 border-b border-neutral-200 dark:border-neutral-800 text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                    <th className="py-2.5 px-3 font-medium">Timestamp</th>
-                    <th className="py-2.5 px-3 font-medium">Trigger · Scope</th>
-                    <th className="py-2.5 px-3 font-medium">Playbook</th>
-                    <th className="py-2.5 px-3 font-medium">Summary</th>
-                    <th className="py-2.5 px-3 font-medium text-right">Impact</th>
+                    <th className="py-2.5 px-3 font-medium">Time</th>
+                    <th className="py-2.5 px-3 font-medium">Started By · Building</th>
+                    <th className="py-2.5 px-3 font-medium">Fix Plan</th>
+                    <th className="py-2.5 px-3 font-medium">What Changed</th>
+                    <th className="py-2.5 px-3 font-medium text-right">Monthly Savings</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
@@ -188,7 +195,7 @@ export function ExecutiveLogsPanel({
                         {ev.created_at.slice(0, 19).replace('T', ' ')}
                       </td>
                       <td className="py-2.5 px-3 font-mono text-[11px] font-semibold text-[#2B4C7E] dark:text-[#7BA6E0] whitespace-nowrap">
-                        {ev.trigger_agent} · {formatBuildingName(ev.facility_id)}
+                        {AGENT_NAME_LABELS[ev.trigger_agent] || ev.trigger_agent} · {formatBuildingName(ev.facility_id)}
                       </td>
                       <td className="py-2.5 px-3 font-medium text-neutral-900 dark:text-neutral-100 whitespace-nowrap">
                         {ev.playbook_name}
@@ -197,7 +204,7 @@ export function ExecutiveLogsPanel({
                         {ev.action_summary}
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums whitespace-nowrap">
-                        ${Math.round(ev.savings_realized_usd).toLocaleString('en-US')}/mo
+                        ₹{Math.round(ev.savings_realized_usd).toLocaleString('en-IN')}/mo
                       </td>
                     </tr>
                   ))}
@@ -213,11 +220,11 @@ export function ExecutiveLogsPanel({
         <div className="space-y-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-neutral-900 dark:text-neutral-100">
             <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-            <span>Budget Variance Alerts ({filteredAlerts.length})</span>
+            <span>Budget Warning Alerts ({filteredAlerts.length})</span>
           </div>
           {filteredAlerts.length === 0 ? (
             <div className="rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 p-4 text-center text-xs text-neutral-500 dark:text-neutral-400">
-              No active budget variance alerts for this scope.
+              No budget warnings for this building.
             </div>
           ) : (
             <div className="divide-y divide-neutral-100 dark:divide-neutral-800 rounded-lg border border-neutral-200 dark:border-neutral-800">
@@ -257,24 +264,24 @@ export function ExecutiveLogsPanel({
         <div className="space-y-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-neutral-900 dark:text-neutral-100">
             <ShieldCheck className="w-3.5 h-3.5 text-[#2B4C7E] dark:text-[#7BA6E0]" />
-            <span>System Governance Audit Log ({filteredAudit.length})</span>
+            <span>System Activity History ({filteredAudit.length})</span>
           </div>
           {loadingAudit && auditLogs.length === 0 ? (
             <div className="h-20 rounded-lg bg-neutral-100 dark:bg-neutral-800/60 animate-pulse" />
           ) : filteredAudit.length === 0 ? (
             <div className="rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 p-4 text-center text-xs text-neutral-500 dark:text-neutral-400">
-              No governance audit entries recorded yet.
+              No activity recorded yet.
             </div>
           ) : (
             <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-neutral-50 dark:bg-neutral-900/70 border-b border-neutral-200 dark:border-neutral-800 text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                    <th className="py-2.5 px-3 font-medium">Timestamp</th>
-                    <th className="py-2.5 px-3 font-medium">Role</th>
+                    <th className="py-2.5 px-3 font-medium">Time</th>
+                    <th className="py-2.5 px-3 font-medium">User</th>
                     <th className="py-2.5 px-3 font-medium">Action</th>
-                    <th className="py-2.5 px-3 font-medium">Endpoint &amp; Scope</th>
-                    <th className="py-2.5 px-3 font-medium text-right">Status</th>
+                    <th className="py-2.5 px-3 font-medium">Building</th>
+                    <th className="py-2.5 px-3 font-medium text-right">Result</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
@@ -293,11 +300,10 @@ export function ExecutiveLogsPanel({
                         {log.action}
                       </td>
                       <td className="py-2.5 px-3 font-mono text-[11px] text-neutral-500 dark:text-neutral-400 whitespace-nowrap">
-                        {log.method} {log.path}
-                        {log.facility_id ? ` · ${formatBuildingName(log.facility_id)}` : ''}
+                        {log.facility_id ? formatBuildingName(log.facility_id) : 'All Buildings'}
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums whitespace-nowrap">
-                        {log.status_code}
+                        {log.status_code < 400 ? 'Success' : 'Error'}
                       </td>
                     </tr>
                   ))}

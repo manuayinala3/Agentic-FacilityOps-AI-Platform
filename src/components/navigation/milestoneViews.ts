@@ -1,7 +1,6 @@
 import {
   Activity,
   BarChart3,
-  Building2,
   ClipboardList,
   Cpu,
   FileText,
@@ -42,132 +41,132 @@ export interface MilestoneDefinition {
 export const MILESTONE_DEFINITIONS: Record<MilestoneKey, MilestoneDefinition> = {
   M1: {
     key: 'M1',
-    shortLabel: 'Milestone 1',
-    milestoneLabel: 'M1 · Energy',
-    title: 'Energy Intelligence',
-    subtitle: 'Power telemetry, HVAC automation & anomaly detection',
+    shortLabel: 'Energy Intelligence & Monitoring',
+    milestoneLabel: 'Energy Intelligence & Monitoring',
+    title: 'Energy Intelligence & Monitoring',
+    subtitle: 'Live power use, cooling control, and alerts',
     views: [
       {
         key: 'overview',
         label: 'Overview & Dashboard',
-        description: 'Live 3s KPI summary, smart controls & accuracy benchmark',
+        description: 'Live power totals, quick controls, and accuracy check',
         icon: LayoutDashboard,
       },
       {
         key: 'charts',
         label: 'Graphical Representation',
-        description: '24h demand curves, system stack, cost donut & 168h heatmap',
+        description: '24-hour power charts, system split, cost share & weekly map',
         icon: BarChart3,
       },
       {
         key: 'spatial',
         label: 'Floor Plan & Zone Map',
-        description: 'Interactive building schematic & spatial load overlay',
+        description: 'Interactive building map & room power view',
         icon: Layers,
       },
       {
         key: 'logs',
         label: 'Alerts & Activity Logs',
-        description: 'Anomaly alerts, detector records & energy dispatch history',
+        description: 'High-power alerts, power checks, and sent emails',
         icon: ClipboardList,
       },
     ],
   },
   M2: {
     key: 'M2',
-    shortLabel: 'Milestone 2',
-    milestoneLabel: 'M2 · Maintenance',
-    title: 'Predictive Maintenance',
-    subtitle: 'ISO 10816 vibration scoring, RUL forecasting & dispatch',
+    shortLabel: 'Predictive Maintenance System',
+    milestoneLabel: 'Predictive Maintenance System',
+    title: 'Predictive Maintenance System',
+    subtitle: 'Machine health scores, repair timing, and repair tasks',
     views: [
       {
         key: 'overview',
         label: 'Overview & Dashboard',
-        description: 'Fleet KPIs, health distribution & pipeline controls',
+        description: 'Live machine totals, health breakdown, and tools',
         icon: LayoutDashboard,
       },
       {
         key: 'charts',
         label: 'Graphical Representation',
-        description: '14-day degradation trend, RUL risk timeline & floor plan',
+        description: '14-day wear chart, repair timeline & floor map',
         icon: Activity,
       },
       {
         key: 'fleet',
         label: 'Equipment Fleet',
-        description: 'Monitored machinery grid & deep asset diagnostics',
+        description: 'All monitored machines & detailed health checks',
         icon: Cpu,
       },
       {
         key: 'logs',
-        label: 'Work Orders & Dispatch Logs',
-        description: 'Preventive ticket queue & maintenance email history',
+        label: 'Repair Tasks & Sent Emails',
+        description: 'Repair tasks & emails sent to the Maintenance team',
         icon: ClipboardList,
       },
     ],
   },
   M3: {
     key: 'M3',
-    shortLabel: 'Milestone 3',
-    milestoneLabel: 'M3 · Occupancy',
-    title: 'Occupancy & Security',
-    subtitle: 'Space utilization, R1–R10 rule engine & visitor tracking',
+    shortLabel: 'Occupancy & Security Intelligence',
+    milestoneLabel: 'Occupancy & Security Intelligence',
+    title: 'Occupancy & Security Intelligence',
+    subtitle: 'Room crowding, safety rules (R1–R10), and visitor sign-ins',
     views: [
       {
         key: 'overview',
         label: 'Overview & Dashboard',
-        description: 'Occupancy KPIs, zone density heatmap & HVAC sync',
+        description: 'People count, room crowding & smart AC adjustments',
         icon: LayoutDashboard,
       },
       {
         key: 'charts',
         label: 'Graphical Representation',
-        description: '24-hour occupancy forecast (>= 80% benchmark) & insights',
+        description: '24-hour people forecast (80%+ goal) & tips',
         icon: BarChart3,
       },
       {
         key: 'visitors',
         label: 'Visitor Tracker',
-        description: 'Active badges, check-in workflow & flagged visitor alerts',
+        description: 'Active visitor badges, check-ins & flagged guests',
         icon: Users,
       },
       {
         key: 'logs',
         label: 'Security & Rule Logs',
-        description: 'R1–R10 triggers, incident triage & security audit log',
+        description: 'Safety rule triggers (R1–R10) & security alerts',
         icon: ShieldAlert,
       },
     ],
   },
   M4: {
     key: 'M4',
-    shortLabel: 'Milestone 4',
-    milestoneLabel: 'M4 · Cost & Exec',
-    title: 'Cost & Executive',
-    subtitle: 'OPEX compliance, cross-agent health & ROI orchestration',
+    shortLabel: 'Cost Optimization & Enterprise Deployment',
+    milestoneLabel: 'Cost Optimization & Enterprise Deployment',
+    title: 'Cost Optimization & Enterprise Deployment',
+    subtitle: 'Monthly budget tracking, building scores, and money saved',
     views: [
       {
         key: 'overview',
         label: 'Overview & Dashboard',
-        description: 'Executive ROI KPIs & actionable M1–M4 cost actions',
+        description: 'Money saved summary & cross-system savings actions',
         icon: LayoutDashboard,
       },
       {
         key: 'charts',
         label: 'Graphical Representation',
-        description: 'OPEX bullet bars, 30-day savings gap & M1–M4 health matrix',
+        description: 'Budget vs. spending bars, 30-day savings & system scores',
         icon: BarChart3,
       },
       {
         key: 'orchestration',
         label: 'Orchestration & Vendors',
-        description: '5-node LangGraph reallocation & vendor contract governance',
+        description: 'Smart team budget shifts & vendor contract savings',
         icon: Workflow,
       },
       {
         key: 'logs',
         label: 'Logs & Audit History',
-        description: 'Orchestration feed, budget variance alerts & audit trail',
+        description: 'Activity feed, budget alerts & report history',
         icon: FileText,
       },
     ],
@@ -175,15 +174,6 @@ export const MILESTONE_DEFINITIONS: Record<MilestoneKey, MilestoneDefinition> = 
 };
 
 export const MILESTONE_ORDER: MilestoneKey[] = ['M1', 'M2', 'M3', 'M4'];
-
-export type BuildingScopeLabelMap = Record<string, string>;
-
-export const SCOPE_DISPLAY_MAP: BuildingScopeLabelMap = {
-  ALL: 'All Buildings (Building A – Building C)',
-  'FAC-001': 'Building A — Main Office',
-  'FAC-002': 'Building B — North Annex',
-  'FAC-003': 'Building C — East Lab',
-};
 
 export function formatBuildingName(
   facilityId?: string | null,
@@ -217,5 +207,3 @@ export function formatBuildingName(
   }
   return facilityId;
 }
-
-export { Building2 };

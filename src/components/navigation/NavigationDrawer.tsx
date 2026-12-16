@@ -226,7 +226,7 @@ export function NavigationDrawer({ open, onClose }: NavigationDrawerProps) {
                   className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800/70 transition-colors cursor-pointer"
                 >
                   <Bot className="w-4 h-4 text-neutral-500" />
-                  <span>Ask AI Helper</span>
+                  <span>Ask AI Assistant</span>
                 </button>
                 <button
                   type="button"
@@ -237,7 +237,7 @@ export function NavigationDrawer({ open, onClose }: NavigationDrawerProps) {
                   className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800/70 transition-colors cursor-pointer"
                 >
                   <FileSpreadsheet className="w-4 h-4 text-neutral-500" />
-                  <span>Export CSV Logs</span>
+                  <span>Export Data Table (CSV)</span>
                 </button>
                 <button
                   type="button"

@@ -221,7 +221,7 @@ export function RowOneOverview() {
               className="flex items-center justify-between p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors group text-left cursor-pointer"
             >
               <div className="flex items-center gap-2.5">
-                <span className="w-7 h-7 rounded-md bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300 flex items-center justify-center shrink-0">
+                    <span className="w-7 h-7 rounded-md bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300 flex items-center justify-center shrink-0">
                   <Leaf className="w-3.5 h-3.5" />
                 </span>
                 <div>
@@ -229,7 +229,7 @@ export function RowOneOverview() {
                     Pollution Saved
                   </div>
                   <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                    CO₂ emission tracking
+                    Cutting CO₂ pollution
                   </div>
                 </div>
               </div>
@@ -360,7 +360,7 @@ export function RowOneOverview() {
               <span>
                 {isBenchmarking
                   ? 'Checking...'
-                  : `${benchmarkResult.accuracyPct}% Accuracy (${benchmarkResult.totalRecords.toLocaleString()} Rows)`}
+                  : `${benchmarkResult.accuracyPct}% Accuracy (${benchmarkResult.totalRecords.toLocaleString()} Readings)`}
               </span>
             </button>
 

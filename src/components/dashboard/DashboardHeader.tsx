@@ -105,15 +105,15 @@ export function DashboardHeader() {
                     severity: 'CRITICAL',
                     subject: 'High Power Alert: Zone B Cooling Spike (452 kW / +18%) — Building A',
                     summaryText:
-                      'Zone B cooling unit VAV-B-04 jumped to 452 kW at 2:30 PM (normal is 382 kW). Lowering cooling by 12% is recommended.',
+                      'Zone B cooling unit (VAV-B-04) jumped to 452 kW at 2:30 PM (normal is 382 kW). Lowering the cooling by 12% is recommended.',
                     kpis: [
                       { label: 'Highest Power', value: '452 kW' },
                       { label: 'Above Normal', value: '+18.0%' },
-                      { label: 'Unit', value: 'VAV-B-04' },
+                      { label: 'Cooling Unit', value: 'VAV-B-04' },
                       { label: 'Alert Level', value: 'Urgent' },
                     ],
                     recommendations: [
-                      'Lower Zone B cooling (VAV-B-04) by 12% right away.',
+                      'Lower Zone B cooling (unit VAV-B-04) by 12% right away.',
                       'Check the cooling valve on Floor 2 to make sure it is not stuck open.',
                     ],
                     toastPrefix: 'High Power Alert',
@@ -166,7 +166,7 @@ export function DashboardHeader() {
           {/* Center Zone (Desktop xl+): Top-Level Module Switcher */}
           <nav
             aria-label="Modules"
-            className="hidden xl:flex items-center gap-1 rounded-lg bg-neutral-100/80 dark:bg-neutral-900/80 p-1 border border-neutral-200/80 dark:border-neutral-800 shrink-0"
+            className="hidden xl:flex items-center gap-0.5 rounded-lg bg-neutral-100/80 dark:bg-neutral-900/80 p-1 border border-neutral-200/80 dark:border-neutral-800 min-w-0 overflow-x-auto"
           >
             {MILESTONE_ORDER.map((mKey) => {
               const def = MILESTONE_DEFINITIONS[mKey];
@@ -178,13 +178,13 @@ export function DashboardHeader() {
                   onClick={() => setActiveMilestone(mKey)}
                   aria-current={isActive ? 'page' : undefined}
                   title={def.subtitle}
-                  className={`px-3 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`px-2 2xl:px-2.5 py-1 rounded-md text-[11px] 2xl:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     isActive
                       ? 'bg-[#2B4C7E] text-white font-semibold'
                       : 'text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-white/70 dark:hover:bg-neutral-800/70'
                   }`}
                 >
-                  {def.title}
+                  {def.milestoneLabel}
                 </button>
               );
             })}
@@ -193,7 +193,7 @@ export function DashboardHeader() {
           {/* Right Zone: Scope Selector + Primary Actions */}
           <div className="flex items-center gap-2 shrink-0">
             <label className="sr-only" htmlFor="header-building-select">
-              Select building scope
+              Choose building
             </label>
             <select
               id="header-building-select"
@@ -299,7 +299,7 @@ export function DashboardHeader() {
                     : 'text-neutral-600 dark:text-neutral-300 bg-neutral-100/80 dark:bg-neutral-900 hover:text-neutral-900 dark:hover:text-neutral-100'
                 }`}
               >
-                {def.title}
+                {def.milestoneLabel}
               </button>
             );
           })}

@@ -250,7 +250,7 @@ export function RowThreeBenchmark() {
             <div>
               <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
                 <PieChart className="w-4 h-4 text-[#2B4C7E] dark:text-[#7BA6E0]" />
-                <span>Subsystem Breakdown — {activeBuildingMeta.shortName}</span>
+                <span>Power Split by System — {activeBuildingMeta.shortName}</span>
               </h2>
               <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
                 {activeZone} · {activeHorizon === 'Now' ? '24h rolling' : activeHorizon} · ₹
@@ -335,22 +335,22 @@ export function RowThreeBenchmark() {
         </div>
 
         <div className="mt-4 pt-3 border-t border-neutral-100 dark:border-neutral-800 flex items-center justify-between text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
-          <span>Top Consumer: HVAC ({hvacPct}%)</span>
-          <span>Sub-Meter Split</span>
+          <span>Biggest User: AC &amp; Cooling ({hvacPct}%)</span>
+          <span>By System</span>
         </div>
       </div>
 
-      {/* Right: Cross-Building Benchmark Bars */}
+      {/* Right: Building Comparison Bars */}
       <div className="lg:col-span-7 bg-white dark:bg-[#141923] rounded-xl border border-neutral-200 dark:border-neutral-800 p-5 flex flex-col justify-between">
         <div>
           <div className="flex flex-wrap items-start justify-between gap-2 pb-3 mb-4 border-b border-neutral-100 dark:border-neutral-800">
             <div>
               <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-[#2B4C7E] dark:text-[#7BA6E0]" />
-                <span>Cross-Building Benchmark (Building A vs B vs C)</span>
+                <span>Building Comparison (Building A vs B vs C)</span>
               </h2>
               <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-                Live SQLite comparison of Peak Load, Daily Savings, Score, and Carbon Reduction
+                Compare highest power, daily savings, score, and carbon cuts side by side
               </p>
             </div>
             <span className="inline-flex items-center gap-1 text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
@@ -398,7 +398,7 @@ export function RowThreeBenchmark() {
                         </div>
                         <div className="text-[10px] font-mono text-neutral-500 dark:text-neutral-400 truncate">
                           {formatBuildingName(bldg.facility_id, 'subtitle')} ·{' '}
-                          {bldg.total_records.toLocaleString()} rows
+                          {bldg.total_records.toLocaleString()} readings
                         </div>
                       </div>
                       <span
@@ -417,7 +417,7 @@ export function RowThreeBenchmark() {
                         <div className="flex items-center justify-between text-[11px] mb-1">
                           <span className="inline-flex items-center gap-1 text-neutral-600 dark:text-neutral-300">
                             <Zap className="w-3 h-3 text-neutral-500" />
-                            Peak Load
+                            Highest Power
                           </span>
                           <span className="font-mono font-semibold text-neutral-900 dark:text-neutral-100 tabular-nums">
                             {bldg.peakKw} kW
@@ -493,7 +493,7 @@ export function RowThreeBenchmark() {
         </div>
 
         <div className="mt-4 pt-3 border-t border-neutral-100 dark:border-neutral-800 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
-          <span>Click any building card to switch telemetry stream</span>
+          <span>Click any building card to see its live data</span>
           <span>Peak · Savings · Score · CO₂</span>
         </div>
       </div>

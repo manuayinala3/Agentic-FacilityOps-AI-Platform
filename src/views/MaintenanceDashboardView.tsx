@@ -127,9 +127,9 @@ export function MaintenanceDashboardView() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ facility_id: maintenanceBuildingId }),
       });
-      if (!res.ok) throw new Error('Health refresh failed');
+      if (!res.ok) throw new Error('Health check failed');
       await loadFleet(true);
-      showToast(`Re-scored all equipment health & ISO 10816 baselines for ${scopeShortName}.`);
+      showToast(`Updated all machine health scores for ${scopeShortName}.`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Refresh failed', true);
     } finally {
@@ -149,7 +149,7 @@ export function MaintenanceDashboardView() {
       const data = (await res.json()) as { readings_stored?: number };
       await loadFleet(true);
       showToast(
-        `Simulated 14-day vibration & thermal telemetry (${(
+        `Simulated 14 days of sensor readings (${(
           data.readings_stored || 0
         ).toLocaleString('en-IN')} readings) for ${scopeShortName}.`
       );
@@ -168,11 +168,11 @@ export function MaintenanceDashboardView() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ facility_id: maintenanceBuildingId }),
       });
-      if (!res.ok) throw new Error('Retrain failed');
+      if (!res.ok) throw new Error('Update failed');
       await loadFleet(true);
-      showToast(`Retrained degradation baseline & ISO 10816 anomaly thresholds (${scopeShortName}).`);
+      showToast(`Updated normal machine safety limits for ${scopeShortName}.`);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Retrain failed', true);
+      showToast(err instanceof Error ? err.message : 'Update failed', true);
     } finally {
       setIsRetraining(false);
     }
@@ -194,15 +194,15 @@ export function MaintenanceDashboardView() {
           assigned_technician: assignedTechnician,
         }),
       });
-      if (!res.ok) throw new Error('Failed to update work order');
+      if (!res.ok) throw new Error('Failed to update repair task');
       await loadFleet(true);
       showToast(
         newStatus === 'Resolved'
-          ? `${workOrderNo} marked Resolved — equipment health restored to nominal.`
-          : `${workOrderNo} dispatched (${newStatus}) to ${assignedTechnician || 'Engineer'}.`
+          ? `${workOrderNo} marked Done — machine health is back to normal.`
+          : `${workOrderNo} assigned to ${assignedTechnician || 'Technician'}.`
       );
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Dispatch failed', true);
+      showToast(err instanceof Error ? err.message : 'Update failed', true);
     } finally {
       setDispatchingNo(null);
     }
@@ -219,11 +219,11 @@ export function MaintenanceDashboardView() {
         departmentType: 'MAINTENANCE',
         payloadType: 'MAINTENANCE_TICKET',
         severity: wo.severity,
-        subject: `Maintenance Ticket ${wo.work_order_no}: ${wo.asset_name} (${wo.severity}) — ${woBuildingName}`,
-        summaryText: `Predictive maintenance work order ${wo.work_order_no} requires attention for ${wo.asset_name} (${wo.asset_id}). Predicted issue: ${wo.issue_type}. Target maintenance date: ${wo.maintenance_date}.`,
+        subject: `Repair Task ${wo.work_order_no}: ${wo.asset_name} (${wo.severity}) — ${woBuildingName}`,
+        summaryText: `Repair task ${wo.work_order_no} needs attention for ${wo.asset_name} in ${woBuildingName}. Problem found: ${wo.issue_type}. Target repair date: ${wo.maintenance_date}.`,
         kpis: [
-          { label: 'Ticket No', value: wo.work_order_no },
-          { label: 'Failure Window', value: wo.predicted_failure_window },
+          { label: 'Task No', value: wo.work_order_no },
+          { label: 'Check Within', value: wo.predicted_failure_window },
           {
             label: 'Est. Repair Cost',
             value: `₹${(wo.estimated_cost_inr || 0).toLocaleString('en-IN')}`,
@@ -231,8 +231,8 @@ export function MaintenanceDashboardView() {
           { label: 'Downtime Saved', value: `${wo.downtime_avoided_hours} hrs` },
         ],
         recommendations: [
-          `Assign ${wo.assigned_technician || 'Lead Maintenance Engineer'} to inspect ${wo.asset_name} before ${wo.maintenance_date}.`,
-          `Verify ISO 10816 vibration and bearing temperatures post-intervention to prevent unplanned outage.`,
+          `Ask ${wo.assigned_technician || 'your lead technician'} to check ${wo.asset_name} before ${wo.maintenance_date}.`,
+          `Check that shaking and heat levels return to normal after the fix.`,
         ],
         maintenanceDetails: {
           asset_id: wo.asset_id,
@@ -242,7 +242,7 @@ export function MaintenanceDashboardView() {
           severity: wo.severity,
           work_order_no: wo.work_order_no,
         },
-        toastPrefix: `Ticket ${wo.work_order_no}`,
+        toastPrefix: `Task ${wo.work_order_no}`,
       });
     } finally {
       setEmailingNo(null);
@@ -280,7 +280,7 @@ export function MaintenanceDashboardView() {
       }
       await loadFleet(true);
       showToast(
-        `Created work order ${data.work_order.work_order_no} for ${data.work_order.asset_name}.`
+        `Created repair task ${data.work_order.work_order_no} for ${data.work_order.asset_name}.`
       );
       if (payload.alsoEmailManager) {
         await handleEmailWorkOrder(data.work_order);
@@ -298,15 +298,15 @@ export function MaintenanceDashboardView() {
       BUILDING_PROFILES[report.asset.facility_id as keyof typeof BUILDING_PROFILES]?.label ||
       scopeFullLabel;
     const prompt = [
-      `Perform a predictive maintenance root-cause & repair plan analysis for ${report.asset.name} (${report.asset.asset_id}) in ${assetBuildingLabel}:`,
-      `- Asset Type: ${report.asset.asset_type} | Location: ${report.asset.location}`,
+      `Please explain in simple, everyday English what is happening with ${report.asset.name} in ${assetBuildingLabel}:`,
+      `- Type & Room: ${report.asset.asset_type} | ${report.asset.location}`,
       `- Health Score: ${report.health.health_score}/100 (${report.health.health_tier}) | Urgency: ${report.urgency}`,
-      `- Vibration: ${report.asset.vibration_mm_s.toFixed(2)} mm/s RMS (ISO 10816 Zone: ${report.vibration_zone})`,
-      `- Bearing Temperature: ${report.asset.temp_c.toFixed(1)}°C (Status: ${report.temp_status}) | Pressure: ${report.asset.pressure_psi.toFixed(1)} PSI`,
-      `- Runtime: ${report.asset.runtime_hours} hrs | Predicted RUL: ${report.health.rul_hours} hrs`,
-      `- Active Work Order: ${report.asset.active_work_order_no || 'None'}`,
-      `- Detected Diagnostics: ${report.health.diagnostics.join('; ') || 'Nominal'}`,
-      `Give a concise root-cause hypothesis, step-by-step field inspection checklist, and whether immediate dispatch or scheduled maintenance is warranted.`,
+      `- Shaking: ${report.asset.vibration_mm_s.toFixed(2)} mm/s (Level: ${report.vibration_zone})`,
+      `- Part Temp: ${report.asset.temp_c.toFixed(1)}°C (${report.temp_status}) | Pressure: ${report.asset.pressure_psi.toFixed(1)} PSI`,
+      `- Run Time: ${report.asset.runtime_hours} hrs | Est. Time Left: ${report.health.rul_hours} hrs`,
+      `- Open Repair Task: ${report.asset.active_work_order_no || 'None'}`,
+      `- Findings: ${report.health.diagnostics.join('; ') || 'Running normally'}`,
+      `Give a plain-English explanation of the likely cause, a simple checklist for the technician, and whether we need to fix it right away.`,
     ].join('\n');
     void askFacilityAnalyst(prompt, true);
   };
@@ -346,17 +346,17 @@ export function MaintenanceDashboardView() {
         departmentType: 'MAINTENANCE',
         payloadType: 'ALERT',
         severity: criticalCount > 0 ? 'CRITICAL' : warningCount > 0 ? 'HIGH' : 'INFO',
-        subject: `Predictive Maintenance Summary: Health ${score}/100 (${tier}) — ${scopeShortName}`,
+        subject: `Machine Health Summary: ${score}/100 (${tier}) — ${scopeShortName}`,
         summaryText: topForecast
-          ? `${scopeFullLabel} holds a Predictive Health Score of ${score}/100 across ${fleet.kpis.assets_monitored} machines (${criticalCount} critical, ${warningCount} warning, ${activeOrders.length} open work orders). Highest risk asset is ${topForecast.asset_name} (${topForecast.failure_probability_7d}% 7d risk, RUL ${topForecast.predicted_rul_hours}h — ${topForecast.primary_risk_driver}).`
-          : `${scopeFullLabel} holds a Predictive Health Score of ${score}/100 across ${fleet.kpis.assets_monitored} monitored machines with ${activeOrders.length} active work orders.`,
+          ? `${scopeFullLabel} has an overall machine health score of ${score}/100 across ${fleet.kpis.assets_monitored} machines (${criticalCount} urgent, ${warningCount} watch, ${activeOrders.length} open repair tasks). Top machine to check is ${topForecast.asset_name} (${topForecast.failure_probability_7d}% risk in next 7 days, est. ${topForecast.predicted_rul_hours}h left — ${topForecast.primary_risk_driver}).`
+          : `${scopeFullLabel} has an overall machine health score of ${score}/100 across ${fleet.kpis.assets_monitored} machines with ${activeOrders.length} open repair tasks.`,
         kpis: [
-          { label: 'Health Score', value: `${score}/100 (${tier})` },
+          { label: 'Health Score', value: `${score}/100` },
           {
-            label: 'At-Risk Units',
-            value: `${criticalCount} Critical · ${warningCount} Warning`,
+            label: 'Need Attention',
+            value: `${criticalCount} Urgent · ${warningCount} Watch`,
           },
-          { label: 'Open Work Orders', value: `${activeOrders.length} Active` },
+          { label: 'Open Repair Tasks', value: `${activeOrders.length} Open` },
           {
             label: 'Monthly Savings',
             value: `₹${fleet.kpis.estimated_monthly_savings_inr.toLocaleString('en-IN')}`,
@@ -366,13 +366,13 @@ export function MaintenanceDashboardView() {
           topTasks.length > 0
             ? topTasks.map(
                 (t) =>
-                  `[${t.priority}] ${t.asset_name}: ${t.title} (${t.recommended_window}; avoids ${t.downtime_avoided_hours}h downtime).`
+                  `[${t.priority}] ${t.asset_name}: ${t.title} (${t.recommended_window}; saves ${t.downtime_avoided_hours}h downtime).`
               )
             : [
-                `Inspect ${criticalCount + warningCount} flagged assets and verify ISO 10816 vibration thresholds.`,
-                'Generate a full Predictive Maintenance PDF report for shift handoff records.',
+                `Check the ${criticalCount + warningCount} flagged machines and look at shaking and heat levels.`,
+                'Create a full Repair Report to share with your team.',
               ],
-        toastPrefix: 'Predictive Summary',
+        toastPrefix: 'Health Summary',
       });
     } finally {
       setEmailingSummary(false);
@@ -474,11 +474,11 @@ export function MaintenanceDashboardView() {
                 <div className="flex items-center gap-2">
                   <ClipboardList className="w-4 h-4 text-[#2B4C7E] dark:text-[#7BA6E0]" />
                   <h3 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-                    Maintenance Dispatch &amp; Email History ({maintenanceEmailLogs.length})
+                    Repair Tasks &amp; Sent Email History ({maintenanceEmailLogs.length})
                   </h3>
                 </div>
                 <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-                  Audit trail of repair tickets, fleet summaries, and escalations sent to Maintenance Managers
+                  History of repair tasks, machine summaries, and alerts emailed to your repair team
                 </p>
               </div>
 
@@ -489,8 +489,8 @@ export function MaintenanceDashboardView() {
                     type="text"
                     value={logSearchQuery}
                     onChange={(e) => setLogSearchQuery(e.target.value)}
-                    placeholder="Search dispatch logs..."
-                    aria-label="Search maintenance dispatch logs"
+                    placeholder="Search sent emails..."
+                    aria-label="Search maintenance email logs"
                     className="h-8 pl-8 pr-7 w-48 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] text-xs text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#2B4C7E]"
                   />
                   {logSearchQuery && (
@@ -511,14 +511,14 @@ export function MaintenanceDashboardView() {
                   className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-800 dark:text-neutral-200 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Mail className="w-3.5 h-3.5 text-[#2B4C7E] dark:text-[#7BA6E0]" />
-                  <span>Full Email Audit</span>
+                  <span>All Sent Emails</span>
                 </button>
               </div>
             </div>
 
             {maintenanceEmailLogs.length === 0 ? (
               <div className="rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 p-5 text-center text-xs text-neutral-500 dark:text-neutral-400">
-                No maintenance dispatch emails logged yet. Send any work order or fleet summary to log entries here.
+                No repair emails sent yet. Send a repair task or machine summary to see it here.
               </div>
             ) : (
               <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
@@ -526,7 +526,7 @@ export function MaintenanceDashboardView() {
                   <thead>
                     <tr className="bg-neutral-50 dark:bg-neutral-900/70 border-b border-neutral-200 dark:border-neutral-800 text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
                       <th className="py-2.5 px-3 font-medium">Sent At</th>
-                      <th className="py-2.5 px-3 font-medium">Recipient</th>
+                      <th className="py-2.5 px-3 font-medium">Sent To</th>
                       <th className="py-2.5 px-3 font-medium">Type</th>
                       <th className="py-2.5 px-3 font-medium">Subject</th>
                       <th className="py-2.5 px-3 font-medium text-right">Status</th>
@@ -550,7 +550,11 @@ export function MaintenanceDashboardView() {
                           </div>
                         </td>
                         <td className="py-2.5 px-3 font-mono text-[11px] text-[#2B4C7E] dark:text-[#7BA6E0] whitespace-nowrap">
-                          {log.payload_type}
+                          {log.payload_type === 'MAINTENANCE_TICKET'
+                            ? 'Repair Task'
+                            : log.payload_type === 'REPORT'
+                            ? 'Report'
+                            : 'Health Alert'}
                         </td>
                         <td className="py-2.5 px-3 text-neutral-700 dark:text-neutral-200 max-w-md truncate">
                           {log.subject}
@@ -572,10 +576,10 @@ export function MaintenanceDashboardView() {
           <div className="bg-white dark:bg-[#141923] rounded-xl border border-neutral-200 dark:border-neutral-800 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 truncate">
-                {scopeFullLabel} · Predictive Reports &amp; Manager Mails
+                {scopeFullLabel} · Repair Reports &amp; Team Alerts
               </div>
               <div className="text-xs text-neutral-500 dark:text-neutral-400">
-                Generate PDF, Word, or Markdown health reports and send maintenance alerts to your team
+                Download PDF, Word, or text health reports and email alerts to your repair team
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -586,7 +590,7 @@ export function MaintenanceDashboardView() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-800 dark:text-neutral-200 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
               >
                 <Send className="w-3.5 h-3.5 text-neutral-500" />
-                <span>{emailingSummary ? 'Preparing...' : 'Email Fleet Summary'}</span>
+                <span>{emailingSummary ? 'Preparing...' : 'Email Health Summary'}</span>
               </button>
               <button
                 type="button"
@@ -594,7 +598,7 @@ export function MaintenanceDashboardView() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-800 dark:text-neutral-200 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Users className="w-3.5 h-3.5 text-neutral-500" />
-                <span>Manager Mails</span>
+                <span>Team Contacts</span>
               </button>
               <button
                 type="button"
@@ -602,7 +606,7 @@ export function MaintenanceDashboardView() {
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2B4C7E] hover:bg-[#223D66] text-white text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <FileText className="w-3.5 h-3.5" />
-                <span>Create Maintenance Report</span>
+                <span>Create Repair Report</span>
               </button>
             </div>
           </div>

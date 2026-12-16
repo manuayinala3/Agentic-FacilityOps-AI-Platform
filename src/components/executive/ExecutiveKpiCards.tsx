@@ -1,7 +1,7 @@
 import {
   ArrowDownRight,
-  BadgeDollarSign,
   Building2,
+  IndianRupee,
   ShieldCheck,
   TrendingUp,
   Wallet,
@@ -21,7 +21,7 @@ interface ExecutiveKpiCardsProps {
 }
 
 function formatUsd(n: number): string {
-  return `$${Math.round(n).toLocaleString('en-US')}`;
+  return `₹${Math.round(n).toLocaleString('en-IN')}`;
 }
 
 export function ExecutiveKpiCards({
@@ -44,47 +44,47 @@ export function ExecutiveKpiCards({
     unit: string;
     detail: string;
     hint: string;
-    icon: typeof BadgeDollarSign;
+    icon: typeof IndianRupee;
     tone: string;
   }> = [
     {
       target: 'recommendations',
-      label: 'Monthly OPEX Savings',
+      label: 'Monthly Money Saved',
       value: formatUsd(kpis.total_monthly_savings_usd),
-      unit: `${kpis.cost_reduction_pct}% cut`,
-      detail: `${buildingName} · ${formatUsd(kpis.annualized_savings_usd)}/yr annualized`,
-      hint: 'Execute savings',
-      icon: BadgeDollarSign,
+      unit: `${kpis.cost_reduction_pct}% lower`,
+      detail: `${buildingName} · ${formatUsd(kpis.annualized_savings_usd)} a year`,
+      hint: 'Apply savings',
+      icon: IndianRupee,
       tone: 'text-emerald-700 dark:text-emerald-400',
     },
     {
       target: 'opex',
-      label: 'Projected EOM vs Budget',
+      label: 'Expected Month-End vs. Budget',
       value: formatUsd(kpis.total_projected_eom_usd),
       unit: `/ ${formatUsd(kpis.total_monthly_budget_usd)}`,
-      detail: `${kpis.budget_compliance_status} · Variance ${
+      detail: `${kpis.budget_compliance_status} · Difference ${
         kpis.budget_variance_pct > 0 ? '+' : ''
       }${kpis.budget_variance_pct}%`,
-      hint: 'Inspect ledger',
+      hint: 'See details',
       icon: Wallet,
       tone: complianceTone,
     },
     {
       target: 'crossAgent',
-      label: 'Cross-Agent ROI (M1–M4)',
+      label: 'Overall Savings Return',
       value: `${kpis.cross_agent_roi_pct}%`,
-      unit: `${formatUsd(kpis.peak_tariff_avoided_usd)}/mo tariff`,
-      detail: `Health Score ${kpis.composite_facility_health_score}/100 across active agents`,
-      hint: 'View matrix',
+      unit: `${formatUsd(kpis.peak_tariff_avoided_usd)}/mo peak saved`,
+      detail: `Overall Score ${kpis.composite_facility_health_score}/100 across all 4 systems`,
+      hint: 'See scores',
       icon: TrendingUp,
       tone: 'text-[#2B4C7E] dark:text-[#7BA6E0]',
     },
     {
       target: 'vendors',
-      label: 'Reclaimable Vendor Spend',
+      label: 'Unused Vendor Spend',
       value: formatUsd(kpis.reclaimable_vendor_usd),
       unit: '/ month',
-      detail: `Spent ${formatUsd(kpis.total_actual_spend_usd)} MTD · Contract governance`,
+      detail: `Spent ${formatUsd(kpis.total_actual_spend_usd)} so far · Vendor check`,
       hint: 'Review contracts',
       icon:
         kpis.reclaimable_vendor_usd > 0 ? Building2 : ShieldCheck,
@@ -97,7 +97,7 @@ export function ExecutiveKpiCards({
 
   return (
     <section
-      aria-label="Executive Cost and ROI Key Metrics"
+      aria-label="Executive Cost and Savings Key Numbers"
       className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
     >
       {cards.map((card) => {

@@ -32,6 +32,14 @@ const TIER_TABS: ('ALL' | HealthTier)[] = [
   'Excellent',
 ];
 
+const TIER_LABELS: Record<'ALL' | HealthTier, string> = {
+  ALL: 'All',
+  Critical: 'Urgent',
+  Warning: 'Watch',
+  Good: 'Good',
+  Excellent: 'Excellent',
+};
+
 export function AssetFleetGrid({
   assets,
   selectedTier,
@@ -61,10 +69,10 @@ export function AssetFleetGrid({
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-4">
         <div>
           <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-            Monitored Equipment Fleet
+            All Monitored Machines
           </h2>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-            Click any asset card to inspect 48-hour sensor traces, ISO 10816 diagnostics, or create a work order
+            Click any machine to view sensor readings, health details, or schedule a repair
           </p>
         </div>
 
@@ -75,7 +83,7 @@ export function AssetFleetGrid({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search name, ID, or location..."
+              placeholder="Search machine or room..."
               className="pl-8 pr-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-xs text-neutral-900 dark:text-neutral-100 w-56 focus:outline-none focus:border-[#2B4C7E]"
             />
           </div>
@@ -94,7 +102,7 @@ export function AssetFleetGrid({
                       : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
                   }`}
                 >
-                  {tier === 'ALL' ? 'All' : tier}
+                  {TIER_LABELS[tier]}
                 </button>
               );
             })}
@@ -105,7 +113,7 @@ export function AssetFleetGrid({
       {filteredAssets.length === 0 ? (
         <div className="rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 p-8 text-center space-y-2">
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            No equipment matches your current filter or search term.
+            No machines match your search or filter.
           </p>
           <button
             type="button"
@@ -115,7 +123,7 @@ export function AssetFleetGrid({
             }}
             className="text-xs font-medium text-[#2B4C7E] dark:text-[#7BA6E0] hover:underline cursor-pointer"
           >
-            Reset Filters
+            Show All Machines
           </button>
         </div>
       ) : (
@@ -186,7 +194,7 @@ export function AssetFleetGrid({
                   <div>
                     <span className="text-neutral-400 flex items-center gap-1">
                       <Activity className="w-3 h-3" />
-                      Vib
+                      Shaking
                     </span>
                     <span className="font-mono font-medium text-neutral-900 dark:text-neutral-100 tabular-nums">
                       {asset.vibration_mm_s.toFixed(2)} mm/s
@@ -222,15 +230,15 @@ export function AssetFleetGrid({
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                     )}
                     <span>
-                      {asset.health_tier}
-                      {isUnderMaint ? ' · In Maintenance' : ''}
+                      {TIER_LABELS[asset.health_tier]}
+                      {isUnderMaint ? ' · Being Repaired' : ''}
                     </span>
                   </span>
 
                   <span className="font-mono text-neutral-500 dark:text-neutral-400 tabular-nums">
                     {asset.active_work_order_no
                       ? asset.active_work_order_no
-                      : `RUL ${asset.predicted_failure_hours}h`}
+                      : `Est. left ${asset.predicted_failure_hours}h`}
                   </span>
                 </div>
               </button>

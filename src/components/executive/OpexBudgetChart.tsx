@@ -25,7 +25,7 @@ interface OpexBudgetChartProps {
 }
 
 function formatUsd(n: number): string {
-  return `$${Math.round(n).toLocaleString('en-US')}`;
+  return `₹${Math.round(n).toLocaleString('en-IN')}`;
 }
 
 export function OpexBudgetChart({
@@ -216,17 +216,17 @@ export function OpexBudgetChart({
             <div className="flex items-center gap-2">
               <Wallet className="w-4 h-4 text-[#2B4C7E] dark:text-[#7BA6E0]" />
               <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-                OPEX Budget Compliance &amp; 30-Day Savings Forecast
+                Monthly Budget Compliance &amp; 30-Day Savings Forecast
               </h2>
             </div>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-              Multi-layer category bullet bars vs. budget target and Baseline-vs-AI shaded savings gap trajectory
+              Category spending vs. monthly budget and expected 30-day savings
             </p>
           </div>
 
           <div
             role="group"
-            aria-label="OPEX visualization mode"
+            aria-label="Budget chart view"
             className="inline-flex items-center gap-0.5 rounded-lg bg-neutral-100 dark:bg-neutral-900 p-0.5 border border-neutral-200 dark:border-neutral-800"
           >
             <button
@@ -238,7 +238,7 @@ export function OpexBudgetChart({
                   : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
               }`}
             >
-              <span>Combined View</span>
+              <span>Both Charts</span>
             </button>
             <button
               type="button"
@@ -250,7 +250,7 @@ export function OpexBudgetChart({
               }`}
             >
               <BarChart3 className="w-3.5 h-3.5" />
-              <span>Bullet Bars</span>
+              <span>Budget Bars</span>
             </button>
             <button
               type="button"
@@ -262,7 +262,7 @@ export function OpexBudgetChart({
               }`}
             >
               <LineChart className="w-3.5 h-3.5" />
-              <span>30-Day Gap</span>
+              <span>30-Day Savings</span>
             </button>
           </div>
         </div>
@@ -279,7 +279,7 @@ export function OpexBudgetChart({
           </div>
           <div>
             <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
-              Actual MTD Spend
+              Spent So Far
             </div>
             <div className="font-mono font-semibold text-sm text-[#2B4C7E] dark:text-[#7BA6E0] tabular-nums mt-0.5">
               {formatUsd(totals.actual)}
@@ -287,7 +287,7 @@ export function OpexBudgetChart({
           </div>
           <div>
             <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
-              Projected EOM
+              Expected Month-End
             </div>
             <div
               className={`font-mono font-semibold text-sm tabular-nums mt-0.5 ${
@@ -301,7 +301,7 @@ export function OpexBudgetChart({
           </div>
           <div>
             <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
-              AI Cost Savings
+              Smart Savings
             </div>
             <div className="font-mono font-semibold text-sm text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">
               {formatUsd(totals.savings)}/mo
@@ -314,10 +314,10 @@ export function OpexBudgetChart({
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                Category OPEX Compliance · Multi-Layer Bullet Bars
+                Spending by Category vs. Monthly Budget
               </span>
               <span className="font-mono text-[10px] text-neutral-400 dark:text-neutral-500 tabular-nums">
-                Scale: $0 – {formatUsd(maxCategoryValue)}
+                Scale: ₹0 – {formatUsd(maxCategoryValue)}
               </span>
             </div>
 
@@ -353,10 +353,10 @@ export function OpexBudgetChart({
                       </span>
                       <div className="flex items-center gap-3 font-mono text-[11px] tabular-nums">
                         <span className="text-neutral-500 dark:text-neutral-400">
-                          Actual {formatUsd(cat.actual_spend_usd)}
+                          Spent {formatUsd(cat.actual_spend_usd)}
                         </span>
                         <span className="text-neutral-700 dark:text-neutral-300">
-                          Proj {formatUsd(cat.projected_eom_usd)} / Target{' '}
+                          Expected {formatUsd(cat.projected_eom_usd)} / Budget{' '}
                           {formatUsd(cat.monthly_budget_usd)}
                         </span>
                         <span
@@ -369,7 +369,7 @@ export function OpexBudgetChart({
                           {variancePct > 0 ? `+${variancePct}%` : `${variancePct}%`}
                         </span>
                         <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
-                          −{formatUsd(cat.ai_savings_usd)} AI
+                          −{formatUsd(cat.ai_savings_usd)} saved
                         </span>
                       </div>
                     </div>
@@ -394,13 +394,13 @@ export function OpexBudgetChart({
                               : 'bg-[#52719E]/35 dark:bg-[#7BA6E0]/30'
                           }`}
                           style={{ width: `${projectedPct.toFixed(1)}%` }}
-                          title={`Projected EOM: ${formatUsd(cat.projected_eom_usd)}`}
+                          title={`Expected month-end: ${formatUsd(cat.projected_eom_usd)}`}
                         />
                         {/* Layer 3: Inner Actual MTD Feature Bar */}
                         <div
                           className="absolute top-1 bottom-1 left-0 bg-[#2B4C7E] dark:bg-[#7BA6E0] rounded-xs transition-all"
                           style={{ width: `${actualPct.toFixed(1)}%` }}
-                          title={`Actual MTD: ${formatUsd(cat.actual_spend_usd)}`}
+                          title={`Spent so far: ${formatUsd(cat.actual_spend_usd)}`}
                         />
                       </div>
 
@@ -408,7 +408,7 @@ export function OpexBudgetChart({
                       <div
                         className="absolute top-0 bottom-0 w-[2.5px] -translate-x-1/2 bg-neutral-900 dark:bg-neutral-100 rounded-full z-10 pointer-events-none"
                         style={{ left: `${budgetPct.toFixed(1)}%` }}
-                        title={`Monthly Budget Target: ${formatUsd(cat.monthly_budget_usd)}`}
+                        title={`Monthly Budget Limit: ${formatUsd(cat.monthly_budget_usd)}`}
                       />
                     </div>
                   </div>
@@ -418,7 +418,7 @@ export function OpexBudgetChart({
 
             {/* Bullet Scale Ticks + Legend */}
             <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-neutral-400 dark:text-neutral-500 tabular-nums">
-              <span>$0</span>
+              <span>₹0</span>
               <span>{formatUsd(maxCategoryValue * 0.25)}</span>
               <span>{formatUsd(maxCategoryValue * 0.5)}</span>
               <span>{formatUsd(maxCategoryValue * 0.75)}</span>
@@ -428,19 +428,19 @@ export function OpexBudgetChart({
             <div className="pt-2 border-t border-neutral-100 dark:border-neutral-800 flex flex-wrap items-center gap-4 text-[11px] font-medium text-neutral-600 dark:text-neutral-400">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 h-1.5 rounded-xs bg-[#2B4C7E] dark:bg-[#7BA6E0] inline-block" />
-                Actual MTD (Core)
+                Spent So Far
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 h-2.5 rounded-xs bg-[#52719E]/40 inline-block" />
-                Projected EOM (On Track)
+                Expected (Under Budget)
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 h-2.5 rounded-xs bg-amber-500/45 inline-block" />
-                Projected EOM (Over Target)
+                Expected (Over Budget)
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-[2.5px] h-3.5 bg-neutral-900 dark:bg-neutral-100 rounded-full inline-block" />
-                Budget Target Marker
+                Monthly Budget Limit
               </span>
             </div>
           </div>
@@ -457,11 +457,11 @@ export function OpexBudgetChart({
           >
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                30-Day Cumulative OPEX · Baseline vs. AI Shaded Savings Gap
+                30-Day Spending · Normal vs. With Smart Fixes
               </span>
               {finalForecastPoint && (
                 <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-900 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 tabular-nums">
-                  30-Day Savings Gap: +{formatUsd(finalForecastPoint.cumulative_savings_usd)}
+                  30-Day Savings: +{formatUsd(finalForecastPoint.cumulative_savings_usd)}
                 </span>
               )}
             </div>
@@ -471,7 +471,7 @@ export function OpexBudgetChart({
               preserveAspectRatio="xMidYMin meet"
               className="w-full flex-1 min-h-[195px] overflow-visible select-none cursor-crosshair"
               role="img"
-              aria-label="30-day baseline vs AI-optimized OPEX shaded savings gap area chart"
+              aria-label="30-day normal vs smart-optimized spending and savings chart"
               onMouseMove={(e) => {
                 const idx = findNearestForecastIdx(e);
                 if (idx !== null) setHoverIdx(idx);
@@ -611,15 +611,15 @@ export function OpexBudgetChart({
               <div className="flex flex-wrap items-center gap-4 text-neutral-600 dark:text-neutral-400 font-medium">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-3 h-0.5 border-t-2 border-dashed border-neutral-400 inline-block" />
-                  Unoptimized Baseline
+                  Normal Spend (Without Fixes)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-3 h-0.5 bg-emerald-500 inline-block" />
-                  AI-Optimized Trajectory
+                  Spend With Smart Fixes
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-3 h-2.5 rounded-xs bg-emerald-500/25 border border-emerald-500/40 inline-block" />
-                  Shaded Savings Gap
+                  Money Saved
                 </span>
                 {pinnedIdx !== null && (
                   <button
@@ -635,15 +635,15 @@ export function OpexBudgetChart({
 
               {activeForecastPt && (
                 <div className="font-mono text-neutral-700 dark:text-neutral-300 tabular-nums">
-                  {activeForecastPt.point.date_label}: Baseline{' '}
+                  {activeForecastPt.point.date_label}: Normal{' '}
                   <span className="font-semibold text-neutral-900 dark:text-neutral-100">
                     {formatUsd(activeForecastPt.point.baseline_spend_usd)}
                   </span>{' '}
-                  · Optimized{' '}
+                  · With Fixes{' '}
                   <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                     {formatUsd(activeForecastPt.point.ai_optimized_spend_usd)}
                   </span>{' '}
-                  · Gap Saved{' '}
+                  · Saved{' '}
                   <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                     {formatUsd(activeForecastPt.point.cumulative_savings_usd)}
                   </span>
@@ -654,14 +654,14 @@ export function OpexBudgetChart({
         )}
       </div>
 
-      {/* Right 4 Cols: ROI Summary + Budget Variance Alerts */}
+      {/* Right 4 Cols: Savings Summary + Budget Warnings */}
       <div className="lg:col-span-4 bg-white dark:bg-[#141923] rounded-xl border border-neutral-200 dark:border-neutral-800 p-5 flex flex-col justify-between gap-3.5">
         <div>
           <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-            ROI Breakdown &amp; Budget Alerts
+            Savings Summary &amp; Budget Warnings
           </h2>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-            Realized vs. pending optimization potential and active variance thresholds
+            Money saved so far vs. upcoming savings and budget warnings
           </p>
         </div>
 
@@ -669,7 +669,7 @@ export function OpexBudgetChart({
         <div className="rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 p-3.5 space-y-2">
           <div className="flex items-center justify-between text-xs">
             <span className="text-neutral-500 dark:text-neutral-400">
-              Realized Monthly Savings
+              Saved Already This Month
             </span>
             <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
               {formatUsd(roiSummary.realized_savings_usd)}/mo
@@ -677,7 +677,7 @@ export function OpexBudgetChart({
           </div>
           <div className="flex items-center justify-between text-xs">
             <span className="text-neutral-500 dark:text-neutral-400">
-              Pending Pipeline Potential
+              More Savings Ready
             </span>
             <span className="font-mono font-semibold text-[#2B4C7E] dark:text-[#7BA6E0] tabular-nums">
               {formatUsd(roiSummary.pending_potential_usd)}/mo
@@ -685,7 +685,7 @@ export function OpexBudgetChart({
           </div>
           <div className="flex items-center justify-between text-xs pt-2 border-t border-neutral-200 dark:border-neutral-800">
             <span className="text-neutral-500 dark:text-neutral-400">
-              Net Annualized ROI · Payback
+              Yearly Return · Pays Back In
             </span>
             <span className="font-mono font-semibold text-neutral-900 dark:text-neutral-100 tabular-nums">
               {roiSummary.net_roi_pct}% · {roiSummary.avg_payback_months} mo
@@ -716,12 +716,12 @@ export function OpexBudgetChart({
         {/* Budget Alerts List */}
         <div className="space-y-2 flex-1">
           <div className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
-            Budget Variance Alerts ({budgetAlerts.length})
+            Budget Warnings ({budgetAlerts.length})
           </div>
           {budgetAlerts.length === 0 ? (
             <div className="rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 p-3 text-xs text-emerald-700 dark:text-emerald-400 flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>All OPEX categories are operating within budget limits.</span>
+              <span>All budget categories are within limits.</span>
             </div>
           ) : (
             <div className="space-y-1.5 max-h-48 overflow-y-auto pr-0.5">

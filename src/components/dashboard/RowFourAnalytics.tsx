@@ -55,10 +55,10 @@ export function RowFourAnalytics() {
           <div>
             <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
               <Calendar className="w-4 h-4 text-[#2B4C7E] dark:text-[#7BA6E0]" />
-              <span>168-Hour Power Intensity Heatmap ({activeBuildingMeta.shortName})</span>
+              <span>Weekly Hourly Power Map ({activeBuildingMeta.shortName})</span>
             </h2>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-              Weekday afternoon cooling peaks and nighttime baseline drift across weekly hours
+              Shows busy afternoon cooling hours and overnight power use across the week
             </p>
           </div>
           {hoveredCell ? (
@@ -69,7 +69,7 @@ export function RowFourAnalytics() {
             </span>
           ) : (
             <span className="font-mono text-[11px] text-neutral-400">
-              Hover any cell to inspect load &amp; cost
+              Hover any box to see power use and cost
             </span>
           )}
         </div>
@@ -116,15 +116,15 @@ export function RowFourAnalytics() {
           <div className="flex flex-wrap items-center gap-4">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-xs bg-neutral-200 dark:bg-neutral-800" />
-              Low Night Base
+              Low Night Use
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-xs bg-slate-300 dark:bg-slate-700" />
-              Morning Ramp
+              Morning Warmup
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-xs bg-[#2B4C7E]" />
-              Workday Normal
+              Normal Workday
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-xs bg-amber-500" />
@@ -132,10 +132,10 @@ export function RowFourAnalytics() {
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-xs bg-rose-600" />
-              High Alert Load
+              High Power Alert
             </span>
           </div>
-          <span className="font-mono text-[10px]">168 Weekly Hour Slots</span>
+          <span className="font-mono text-[10px]">7 Days × 24 Hours</span>
         </div>
       </div>
     </section>

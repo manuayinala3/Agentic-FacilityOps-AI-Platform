@@ -32,8 +32,11 @@ export interface AiOptimizationSuggestion {
   priority: 'High' | 'Medium' | 'Low';
 }
 
+export type AiAnswerMode = 'quick' | 'action_plan' | 'deep_compare' | 'executive';
+
 export interface TelemetrySnapshotPayload {
   mode?: 'M1' | 'M2' | 'M3' | 'M4';
+  answerMode?: AiAnswerMode;
   facilityScope?: string;
   activeZone?: string;
   activeSiteId: string;
@@ -77,6 +80,7 @@ export interface AiAnalystTurn {
   role: 'user' | 'assistant';
   content: string;
   timestamp: string;
+  answerMode?: AiAnswerMode;
   trace?: LangGraphTraceStep[];
   suggestions?: AiOptimizationSuggestion[];
   error?: string;

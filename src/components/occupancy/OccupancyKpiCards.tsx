@@ -26,33 +26,33 @@ export function OccupancyKpiCards({
   }> = [
     {
       target: 'zones',
-      label: 'Occupancy Rate',
+      label: 'Building Fullness',
       value: `${kpis.occupancy_rate_pct}%`,
       unit: `${kpis.total_occupancy.toLocaleString('en-IN')} / ${kpis.total_capacity.toLocaleString('en-IN')}`,
-      detail: `${buildingName} · ${kpis.overcrowded_zones_count} high-density ${
-        kpis.overcrowded_zones_count === 1 ? 'zone' : 'zones'
+      detail: `${buildingName} · ${kpis.overcrowded_zones_count} crowded ${
+        kpis.overcrowded_zones_count === 1 ? 'room' : 'rooms'
       }`,
-      hint: 'Jump to zones',
+      hint: 'See rooms',
       icon: Users,
       tone: 'text-[#2B4C7E] dark:text-[#7BA6E0]',
     },
     {
       target: 'visitors',
-      label: 'Active Visitors',
+      label: 'Guests On-Site',
       value: `${kpis.active_visitors}`,
-      unit: 'Passes',
-      detail: 'Checked-in, escorted & monitored on site',
-      hint: 'View tracker',
+      unit: 'Badges',
+      detail: 'Checked-in guests inside right now',
+      hint: 'See guests',
       icon: UserCheck,
       tone: 'text-emerald-700 dark:text-emerald-400',
     },
     {
       target: 'security',
-      label: 'Security Events',
+      label: 'Security Alerts',
       value: `${kpis.security_events_count}`,
       unit: `${kpis.open_security_events_count} open`,
-      detail: 'Access control, CCTV & perimeter workflow',
-      hint: 'Triage incidents',
+      detail: 'Doors, cameras & outside gates',
+      hint: 'Check alerts',
       icon: ShieldCheck,
       tone:
         kpis.open_security_events_count > 0
@@ -61,11 +61,11 @@ export function OccupancyKpiCards({
     },
     {
       target: 'unauthorized',
-      label: 'Unauthorized Access',
+      label: 'Blocked Entries',
       value: `${kpis.unauthorized_access_count}`,
-      unit: 'Incidents',
-      detail: `Forecast accuracy ${kpis.forecast_accuracy_pct}% (Target ≥ 80%)`,
-      hint: 'Filter alerts',
+      unit: 'Alerts',
+      detail: `Forecast match ${kpis.forecast_accuracy_pct}% (Goal ≥ 80%)`,
+      hint: 'See entry alerts',
       icon: ShieldAlert,
       tone:
         kpis.unauthorized_access_count > 0

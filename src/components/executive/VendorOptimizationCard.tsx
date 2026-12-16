@@ -12,15 +12,15 @@ interface VendorOptimizationCardProps {
   onOptimizeVendor: (vendorId: string, action: VendorActionTag) => Promise<void>;
 }
 
-const ACTION_OPTIONS: VendorActionTag[] = [
-  'Consolidate',
-  'Renegotiate',
-  'Monitor',
-  'Optimal',
+const ACTION_OPTIONS: { value: VendorActionTag; label: string }[] = [
+  { value: 'Consolidate', label: 'Combine Contracts' },
+  { value: 'Renegotiate', label: 'Lower Rate' },
+  { value: 'Monitor', label: 'Keep Watching' },
+  { value: 'Optimal', label: 'Looks Good' },
 ];
 
 function formatUsd(n: number): string {
-  return `$${Math.round(n).toLocaleString('en-US')}`;
+  return `₹${Math.round(n).toLocaleString('en-IN')}`;
 }
 
 export function VendorOptimizationCard({
@@ -44,23 +44,23 @@ export function VendorOptimizationCard({
           </span>
           <div>
             <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-              Vendor Contract Governance &amp; Spend Reclamation
+              Vendor Contracts &amp; Unused Spend
             </h2>
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              Monitor vendor utilization vs. SLA scores and apply consolidation or renegotiation strategies
+              See how much each vendor is actually used compared to their fee and pick a simpler plan
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-4 font-mono text-xs tabular-nums">
           <span className="text-neutral-500 dark:text-neutral-400">
-            Retainers:{' '}
+            Monthly Fees:{' '}
             <strong className="text-neutral-900 dark:text-neutral-100">
               {formatUsd(totalRetainer)}/mo
             </strong>
           </span>
           <span className="text-amber-700 dark:text-amber-400 font-semibold">
-            Reclaimable: {formatUsd(totalReclaimable)}/mo
+            Can Save: {formatUsd(totalReclaimable)}/mo
           </span>
         </div>
       </div>
@@ -71,11 +71,11 @@ export function VendorOptimizationCard({
             <tr className="border-b border-neutral-200 dark:border-neutral-800 text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
               <th className="py-2 pr-4 font-medium">Vendor &amp; Service</th>
               <th className="py-2 pr-4 font-medium">Building</th>
-              <th className="py-2 pr-4 font-medium text-right">Monthly Retainer</th>
-              <th className="py-2 pr-4 font-medium text-right">Utilization</th>
-              <th className="py-2 pr-4 font-medium text-right">SLA Score</th>
-              <th className="py-2 pr-4 font-medium text-right">Reclaimable</th>
-              <th className="py-2 pr-4 font-medium">Strategy</th>
+              <th className="py-2 pr-4 font-medium text-right">Monthly Fee</th>
+              <th className="py-2 pr-4 font-medium text-right">How Much Used</th>
+              <th className="py-2 pr-4 font-medium text-right">Service Score</th>
+              <th className="py-2 pr-4 font-medium text-right">Can Save</th>
+              <th className="py-2 pr-4 font-medium">Plan</th>
               <th className="py-2 text-right font-medium">Action</th>
             </tr>
           </thead>
@@ -133,7 +133,7 @@ export function VendorOptimizationCard({
                   </td>
                   <td className="py-2.5 pr-4">
                     <select
-                      aria-label={`Strategy for ${v.vendor_name}`}
+                      aria-label={`Plan for ${v.vendor_name}`}
                       value={chosenAction}
                       onChange={(e) =>
                         setSelectedActions((prev) => ({
@@ -144,8 +144,8 @@ export function VendorOptimizationCard({
                       className="h-8 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] px-2 text-xs text-neutral-800 dark:text-neutral-200"
                     >
                       {ACTION_OPTIONS.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt}
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
                         </option>
                       ))}
                     </select>
@@ -154,7 +154,7 @@ export function VendorOptimizationCard({
                     {isOptimal && chosenAction === 'Optimal' ? (
                       <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Optimized</span>
+                        <span>Looks Good</span>
                       </span>
                     ) : (
                       <button
@@ -168,7 +168,7 @@ export function VendorOptimizationCard({
                         ) : (
                           <SlidersHorizontal className="w-3.5 h-3.5" />
                         )}
-                        <span>{isBusy ? 'Applying...' : 'Optimize'}</span>
+                        <span>{isBusy ? 'Saving...' : 'Apply Plan'}</span>
                       </button>
                     )}
                   </td>

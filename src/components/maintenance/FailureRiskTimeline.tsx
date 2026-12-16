@@ -33,16 +33,16 @@ export function FailureRiskTimeline({
     <section className="bg-white dark:bg-[#141923] rounded-xl border border-neutral-200 dark:border-neutral-800 p-5 flex flex-col">
       <div className="mb-3">
         <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-          Failure Risk &amp; RUL Horizon
+          Machines Most Likely to Need Repair
         </h2>
         <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-          Equipment sorted by shortest Remaining Useful Life (RUL)
+          Sorted by shortest estimated time left before a breakdown
         </p>
       </div>
 
       {sorted.length === 0 ? (
         <div className="flex-1 rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 p-6 flex items-center justify-center text-xs text-neutral-500 dark:text-neutral-400">
-          No assets found for this building.
+          No machines found for this building.
         </div>
       ) : (
         <div className="divide-y divide-neutral-100 dark:divide-neutral-800">

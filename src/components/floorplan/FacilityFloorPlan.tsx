@@ -423,7 +423,7 @@ export function FacilityFloorPlan({
             severity: data.work_order.severity,
             work_order_no: data.work_order.work_order_no,
           },
-          toastPrefix: `Ticket ${data.work_order.work_order_no}`,
+          toastPrefix: `Task ${data.work_order.work_order_no}`,
         });
       }
       return true;
@@ -436,13 +436,13 @@ export function FacilityFloorPlan({
   const handleStandaloneAskAi = (report: AssetDiagnosticReport) => {
     setLocalInspectAssetId(null);
     const bLabel =
-      BUILDING_PROFILES[report.asset.facility_id as BuildingId]?.label || report.asset.facility_id;
+      BUILDING_PROFILES[report.asset.facility_id as BuildingId]?.shortName || report.asset.facility_id;
     const prompt = [
-      `Analyze ${report.asset.name} (${report.asset.asset_id}) in ${bLabel} (${report.asset.location}):`,
+      `Please explain in simple words what is wrong with ${report.asset.name} in ${bLabel} (${report.asset.location}):`,
       `- Health Score: ${report.health.health_score}/100 (${report.health.health_tier})`,
-      `- Vibration: ${report.asset.vibration_mm_s.toFixed(2)} mm/s RMS | Temp: ${report.asset.temp_c.toFixed(1)}°C`,
-      `- Predicted RUL: ${report.health.rul_hours} hrs | Diagnostics: ${report.health.diagnostics.join('; ')}`,
-      `Recommend immediate engineering action and energy impact.`,
+      `- Shaking: ${report.asset.vibration_mm_s.toFixed(2)} mm/s | Temp: ${report.asset.temp_c.toFixed(1)}°C`,
+      `- Est. time left before trouble: ${report.health.rul_hours} hrs | Findings: ${report.health.diagnostics.join('; ')}`,
+      `Tell us what we should check or fix first and how it affects power use.`,
     ].join('\n');
     void askFacilityAnalyst(prompt, true);
   };
@@ -456,8 +456,8 @@ export function FacilityFloorPlan({
       status: isSpike
         ? 'High Alert (+18% above expected)'
         : zState.energyTier === 'peak'
-        ? 'Peak Demand Watch'
-        : 'Normal Operation',
+        ? 'High Power Watch'
+        : 'Normal',
       terminal: d.terminal,
       temp: `${isSpike ? '24.4' : d.tempC.toFixed(1)}°C (Target: ${hvacSetpoint.toFixed(1)}°C)`,
       humidity: `${d.humidityPct}%`,
@@ -468,7 +468,7 @@ export function FacilityFloorPlan({
 
   const scopeTitle =
     localScope === 'ALL'
-      ? 'Campus Portfolio (Buildings A, B & C)'
+      ? 'All Buildings (Buildings A, B & C)'
       : BUILDING_PROFILES[localScope].label;
 
   const activeBlueprint = localScope !== 'ALL' ? FLOOR_PLAN_BLUEPRINTS[localScope] : null;
@@ -482,14 +482,14 @@ export function FacilityFloorPlan({
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-[#2B4C7E] dark:text-[#7BA6E0] shrink-0" />
             <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-              Interactive Facility Floor Plan &amp; Zone Overlays
+              Interactive Building Map &amp; Rooms
             </h2>
           </div>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 tabular-nums">
             {scopeTitle} · {currentScrubLabel} ·{' '}
             {overlayMode === 'energy'
-              ? 'Live Spatial kW & Thermal Load Heatmap'
-              : 'Live Equipment Health & ISO 10816 Maintenance Status'}
+              ? 'Live room power map'
+              : 'Live machine health by room'}
           </p>
         </div>
 
@@ -510,7 +510,7 @@ export function FacilityFloorPlan({
               }`}
             >
               <Flame className="w-3.5 h-3.5" />
-              <span>Energy Usage Heatmap</span>
+              <span>Power Map</span>
             </button>
             <button
               type="button"
@@ -522,7 +522,7 @@ export function FacilityFloorPlan({
               }`}
             >
               <Wrench className="w-3.5 h-3.5" />
-              <span>Maintenance Status</span>
+              <span>Machine Health</span>
             </button>
           </div>
 
@@ -543,7 +543,7 @@ export function FacilityFloorPlan({
                   : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
               }`}
             >
-              Campus
+              All Buildings
             </button>
             {BUILDING_LIST.map((b) => (
               <button
@@ -581,13 +581,13 @@ export function FacilityFloorPlan({
                     : 'border-neutral-200 dark:border-neutral-800 bg-transparent text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-900'
                 }`}
               >
-                {band === 'ALL' ? 'All Levels (Master Blueprint)' : band}
+                {band === 'ALL' ? 'All Floors' : band}
               </button>
             ))}
           </div>
 
           <span className="font-mono text-[11px] text-neutral-400 tabular-nums">
-            Click any zone or equipment pin to inspect
+            Click any room or machine dot to check details
           </span>
         </div>
       )}
@@ -650,8 +650,8 @@ export function FacilityFloorPlan({
                 className="font-mono uppercase"
               >
                 {localScope === 'ALL'
-                  ? 'SITE MASTER PLAN · CAMPUS CHILLED WATER & ELECTRICAL FEED'
-                  : `${activeBlueprint?.title.toUpperCase()} · ARCHITECTURAL SCHEMATIC`}
+                  ? 'SITE MAP · ALL BUILDINGS POWER & COOLING OVERVIEW'
+                  : `${activeBlueprint?.title.toUpperCase()} · FLOOR MAP`}
               </text>
 
               {/* North Indicator & Scale Bar */}
@@ -723,7 +723,7 @@ export function FacilityFloorPlan({
                     fill={isDark ? '#7DD3FC' : '#0369A1'}
                     className="font-mono"
                   >
-                    CAMPUS DISTRICT CHILLED-WATER LOOP &amp; 11kV RING FEEDER
+                    SHARED COOLING PIPES &amp; MAIN POWER LOOP
                   </text>
 
                   {CAMPUS_BUILDING_FOOTPRINTS.map((fp) => {
@@ -785,7 +785,7 @@ export function FacilityFloorPlan({
                           >
                             {overlayMode === 'energy'
                               ? `${totalKw} kW live · Click header to zoom`
-                              : `${criticalCount} Crit · ${warningCount} Warn · Click to zoom`}
+                              : `${criticalCount} Urgent · ${warningCount} Watch · Click to zoom`}
                           </text>
                         </g>
 
@@ -896,9 +896,9 @@ export function FacilityFloorPlan({
                                     fill={isDark ? '#94A3B8' : '#475569'}
                                     className="font-mono"
                                   >
-                                    {zState.zoneAssets.length} assets
+                                    {zState.zoneAssets.length} machines
                                     {zState.activeWoCount > 0
-                                      ? ` · ${zState.activeWoCount} WO`
+                                      ? ` · ${zState.activeWoCount} Tasks`
                                       : ''}
                                   </text>
                                 </g>
@@ -1091,7 +1091,7 @@ export function FacilityFloorPlan({
                                 className="font-mono"
                               >
                                 {zState.wattsPerSqFt} W/sq ft
-                                {zState.isEnergySpike ? ' · +18% SPIKE' : ''}
+                                {zState.isEnergySpike ? ' · +18% HIGH' : ''}
                               </text>
                             </g>
                           ) : (
@@ -1211,23 +1211,23 @@ export function FacilityFloorPlan({
               <div className="flex flex-wrap items-center gap-4">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500/70" />
-                  Low (&lt;9.5 W/sq ft)
+                  Low Use
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-xs bg-sky-400/80" />
-                  Moderate
+                  Medium
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-xs bg-blue-600/80" />
-                  Workday Normal
+                  Normal Workday
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-xs bg-amber-500/80" />
-                  Peak Demand
+                  High Use
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-xs bg-rose-600/85" />
-                  High Alert / Spike
+                  High Alert
                 </span>
               </div>
             ) : (
@@ -1242,17 +1242,17 @@ export function FacilityFloorPlan({
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-amber-600" />
-                  Warning (50–71)
+                  Watch (50–71)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-roseRed" />
-                  Critical (&lt;50)
+                  Urgent (&lt;50)
                 </span>
               </div>
             )}
             <span className="font-mono text-[10px] inline-flex items-center gap-1">
               <Compass className="w-3 h-3" />
-              {localScope === 'ALL' ? 'Click building header to zoom in' : 'Double-click pin for diagnostics'}
+              {localScope === 'ALL' ? 'Click building header to zoom in' : 'Double-click dot to check machine'}
             </span>
           </div>
         </div>
@@ -1284,7 +1284,7 @@ export function FacilityFloorPlan({
                     <div className="grid grid-cols-2 gap-2.5">
                       <div className="rounded-lg border border-slate-200/80 dark:border-nocBorder bg-white dark:bg-nocCard p-2.5">
                         <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block">
-                          Zone Demand
+                          Room Power
                         </span>
                         <span className="font-mono font-bold text-lg text-slateDark dark:text-white tabular-nums">
                           {inspectedZoneState.kw} kW
@@ -1292,7 +1292,7 @@ export function FacilityFloorPlan({
                       </div>
                       <div className="rounded-lg border border-slate-200/80 dark:border-nocBorder bg-white dark:bg-nocCard p-2.5">
                         <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block">
-                          Power Density
+                          Power per Sq Ft
                         </span>
                         <span className="font-mono font-bold text-lg text-slateDark dark:text-white tabular-nums">
                           {inspectedZoneState.wattsPerSqFt}
@@ -1303,13 +1303,13 @@ export function FacilityFloorPlan({
 
                     <div className="rounded-lg border border-slate-200/80 dark:border-nocBorder bg-white dark:bg-nocCard p-3 space-y-1.5 text-xs">
                       <div className="flex items-center justify-between">
-                        <span className="text-slate-500 dark:text-slate-400">Est. Hourly Run Cost</span>
+                        <span className="text-slate-500 dark:text-slate-400">Hourly Cost</span>
                         <span className="font-mono font-bold text-slateDark dark:text-white tabular-nums">
                           ₹{Math.round(inspectedZoneState.kw * 8.5).toLocaleString('en-IN')}/hr
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-slate-500 dark:text-slate-400">Primary Terminal</span>
+                        <span className="text-slate-500 dark:text-slate-400">Main Air Unit</span>
                         <span className="font-mono text-[11px] text-slate-700 dark:text-slate-200">
                           {inspectedZoneState.zone.drillDownDefaults.terminal}
                         </span>
@@ -1329,7 +1329,7 @@ export function FacilityFloorPlan({
                         <div className="flex items-start gap-2">
                           <AlertTriangle className="w-4 h-4 text-roseRed shrink-0 mt-0.5" />
                           <p className="text-[11px] text-rose-900 dark:text-rose-200 leading-relaxed">
-                            <strong>Zone B Spike (+18%):</strong> VAV-B-04 cooling valve stuck open at 88%. Lower cooling by 12% to normalize load.
+                            <strong>Zone B High Power (+18%):</strong> The cooling valve (VAV-B-04) is stuck 88% open. Lower cooling by 12% to bring power back to normal.
                           </p>
                         </div>
                         <button
@@ -1346,14 +1346,14 @@ export function FacilityFloorPlan({
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="font-semibold text-slate-600 dark:text-slate-300">
-                        Monitored Zone Equipment ({inspectedZoneState.zoneAssets.length})
+                        Machines in This Room ({inspectedZoneState.zoneAssets.length})
                       </span>
                       <span
                         className={`font-semibold ${
                           getMaintenancePalette(inspectedZoneState.worstTier, isDark).textClass
                         }`}
                       >
-                        Worst: {inspectedZoneState.worstTier} ({inspectedZoneState.minHealthScore}/100)
+                        Lowest: {inspectedZoneState.worstTier === 'Critical' ? 'Urgent' : inspectedZoneState.worstTier === 'Warning' ? 'Watch' : inspectedZoneState.worstTier} ({inspectedZoneState.minHealthScore}/100)
                       </span>
                     </div>
 
@@ -1435,7 +1435,7 @@ export function FacilityFloorPlan({
                     className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#2B4C7E] hover:bg-[#223D66] text-white text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Zap className="w-3.5 h-3.5" />
-                    <span>Inspect Zone Cooling</span>
+                    <span>Check Room Cooling</span>
                   </button>
                 ) : (
                   <button
@@ -1451,7 +1451,7 @@ export function FacilityFloorPlan({
                     className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#2B4C7E] hover:bg-[#223D66] text-white text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                   >
                     <Wrench className="w-3.5 h-3.5" />
-                    <span>Inspect Asset Diagnostics</span>
+                    <span>Check Machine Health</span>
                   </button>
                 )}
 
@@ -1460,8 +1460,8 @@ export function FacilityFloorPlan({
                   onClick={() => {
                     const summary =
                       overlayMode === 'energy'
-                        ? `Explain the energy load in ${inspectedZoneState.zone.name} (${BUILDING_PROFILES[inspectedZoneState.zone.facilityId].shortName}): currently ${inspectedZoneState.kw} kW (${inspectedZoneState.wattsPerSqFt} W/sq ft) at ${currentScrubLabel}.`
-                        : `Summarize maintenance health for ${inspectedZoneState.zone.name} (${BUILDING_PROFILES[inspectedZoneState.zone.facilityId].shortName}): worst tier ${inspectedZoneState.worstTier} (${inspectedZoneState.minHealthScore}/100) across ${inspectedZoneState.zoneAssets.map((a) => a.asset_id).join(', ')}.`;
+                        ? `Explain in simple English why ${inspectedZoneState.zone.name} in ${BUILDING_PROFILES[inspectedZoneState.zone.facilityId].shortName} is using ${inspectedZoneState.kw} kW (${inspectedZoneState.wattsPerSqFt} W/sq ft) at ${currentScrubLabel}, and how to lower it.`
+                        : `Explain in simple English the machine health in ${inspectedZoneState.zone.name} (${BUILDING_PROFILES[inspectedZoneState.zone.facilityId].shortName}): lowest health score is ${inspectedZoneState.minHealthScore}/100 across ${inspectedZoneState.zoneAssets.map((a) => a.name).join(', ')}.`;
                     void askFacilityAnalyst(summary, true);
                   }}
                   className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-800 dark:text-neutral-200 transition-colors cursor-pointer whitespace-nowrap"

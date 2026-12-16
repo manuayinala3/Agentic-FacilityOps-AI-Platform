@@ -129,7 +129,7 @@ export function EmailConfirmationModal() {
                 Confirm &amp; Preview Email
               </h2>
               <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-                {pendingEmailDraft.facilityId} · {pendingEmailDraft.departmentType} · Review recipients and message before sending
+                {formatBuildingName(pendingEmailDraft.facilityId)} · Check who will receive this email and edit the message below
               </p>
             </div>
           </div>
@@ -185,12 +185,12 @@ export function EmailConfirmationModal() {
             </div>
           )}
 
-          {/* Recipients Checklist from Manager Mails */}
+          {/* Recipients Checklist from Team Contacts */}
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5">
                 <Users className="w-3.5 h-3.5 text-[#2B4C7E] dark:text-[#7BA6E0]" />
-                <span>To Manager Mails ({selectedHeadIds.length} selected)</span>
+                <span>To Team Contacts ({selectedHeadIds.length} selected)</span>
               </label>
 
               <button
@@ -201,13 +201,13 @@ export function EmailConfirmationModal() {
                 }}
                 className="text-[11px] font-semibold text-[#2B4C7E] dark:text-[#7BA6E0] hover:underline cursor-pointer"
               >
-                + Add / Edit Manager Mails
+                + Add / Edit Team Contacts
               </button>
             </div>
 
             {orderedHeads.length === 0 ? (
               <div className="rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 p-4 text-center text-xs text-neutral-500 dark:text-neutral-400">
-                No emails saved in Manager Mails yet. Click &ldquo;Add / Edit Manager Mails&rdquo; to add a recipient.
+                No emails saved in Team Contacts yet. Click &ldquo;Add / Edit Team Contacts&rdquo; to add a recipient.
               </div>
             ) : (
               <div className="max-h-40 overflow-y-auto rounded-lg border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800">
@@ -245,8 +245,8 @@ export function EmailConfirmationModal() {
                         </div>
                       </div>
                       <span className="text-[10px] font-mono text-neutral-500 dark:text-neutral-400 whitespace-nowrap shrink-0">
-                        {formatBuildingName(head.facility_id)} · {head.department_type}
-                        {isExactMatch ? ' · Match' : ''}
+                        {formatBuildingName(head.facility_id)}
+                        {isExactMatch ? ' · Recommended' : ''}
                       </span>
                     </label>
                   );
@@ -320,10 +320,10 @@ export function EmailConfirmationModal() {
 
               {pendingEmailDraft.maintenanceDetails && (
                 <div className="pt-2 border-t border-neutral-200 dark:border-neutral-800 text-[11px] text-neutral-600 dark:text-neutral-300 flex flex-wrap gap-x-4 gap-y-1 font-mono tabular-nums">
-                  <span>Asset: {pendingEmailDraft.maintenanceDetails.asset_id}</span>
-                  <span>Ticket: {pendingEmailDraft.maintenanceDetails.work_order_no || 'Pending'}</span>
-                  <span>Due: {pendingEmailDraft.maintenanceDetails.maintenance_date}</span>
-                  <span>Severity: {pendingEmailDraft.maintenanceDetails.severity}</span>
+                  <span>Machine: {pendingEmailDraft.maintenanceDetails.asset_id}</span>
+                  <span>Task: {pendingEmailDraft.maintenanceDetails.work_order_no || 'Pending'}</span>
+                  <span>Due Date: {pendingEmailDraft.maintenanceDetails.maintenance_date}</span>
+                  <span>Priority: {pendingEmailDraft.maintenanceDetails.severity}</span>
                 </div>
               )}
             </div>

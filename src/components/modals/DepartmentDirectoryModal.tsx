@@ -164,7 +164,7 @@ export function DepartmentDirectoryModal() {
       showToast(
         editingHead
           ? `Updated contact ${formName} (${formEmail})`
-          : `Added ${formName} to ${formDept} routing directory`
+          : `Added ${formName} to your manager email list`
       );
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Save failed', true);
@@ -183,9 +183,9 @@ export function DepartmentDirectoryModal() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ [field]: !head[field] }),
       });
-      if (!res.ok) throw new Error('Failed to update toggle');
+      if (!res.ok) throw new Error('Failed to update setting');
       await refreshOperationsData();
-      showToast(`Updated routing preference for ${head.head_name}`);
+      showToast(`Updated email settings for ${head.head_name}`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Update failed', true);
     }
@@ -240,12 +240,12 @@ export function DepartmentDirectoryModal() {
         facilityId: head.facility_id,
         departmentType: head.department_type,
         payloadType: 'ALERT',
-        subject: `Test Email Check — ${head.department_type} Team`,
-        summaryText: `This test confirms that real Gmail alerts, repair tickets, and reports from ${smtpStatus?.senderEmail || 'manuayinala312612@gmail.com'} are working for ${head.head_name} (${head.email_address}).`,
+        subject: `Test Email Check — ${DEPT_LABEL_MAP[head.department_type] || head.department_type} Team`,
+        summaryText: `This test checks that real Gmail alerts, repair tasks, and reports from ${smtpStatus?.senderEmail || 'manuayinala312612@gmail.com'} reach ${head.head_name} (${head.email_address}).`,
         severity: 'INFO',
         kpis: [
           { label: 'Building', value: formatBuildingName(head.facility_id, 'full') },
-          { label: 'Team', value: head.department_type },
+          { label: 'Team', value: DEPT_LABEL_MAP[head.department_type] || head.department_type },
           { label: 'Alert Emails', value: head.notify_on_critical_alerts ? 'On' : 'Off' },
           { label: 'Report Emails', value: head.auto_send_scheduled_reports ? 'On' : 'Off' },
         ],
@@ -307,12 +307,12 @@ export function DepartmentDirectoryModal() {
               </h2>
               <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
                 {isExecutiveMode
-                  ? 'Choose who receives OPEX budget alerts, ROI briefings, and Unified Facility Intelligence reports'
+                  ? 'Choose who gets monthly budget alerts, savings updates, and Full Building Reports'
                   : isSecurityMode
-                  ? 'Choose who receives access control alerts and Occupancy & Security reports'
+                  ? 'Choose who gets door security alerts and Occupancy & Security reports'
                   : isMaintenanceMode
-                  ? 'Choose who receives predictive repair tickets, maintenance alerts, and health reports'
-                  : 'Choose who gets energy alert emails and Energy & Power Reports'}
+                  ? 'Choose who gets repair tasks, machine health alerts, and Maintenance Reports'
+                  : 'Choose who gets high-power alerts and Energy Reports'}
               </p>
             </div>
           </div>
@@ -407,7 +407,7 @@ export function DepartmentDirectoryModal() {
               </div>
               <p className="text-[11px] text-neutral-600 dark:text-neutral-300">
                 {smtpStatus?.configured
-                  ? `Live SMTP configured (${smtpStatus.host}:${smtpStatus.port}). All selected Manager Mails contacts receive real emails.`
+                  ? 'Gmail is ready to send. Everyone selected below will receive real emails.'
                   : 'Add GMAIL_APP_PASSWORD (or SMTP_PASS) for manuayinala312612@gmail.com in AI Studio Secrets to send real emails.'}
               </p>
               {smtpVerifyMessage && (

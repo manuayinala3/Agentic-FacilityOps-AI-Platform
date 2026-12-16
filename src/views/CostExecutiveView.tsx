@@ -12,6 +12,7 @@ import {
 } from '../components/executive';
 import {
   BUILDING_PROFILES,
+  type BuildingId,
   useEnergyDashboard,
 } from '../context/EnergyDashboardContext';
 import type {
@@ -68,7 +69,7 @@ export function CostExecutiveView() {
         ]);
 
         if (!ovRes.ok || !anRes.ok || !roiRes.ok) {
-          throw new Error('Failed to load Cost & Executive Intelligence workspace.');
+          throw new Error('Could not load the Cost & Executive page.');
         }
 
         const [ovJson, anJson, roiJson] = (await Promise.all([
@@ -88,7 +89,7 @@ export function CostExecutiveView() {
         setError(
           err instanceof Error
             ? err.message
-            : 'Unable to fetch Milestone 4 executive telemetry.'
+            : 'Could not load the Cost & Executive page right now.'
         );
       } finally {
         if (!silent) setLoading(false);
@@ -122,7 +123,7 @@ export function CostExecutiveView() {
           body: JSON.stringify({ executed_by: 'FacilityOps Executive' }),
         }
       );
-      if (!res.ok) throw new Error('Failed to execute cost recommendation.');
+      if (!res.ok) throw new Error('Could not apply this savings action.');
       const data = (await res.json()) as {
         status: string;
         recommendation: M4CostRecommendation;
@@ -130,14 +131,14 @@ export function CostExecutiveView() {
       await loadWorkspaceData(true);
       showToast(
         data.status === 'already_executed'
-          ? `${data.recommendation.rec_id} was already executed.`
-          : `Executed ${data.recommendation.rec_id}: realized $${Math.round(
+          ? `${data.recommendation.rec_id} was already applied.`
+          : `Applied ${data.recommendation.rec_id}: saving ₹${Math.round(
               data.recommendation.monthly_savings_usd
-            ).toLocaleString('en-US')}/mo OPEX savings.`
+            ).toLocaleString('en-IN')}/mo.`
       );
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : 'Execution failed',
+        err instanceof Error ? err.message : 'Could not apply savings',
         true
       );
     } finally {
@@ -159,12 +160,20 @@ export function CostExecutiveView() {
           body: JSON.stringify({ action }),
         }
       );
-      if (!res.ok) throw new Error('Failed to update vendor contract.');
+      if (!res.ok) throw new Error('Could not update vendor contract.');
       await loadWorkspaceData(true);
-      showToast(`Applied "${action}" strategy to vendor ${vendorId}.`);
+      const friendlyAction =
+        action === 'Consolidate'
+          ? 'Combine Contracts'
+          : action === 'Renegotiate'
+          ? 'Lower Rate'
+          : action === 'Monitor'
+          ? 'Keep Watching'
+          : 'Looking Good';
+      showToast(`Updated contract plan to "${friendlyAction}".`);
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : 'Vendor optimization failed',
+        err instanceof Error ? err.message : 'Could not update contract',
         true
       );
     } finally {
@@ -187,16 +196,16 @@ export function CostExecutiveView() {
           focus,
         }),
       });
-      if (!res.ok) throw new Error('Cross-agent orchestration failed.');
+      if (!res.ok) throw new Error('Smart coordination check failed.');
       const data = (await res.json()) as M4OrchestrateResponse;
       setLastOrchestrationResult(data);
       await loadWorkspaceData(true);
       showToast(
-        `Completed ${data.orchestration_event.playbook_name} across ${data.orchestration_event.collaborating_agents}.`
+        `Finished "${data.orchestration_event.playbook_name}" across your building systems.`
       );
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : 'Orchestration failed',
+        err instanceof Error ? err.message : 'Smart coordination failed',
         true
       );
     } finally {
@@ -205,44 +214,52 @@ export function CostExecutiveView() {
   };
 
   const handleAskAiRecommendation = (rec: M4CostRecommendation) => {
+    const bName =
+      rec.facility_id === 'ALL'
+        ? 'All Buildings'
+        : BUILDING_PROFILES[rec.facility_id as BuildingId]?.shortName || rec.facility_id;
     const prompt = [
-      `Evaluate cost recommendation ${rec.rec_id} (${rec.title}) for ${rec.facility_id}:`,
-      `- Source Agent: ${rec.source_agent} | Target: ${rec.target_asset_or_zone}`,
-      `- Savings: $${rec.monthly_savings_usd}/mo ($${rec.annual_savings_usd}/yr) | Effort: ${rec.effort} | Payback: ${rec.payback_months} months`,
-      `- Status: ${rec.status}`,
+      `Explain in simple everyday English how this savings idea works for ${bName}: ${rec.title} (${rec.rec_id})`,
+      `- Area or Equipment: ${rec.target_asset_or_zone}`,
+      `- Money Saved: ₹${rec.monthly_savings_usd.toLocaleString('en-IN')}/month (₹${rec.annual_savings_usd.toLocaleString('en-IN')}/year) | Work Level: ${rec.effort} | Pays back in ${rec.payback_months} months`,
+      `- Status: ${rec.status === 'Executed' ? 'Already Done' : 'Ready to Apply'}`,
       `- Details: ${rec.description}`,
-      `Provide implementation rollout steps, cross-agent risks (energy/maintenance/security), and expected ROI impact.`,
+      `Give clear step-by-step actions, anything to watch out for (comfort, machines, or safety), and how much it helps our monthly budget.`,
     ].join('\n');
     void askFacilityAnalyst(prompt, true);
   };
 
   const handleEmailRecommendation = (rec: M4CostRecommendation) => {
+    const bName =
+      rec.facility_id === 'ALL'
+        ? 'All Buildings'
+        : BUILDING_PROFILES[rec.facility_id as BuildingId]?.shortName || rec.facility_id;
     void escalateViaEmail({
       facilityId: rec.facility_id === 'ALL' ? 'FAC-001' : rec.facility_id,
       departmentType: 'EXECUTIVE_COST',
       payloadType: 'ALERT',
       severity: rec.effort === 'High' ? 'HIGH' : 'MEDIUM',
-      subject: `Cost Optimization Action [${rec.rec_id}]: ${rec.title} ($${Math.round(
+      subject: `Money-Saving Action (${bName}): ${rec.title} — Save ₹${Math.round(
         rec.monthly_savings_usd
-      ).toLocaleString('en-US')}/mo)`,
-      summaryText: `${rec.description} Target: ${rec.target_asset_or_zone}. Source Agent: ${rec.source_agent}. Status: ${rec.status}.`,
+      ).toLocaleString('en-IN')}/mo`,
+      summaryText: `${rec.description} Area: ${rec.target_asset_or_zone}. Building: ${bName}. Status: ${rec.status === 'Executed' ? 'Done' : 'Ready to Apply'}.`,
       kpis: [
         {
           label: 'Monthly Savings',
-          value: `$${Math.round(rec.monthly_savings_usd).toLocaleString('en-US')}`,
+          value: `₹${Math.round(rec.monthly_savings_usd).toLocaleString('en-IN')}`,
         },
         {
-          label: 'Annualized ROI',
-          value: `$${Math.round(rec.annual_savings_usd).toLocaleString('en-US')}`,
+          label: 'Yearly Savings',
+          value: `₹${Math.round(rec.annual_savings_usd).toLocaleString('en-IN')}`,
         },
-        { label: 'Effort', value: rec.effort },
-        { label: 'Payback', value: `${rec.payback_months} mo` },
+        { label: 'Work Level', value: rec.effort },
+        { label: 'Pays Back In', value: `${rec.payback_months} mo` },
       ],
       recommendations: [
-        `Approve and execute ${rec.rec_id} on ${rec.target_asset_or_zone} (${rec.facility_id}).`,
-        'Verify post-execution OPEX ledger savings at month-end review.',
+        `Approve and apply ${rec.title} in ${bName} (${rec.target_asset_or_zone}).`,
+        'Check next month’s utility and repair bills to confirm the savings.',
       ],
-      toastPrefix: `Cost Recommendation ${rec.rec_id}`,
+      toastPrefix: `Savings Action ${rec.rec_id}`,
     });
   };
 
@@ -266,7 +283,7 @@ export function CostExecutiveView() {
     return (
       <div className="rounded-xl border border-rose-200 dark:border-rose-900 bg-white dark:bg-[#141923] p-8 text-center space-y-3">
         <p className="text-sm font-medium text-rose-700 dark:text-rose-300">
-          {error || 'Unable to load Cost & Executive Intelligence workspace.'}
+          {error || 'Could not load the Cost & Executive page right now.'}
         </p>
         <button
           type="button"

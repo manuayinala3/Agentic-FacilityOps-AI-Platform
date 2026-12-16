@@ -1,4 +1,5 @@
 import type {
+  AiAnswerMode,
   AiOptimizationSuggestion,
   LangGraphTraceStep,
   TelemetrySnapshotPayload,
@@ -8,10 +9,13 @@ import type {
   ReportType,
 } from '../types/operations';
 
+export type { AiAnswerMode };
+
 export type BackendGraphMode = 'M1' | 'M2' | 'M3' | 'M4';
 
 export type BackendTelemetrySnapshot = Omit<TelemetrySnapshotPayload, 'mode'> & {
   mode?: BackendGraphMode;
+  answerMode?: AiAnswerMode;
 };
 
 export type BackendReportType = ReportType;

@@ -46,7 +46,7 @@ export function AssetHealthDistribution({
     },
     {
       tier: 'Warning',
-      label: 'Warning',
+      label: 'Watch',
       range: '50–74',
       count: distribution.warning_count,
       pct: distribution.warning_pct,
@@ -56,7 +56,7 @@ export function AssetHealthDistribution({
     },
     {
       tier: 'Critical',
-      label: 'Critical',
+      label: 'Urgent',
       range: '< 50',
       count: distribution.critical_count,
       pct: distribution.critical_pct,
@@ -72,10 +72,10 @@ export function AssetHealthDistribution({
         <div className="flex items-center justify-between gap-2 mb-3">
           <div>
             <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-              Fleet Health Tier Distribution
+              Machine Health Breakdown
             </h2>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-              Click any tier below to filter the asset fleet ({totalAssets} units)
+              Click a health level to filter machines ({totalAssets} total)
             </p>
           </div>
           {selectedTier !== 'ALL' && (

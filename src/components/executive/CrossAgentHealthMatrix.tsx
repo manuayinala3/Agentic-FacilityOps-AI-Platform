@@ -17,7 +17,18 @@ interface CrossAgentHealthMatrixProps {
 }
 
 function formatUsd(n: number): string {
-  return `$${Math.round(n).toLocaleString('en-US')}`;
+  return `₹${Math.round(n).toLocaleString('en-IN')}`;
+}
+
+const AGENT_SHORT_NAMES: Record<string, string> = {
+  M1: 'Energy Intelligence & Monitoring',
+  M2: 'Predictive Maintenance System',
+  M3: 'Occupancy & Security Intelligence',
+  M4: 'Cost Optimization & Enterprise Deployment',
+};
+
+function formatAgentName(code: string): string {
+  return AGENT_SHORT_NAMES[code] || code;
 }
 
 export function CrossAgentHealthMatrix({
@@ -49,20 +60,20 @@ export function CrossAgentHealthMatrix({
             <div className="flex items-center gap-2">
               <Activity className="w-4 h-4 text-[#2B4C7E] dark:text-[#7BA6E0]" />
               <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-                Cross-Agent Health Matrix (M1–M4)
+                All 4 Building Systems Health
               </h2>
             </div>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-              Side-by-side agent health scores tying Energy, Maintenance, Occupancy &amp; Cost agents together
+              Side-by-side health scores for Power, Repairs, Rooms &amp; Security, and Budget
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums">
             <span className="px-2.5 py-1 rounded-md border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 text-neutral-700 dark:text-neutral-200">
-              Composite Health: <strong className="text-neutral-900 dark:text-white">{compositeHealth}/100</strong>
+              Combined Health: <strong className="text-neutral-900 dark:text-white">{compositeHealth}/100</strong>
             </span>
             <span className="px-2.5 py-1 rounded-md border border-emerald-200 dark:border-emerald-900 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 font-semibold">
-              {formatUsd(totalAgentSavings)}/mo combined
+              {formatUsd(totalAgentSavings)}/mo saved
             </span>
           </div>
         </div>
@@ -89,6 +100,13 @@ export function CrossAgentHealthMatrix({
                 ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-300'
                 : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300';
 
+            const statusDisplay =
+              agent.status === 'Optimal'
+                ? 'Healthy'
+                : agent.status === 'Action Required'
+                ? 'Needs Action'
+                : 'Watch';
+
             return (
               <div
                 key={agent.agent_code}
@@ -96,13 +114,13 @@ export function CrossAgentHealthMatrix({
               >
                 {/* Header Row: Code + Status */}
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-semibold text-[#2B4C7E] dark:text-[#7BA6E0]">
-                    {agent.agent_code} · AGENT {idx + 1}
+                  <span className="font-mono text-xs font-semibold text-[#2B4C7E] dark:text-[#7BA6E0] truncate">
+                    {formatAgentName(agent.agent_code)}
                   </span>
                   <span
                     className={`font-mono text-[10px] font-semibold px-2 py-0.5 rounded-md border ${statusBadge}`}
                   >
-                    {agent.status}
+                    {statusDisplay}
                   </span>
                 </div>
 
@@ -148,7 +166,7 @@ export function CrossAgentHealthMatrix({
                       {formatUsd(agent.monthly_savings_usd)}/mo
                     </div>
                     <div className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400 tabular-nums">
-                      {agent.active_signals} active signal{agent.active_signals === 1 ? '' : 's'}
+                      {agent.active_signals} active item{agent.active_signals === 1 ? '' : 's'}
                     </div>
                   </div>
                 </div>
@@ -167,12 +185,12 @@ export function CrossAgentHealthMatrix({
           <div className="mt-3.5 pt-3 border-t border-neutral-100 dark:border-neutral-800 flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <div className="flex flex-wrap items-center gap-2 font-mono text-neutral-600 dark:text-neutral-300 tabular-nums">
               <span className="text-neutral-400 dark:text-neutral-500 uppercase tracking-wider text-[10px] font-sans font-semibold">
-                Unified Agent Chain:
+                Connected Building Systems:
               </span>
               {crossAgentMatrix.map((a, idx) => (
                 <span key={a.agent_code} className="inline-flex items-center gap-1.5">
                   <span className="px-2 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 font-semibold">
-                    {a.agent_code}: {a.health_score}
+                    {formatAgentName(a.agent_code)}: {a.health_score}
                   </span>
                   {idx < crossAgentMatrix.length - 1 && (
                     <ArrowRight className="w-3 h-3 text-neutral-400" />
@@ -181,24 +199,24 @@ export function CrossAgentHealthMatrix({
               ))}
             </div>
             <span className="font-mono text-neutral-500 dark:text-neutral-400 tabular-nums">
-              LangGraph Sync Active · Portfolio Avg {compositeHealth}/100
+              All 4 Systems Connected · Overall Avg {compositeHealth}/100
             </span>
           </div>
         )}
       </div>
 
-      {/* Detected Cross-Agent Correlations & Playbooks */}
+      {/* Detected Linked Issues & Quick Fixes */}
       <div className="bg-white dark:bg-[#141923] rounded-xl border border-neutral-200 dark:border-neutral-800 p-5 flex flex-col">
         <div className="flex items-center justify-between gap-2 mb-3.5">
           <div>
             <div className="flex items-center gap-2">
               <GitMerge className="w-4 h-4 text-[#2B4C7E] dark:text-[#7BA6E0]" />
               <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-                Cross-Agent Correlations &amp; Playbooks
+                Linked Building Issues &amp; Quick Fixes
               </h2>
             </div>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-              Multi-domain telemetry links detected across energy, asset health, and occupancy
+              How energy, machine health, and room usage affect each other
             </p>
           </div>
         </div>
@@ -206,7 +224,7 @@ export function CrossAgentHealthMatrix({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1">
           {correlations.length === 0 ? (
             <div className="md:col-span-2 rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 p-6 text-center text-xs text-neutral-500 dark:text-neutral-400">
-              No cross-agent anomalies or correlations active for the selected scope.
+              No linked issues found for this building right now.
             </div>
           ) : (
             correlations.map((corr) => {
@@ -225,7 +243,7 @@ export function CrossAgentHealthMatrix({
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
                       <span className="font-semibold text-[#2B4C7E] dark:text-[#7BA6E0]">
-                        {corr.source_agents.join(' + ')} ·{' '}
+                        {corr.source_agents.map(formatAgentName).join(' + ')} ·{' '}
                         {formatBuildingName(corr.facility_id)}
                       </span>
                       <div className="flex items-center gap-2 tabular-nums">
@@ -235,7 +253,7 @@ export function CrossAgentHealthMatrix({
                         </span>
                         <span className="text-neutral-400">·</span>
                         <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                          {formatUsd(corr.estimated_monthly_impact_usd)}/mo impact
+                          {formatUsd(corr.estimated_monthly_impact_usd)}/mo savings
                         </span>
                       </div>
                     </div>
@@ -250,7 +268,7 @@ export function CrossAgentHealthMatrix({
 
                   <div className="pt-2 border-t border-neutral-200/70 dark:border-neutral-800 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11px] font-normal text-neutral-500 dark:text-neutral-400">
-                      Playbook: {corr.recommended_playbook}
+                      Suggested Fix: {corr.recommended_playbook}
                     </span>
                     <button
                       type="button"
@@ -263,7 +281,7 @@ export function CrossAgentHealthMatrix({
                       }
                       className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2B4C7E] dark:text-[#7BA6E0] hover:underline cursor-pointer disabled:opacity-50 whitespace-nowrap"
                     >
-                      <span>Run Playbook</span>
+                      <span>Run Fix</span>
                       <ArrowRight className="w-3 h-3" />
                     </button>
                   </div>
@@ -274,7 +292,7 @@ export function CrossAgentHealthMatrix({
         </div>
       </div>
 
-      {/* Building Portfolio Cost & Health Benchmark Table */}
+      {/* Building Cost & Health Comparison Table */}
       <div className="bg-white dark:bg-[#141923] rounded-xl border border-neutral-200 dark:border-neutral-800 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
           <div className="flex items-center gap-2.5">
@@ -283,10 +301,10 @@ export function CrossAgentHealthMatrix({
             </span>
             <div>
               <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-                Portfolio Building Cost &amp; Health Benchmark
+                Building Cost &amp; Health Comparison
               </h2>
               <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                Click any building row to filter executive cost metrics to that facility
+                Click any building row to focus cost numbers on that building
               </p>
             </div>
           </div>
@@ -296,13 +314,13 @@ export function CrossAgentHealthMatrix({
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-neutral-200 dark:border-neutral-800 text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                <th className="py-2 pr-4 font-medium">Facility</th>
+                <th className="py-2 pr-4 font-medium">Building</th>
                 <th className="py-2 pr-4 font-medium text-right">Health Score</th>
                 <th className="py-2 pr-4 font-medium text-right">Monthly Budget</th>
-                <th className="py-2 pr-4 font-medium text-right">Projected EOM</th>
+                <th className="py-2 pr-4 font-medium text-right">Expected Spend</th>
                 <th className="py-2 pr-4 font-medium text-right">Monthly Savings</th>
-                <th className="py-2 pr-4 font-medium text-right">Energy / Maint / Occ</th>
-                <th className="py-2 text-right font-medium">Reclaimable Vendor</th>
+                <th className="py-2 pr-4 font-medium text-right">Power / Repairs / Rooms</th>
+                <th className="py-2 text-right font-medium">Unused Vendor Spend</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800/80">

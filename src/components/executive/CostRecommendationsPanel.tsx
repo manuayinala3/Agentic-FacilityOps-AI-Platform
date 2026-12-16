@@ -23,7 +23,7 @@ interface CostRecommendationsPanelProps {
 }
 
 function formatUsd(n: number): string {
-  return `$${Math.round(n).toLocaleString('en-US')}`;
+  return `₹${Math.round(n).toLocaleString('en-IN')}`;
 }
 
 export function CostRecommendationsPanel({
@@ -67,12 +67,12 @@ export function CostRecommendationsPanel({
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[#2B4C7E] dark:text-[#7BA6E0]" />
             <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100">
-              AI Cost-Saving Recommendations (M1–M4)
+              Smart Money-Saving Actions
             </h2>
           </div>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 tabular-nums">
-            {recommendations.filter((r) => r.status === 'Pending').length} pending actions ·{' '}
-            {formatUsd(pendingMonthly)}/mo additional OPEX reduction ready to execute
+            {recommendations.filter((r) => r.status === 'Pending').length} actions ready ·{' '}
+            {formatUsd(pendingMonthly)}/mo in extra savings waiting
           </p>
         </div>
 
@@ -90,22 +90,22 @@ export function CostRecommendationsPanel({
                     : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
                 }`}
               >
-                {status === 'ALL' ? 'All' : status}
+                {status === 'ALL' ? 'All' : status === 'Pending' ? 'Ready' : 'Done'}
               </button>
             ))}
           </div>
 
           <select
-            aria-label="Filter by source agent"
+            aria-label="Filter by building system"
             value={agentFilter}
             onChange={(e) => setAgentFilter(e.target.value as 'ALL' | M4AgentCode)}
             className="h-8 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] px-2.5 text-xs text-neutral-800 dark:text-neutral-200"
           >
-            <option value="ALL">All Agents (M1–M4)</option>
-            <option value="M1">M1 Energy</option>
-            <option value="M2">M2 Maintenance</option>
-            <option value="M3">M3 Occupancy &amp; Security</option>
-            <option value="M4">M4 Cost &amp; Vendor</option>
+            <option value="ALL">All Agents &amp; Systems</option>
+            <option value="M1">Energy Intelligence &amp; Monitoring</option>
+            <option value="M2">Predictive Maintenance System</option>
+            <option value="M3">Occupancy &amp; Security Intelligence</option>
+            <option value="M4">Cost Optimization &amp; Enterprise Deployment</option>
           </select>
 
           <div className="relative">
@@ -114,7 +114,7 @@ export function CostRecommendationsPanel({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search recommendations..."
+              placeholder="Search savings ideas..."
               className="h-8 pl-8 pr-3 w-48 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] text-xs text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#2B4C7E]"
             />
           </div>
@@ -123,7 +123,7 @@ export function CostRecommendationsPanel({
 
       {filtered.length === 0 ? (
         <div className="rounded-lg border border-dashed border-neutral-200 dark:border-neutral-800 p-6 text-center text-xs text-neutral-500 dark:text-neutral-400">
-          No cost recommendations match the selected filter criteria.
+          No savings actions match your filter.
         </div>
       ) : (
         <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
@@ -142,7 +142,14 @@ export function CostRecommendationsPanel({
                     </span>
                     <span className="text-neutral-400">·</span>
                     <span className="text-neutral-700 dark:text-neutral-300">
-                      {rec.source_agent} Agent · {formatBuildingName(rec.facility_id)}
+                      {rec.source_agent === 'M1'
+                        ? 'Energy Intelligence & Monitoring'
+                        : rec.source_agent === 'M2'
+                        ? 'Predictive Maintenance System'
+                        : rec.source_agent === 'M3'
+                        ? 'Occupancy & Security Intelligence'
+                        : 'Cost Optimization & Enterprise Deployment'}{' '}
+                      · {formatBuildingName(rec.facility_id)}
                     </span>
                     <span className="text-neutral-400">·</span>
                     <span className="text-neutral-500 dark:text-neutral-400">
@@ -156,7 +163,7 @@ export function CostRecommendationsPanel({
                           : 'text-amber-700 dark:text-amber-400'
                       }`}
                     >
-                      {rec.status}
+                      {isExecuted ? 'Done' : 'Ready'}
                     </span>
                   </div>
 
@@ -174,8 +181,8 @@ export function CostRecommendationsPanel({
                       {formatUsd(rec.monthly_savings_usd)}/mo
                     </div>
                     <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                      {formatUsd(rec.annual_savings_usd)}/yr · {rec.effort} Effort ·{' '}
-                      {rec.payback_months} mo payback
+                      {formatUsd(rec.annual_savings_usd)}/yr · {rec.effort} Work ·{' '}
+                      Pays back in {rec.payback_months} mo
                     </div>
                   </div>
 
@@ -200,7 +207,7 @@ export function CostRecommendationsPanel({
                   {isExecuted ? (
                     <span className="h-8 inline-flex items-center gap-1 px-3 rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 text-xs font-medium whitespace-nowrap">
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Executed</span>
+                      <span>Done</span>
                     </span>
                   ) : (
                     <button
@@ -214,7 +221,7 @@ export function CostRecommendationsPanel({
                       ) : (
                         <Play className="w-3.5 h-3.5" />
                       )}
-                      <span>{isExecuting ? 'Executing...' : 'Execute Savings'}</span>
+                      <span>{isExecuting ? 'Applying...' : 'Apply Savings'}</span>
                     </button>
                   )}
                 </div>

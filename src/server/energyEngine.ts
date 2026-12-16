@@ -999,7 +999,7 @@ export function getTelemetryCsvRows(
     'Lighting_kWh',
     'Equipment_kWh',
     'Other_kWh',
-    'Cost_USD',
+    'Cost_INR',
     'Carbon_kgCO2',
     'Is_Anomaly',
     'Anomaly_Type',

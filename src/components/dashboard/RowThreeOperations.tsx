@@ -78,24 +78,24 @@ export function RowThreeOperations() {
     if (isBldgA) {
       baseItems.push({
         id: 'ALT-1042',
-        title: 'Zone B Cooling Spike (2:30 PM)',
+        title: 'Zone B High Cooling Power (2:30 PM)',
         severity: 'Critical',
         system: 'HVAC',
-        metricBadge: anomalyResolved ? 'Resolved (382 kW)' : '452 kW (+18%)',
+        metricBadge: anomalyResolved ? 'Fixed (382 kW)' : '452 kW (+18%)',
         description: anomalyResolved
-          ? 'Zone B cooling (VAV-B-04) was lowered by 12% and power use is back to normal.'
-          : 'Zone B cooling (VAV-B-04) jumped 18% above normal at 2:30 PM. Lowering cooling by 12% fixes it right away.',
+          ? 'Zone B cooling (unit VAV-B-04) was lowered by 12% and power use is back to normal.'
+          : 'Zone B cooling (unit VAV-B-04) jumped 18% above normal at 2:30 PM. Lowering cooling by 12% fixes it right away.',
         timestamp: '14:30',
         kind: 'primary_spike',
       });
     } else {
       baseItems.push({
         id: `ALT-${activeBuildingId}-HVAC`,
-        title: `${activeBuildingMeta.shortName} Afternoon Chiller Watch`,
+        title: `${activeBuildingMeta.shortName} Afternoon Cooling Check`,
         severity: 'High',
         system: 'HVAC',
         metricBadge: `Peak ${livePeakKw} kW`,
-        description: `${activeBuildingMeta.label} afternoon cooling load reached ${livePeakKw} kW (${activeBuildingMeta.hvacPct}% HVAC share).`,
+        description: `${activeBuildingMeta.shortName} afternoon cooling reached ${livePeakKw} kW (${activeBuildingMeta.hvacPct}% of total power).`,
         timestamp: '14:30',
         kind: 'primary_spike',
       });
@@ -104,7 +104,7 @@ export function RowThreeOperations() {
     if (rec1Status !== 'dismissed') {
       baseItems.push({
         id: 'REC-041',
-        title: `Afternoon Chiller Power Saving Tip (${activeBuildingMeta.shortName})`,
+        title: `Afternoon Cooling Saving Tip (${activeBuildingMeta.shortName})`,
         severity: 'Medium',
         system: 'HVAC',
         metricBadge: `Save ₹${savingPerDay.toLocaleString('en-IN')}/day`,
@@ -117,34 +117,34 @@ export function RowThreeOperations() {
     baseItems.push(
       {
         id: `ALT-${activeBuildingId}-LTG`,
-        title: `${activeBuildingMeta.shortName} After-Hours Floor Lighting Drift`,
+        title: `${activeBuildingMeta.shortName} Lights Left On After Hours`,
         severity: 'Medium',
         system: 'Lighting',
         metricBadge: `${activeBuildingMeta.lightingPct}% Share`,
         description:
-          'Perimeter office lights stayed at 85% brightness after 7:00 PM. Auto-dimming reduces wasted evening lighting power.',
+          'Window-side office lights stayed bright (85%) after 7:00 PM. Auto-dimming saves wasted evening electricity.',
         timestamp: '19:15',
         kind: 'detected_anomaly',
       },
       {
         id: `ALT-${activeBuildingId}-EQP`,
-        title: `${activeBuildingMeta.shortName} Lab & Server Plug Load Surge`,
+        title: `${activeBuildingMeta.shortName} High Computer & Lab Plug Power`,
         severity: 'High',
         system: 'Equipment',
-        metricBadge: '+2.8σ Load Spike',
+        metricBadge: 'High Jump',
         description:
-          'Afternoon equipment and bench power rose above normal weekday baseline between 1:30 PM and 3:15 PM.',
+          'Afternoon computer and lab equipment power went higher than usual between 1:30 PM and 3:15 PM.',
         timestamp: '15:00',
         kind: 'detected_anomaly',
       },
       {
         id: `ALT-${activeBuildingId}-OTH`,
-        title: `${activeBuildingMeta.shortName} Auxiliary Roof Fan Standby Draw`,
+        title: `${activeBuildingMeta.shortName} Idle Roof Fan Power Use`,
         severity: 'Low',
         system: 'Other',
         metricBadge: `${activeBuildingMeta.otherPct}% Share`,
         description:
-          'Backup ventilation and elevator lobby exhaust fans are running slightly above nighttime idle baseline.',
+          'Backup roof and hallway fans are using a bit more power than usual overnight.',
         timestamp: '04:15',
         kind: 'detected_anomaly',
       }
@@ -173,13 +173,13 @@ export function RowThreeOperations() {
 
       baseItems.push({
         id: sample.energy_id || `ALT-DB-${activeBuildingId}`,
-        title: `14-Day Telemetry Detector: ${rawType.replace(/_/g, ' ') || 'Power Drift'}`,
+        title: `14-Day Power Check: ${rawType.replace(/_/g, ' ') || 'Unusual Power Use'}`,
         severity: mappedSev,
         system: mappedSystem,
         metricBadge: `${sample.electricity_usage ?? 68} kWh / 15m`,
         description:
           sample.explanation ||
-          'Detected by the 98.22% accuracy multivariate anomaly detector over the 1,345-row dataset.',
+          'Found by the automatic 14-day power check across recent readings.',
         timestamp: (sample.timestamp || 'Recent').slice(-8, -3) || 'Recent',
         kind: 'detected_anomaly',
       });
@@ -279,7 +279,7 @@ export function RowThreeOperations() {
         recommendations: [
           `Review ${alertItem?.system || 'HVAC'} schedule in ${activeBuildingMeta.shortName}.`,
         ],
-        toastPrefix: 'Anomaly alert email',
+        toastPrefix: 'Power alert email',
       });
     }
     setEscalatingId(null);
@@ -317,13 +317,13 @@ export function RowThreeOperations() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-3">
             <div>
               <h2 className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-                <span>Active Anomaly Alerts — {activeBuildingMeta.shortName}</span>
+                <span>Active Power Alerts — {activeBuildingMeta.shortName}</span>
                 <span className="font-mono text-xs font-medium text-neutral-500 dark:text-neutral-400">
                   ({filteredAlerts.length} of {alertItems.length})
                 </span>
               </h2>
               <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-                Filter alerts by severity and affected system or email your Energy Manager
+                Filter alerts by urgency and system, fix issues, or email your Energy Manager
               </p>
             </div>
           </div>
@@ -336,14 +336,14 @@ export function RowThreeOperations() {
             </span>
 
             <label className="flex items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-300">
-              <span>Severity</span>
+              <span>Urgency</span>
               <select
-                aria-label="Filter alerts by severity"
+                aria-label="Filter alerts by urgency"
                 value={severityFilter}
                 onChange={(e) => setSeverityFilter(e.target.value as AlertSeverityFilter)}
                 className="px-2 py-1 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] text-xs font-medium text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-[#2B4C7E] cursor-pointer"
               >
-                <option value="ALL">All Severities</option>
+                <option value="ALL">All Levels</option>
                 <option value="Critical">Critical</option>
                 <option value="High">High</option>
                 <option value="Medium">Medium</option>
@@ -360,9 +360,9 @@ export function RowThreeOperations() {
                 className="px-2 py-1 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#141923] text-xs font-medium text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-[#2B4C7E] cursor-pointer"
               >
                 <option value="ALL">All Systems</option>
-                <option value="HVAC">HVAC</option>
-                <option value="Lighting">Lighting</option>
-                <option value="Equipment">Equipment</option>
+                <option value="HVAC">AC &amp; Cooling</option>
+                <option value="Lighting">Lights</option>
+                <option value="Equipment">Plugs &amp; Gear</option>
                 <option value="Other">Other</option>
               </select>
             </label>

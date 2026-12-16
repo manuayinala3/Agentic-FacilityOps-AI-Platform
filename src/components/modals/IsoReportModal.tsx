@@ -1,10 +1,10 @@
 import {
   Check,
-  CircleDollarSign,
   Download,
   FileSpreadsheet,
   FileText,
   Filter,
+  IndianRupee,
   Layers,
   Loader2,
   Mail,
@@ -49,36 +49,36 @@ const REPORT_TYPE_META: Record<
 > = {
   FACILITY_INTELLIGENCE: {
     id: 'FACILITY_INTELLIGENCE',
-    label: 'Unified Facility Intelligence (M1–M4)',
-    shortDesc: 'Cross-agent summary spanning energy, maintenance, security, and OPEX ROI',
+    label: 'All-Building Facility Intelligence Summary',
+    shortDesc: 'Combined summary of power, repairs, rooms & security, and budgets',
     dept: 'EXECUTIVE_COST',
-    deptLabel: 'Executive & Cost Leads',
+    deptLabel: 'Budget & Executive Team',
   },
   EXECUTIVE_COST_ROI: {
     id: 'EXECUTIVE_COST_ROI',
-    label: 'Executive Cost & Vendor ROI',
-    shortDesc: 'Monthly OPEX budget compliance, AI savings realized, and vendor contract governance',
+    label: 'Money Saved & Budget Report',
+    shortDesc: 'Monthly spending vs. budget, money saved, and vendor contract checks',
     dept: 'EXECUTIVE_COST',
-    deptLabel: 'Executive & Cost Leads',
+    deptLabel: 'Budget & Executive Team',
   },
   SECURITY_OCCUPANCY: {
     id: 'SECURITY_OCCUPANCY',
-    label: 'Occupancy & Physical Security',
-    shortDesc: 'Space usage, visitor activity, 7-day forecast, and R1–R10 security rules',
+    label: 'Rooms & Security Report',
+    shortDesc: 'How full rooms are, guest sign-ins, crowd forecast, and safety rules',
     dept: 'SECURITY',
-    deptLabel: 'Security & Occupancy Leads',
+    deptLabel: 'Security Team',
   },
   PREDICTIVE_MAINTENANCE: {
     id: 'PREDICTIVE_MAINTENANCE',
-    label: 'Predictive Maintenance & Asset Health',
-    shortDesc: 'Equipment reliability scores, 7-day failure outlook, and work orders',
+    label: 'Machine Health & Repairs Report',
+    shortDesc: 'Machine health scores, upcoming repair risks, and repair tasks',
     dept: 'MAINTENANCE',
     deptLabel: 'Maintenance Manager',
   },
   ENERGY_SUSTAINABILITY: {
     id: 'ENERGY_SUSTAINABILITY',
-    label: 'Energy & Carbon Performance',
-    shortDesc: 'Electricity usage, HVAC vs. lighting split, carbon reduction, and savings',
+    label: 'Energy & Carbon Savings Report',
+    shortDesc: 'Electricity used, cooling vs. lights split, carbon cut, and saving tips',
     dept: 'ENERGY',
     deptLabel: 'Energy Manager',
   },
@@ -95,7 +95,7 @@ const FORMAT_OPTIONS: { id: ReportDocumentFormat; label: string; ext: string }[]
   { id: 'pdf', label: 'PDF Report', ext: '.pdf' },
   { id: 'docx', label: 'Word (.docx)', ext: '.docx' },
   { id: 'md', label: 'Markdown', ext: '.md' },
-  { id: 'csv', label: 'CSV Logs', ext: '.csv' },
+  { id: 'csv', label: 'CSV Data', ext: '.csv' },
   { id: 'json', label: 'JSON Data', ext: '.json' },
 ];
 
@@ -339,7 +339,7 @@ export function IsoReportModal() {
       URL.revokeObjectURL(url);
       showToast(
         selectedZones.length > 0
-          ? `Downloaded ${slug} (${selectedZones.length} filtered zone${selectedZones.length > 1 ? 's' : ''})`
+          ? `Downloaded ${slug} (${selectedZones.length} selected area${selectedZones.length > 1 ? 's' : ''})`
           : `Downloaded ${slug}`
       );
     } catch (err) {
@@ -401,7 +401,7 @@ export function IsoReportModal() {
   const isCsvMode = format === 'csv';
   const activeZoneSummary =
     selectedZones.length === 0
-      ? `All ${FACILITY_TELEMETRY_ZONES.length} Zones`
+      ? `All ${FACILITY_TELEMETRY_ZONES.length} Areas`
       : selectedZones.join(', ');
 
   return (
@@ -409,7 +409,7 @@ export function IsoReportModal() {
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/40 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
-      aria-label="Export Telemetry Logs and Facility Report"
+      aria-label="Download Data and Building Report"
     >
       <div className="fixed inset-0" onClick={() => setReportModalOpen(false)} />
 
@@ -426,10 +426,10 @@ export function IsoReportModal() {
             </span>
             <div>
               <h2 className="font-display font-semibold text-base text-neutral-900 dark:text-neutral-100">
-                {isCsvMode ? 'Export CSV Telemetry & Report' : 'Generate & Preview Facility Report'}
+                {isCsvMode ? 'Download Spreadsheet Data (CSV)' : 'Create & Preview Building Report'}
               </h2>
               <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                Select facility scope, date range, and zones to preview, download, or email your{' '}
+                Pick building, dates, and areas to preview, download, or email your{' '}
                 {format.toUpperCase()} file
               </p>
             </div>
@@ -485,7 +485,7 @@ export function IsoReportModal() {
                         {rtKey === 'FACILITY_INTELLIGENCE' ? (
                           <Layers className="w-3.5 h-3.5" />
                         ) : rtKey === 'EXECUTIVE_COST_ROI' ? (
-                          <CircleDollarSign className="w-3.5 h-3.5" />
+                          <IndianRupee className="w-3.5 h-3.5" />
                         ) : rtKey === 'SECURITY_OCCUPANCY' ? (
                           <ShieldCheck className="w-3.5 h-3.5" />
                         ) : rtKey === 'PREDICTIVE_MAINTENANCE' ? (
@@ -590,16 +590,16 @@ export function IsoReportModal() {
               </div>
             </div>
 
-            {/* Telemetry Zone Filter */}
+            {/* Area Filter */}
             <div className="rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 p-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-neutral-900 dark:text-neutral-100">
                   <Filter className="w-3.5 h-3.5 text-[#2B4C7E] dark:text-[#7BA6E0]" />
-                  <span>5. Filter Telemetry Logs by Zone</span>
+                  <span>5. Filter Logs by Area</span>
                 </div>
                 <span className="font-mono text-[10px] font-medium px-2 py-0.5 rounded bg-white dark:bg-[#141923] border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300">
                   {selectedZones.length === 0
-                    ? `All ${FACILITY_TELEMETRY_ZONES.length} Zones`
+                    ? `All ${FACILITY_TELEMETRY_ZONES.length} Areas`
                     : `${selectedZones.length} of ${FACILITY_TELEMETRY_ZONES.length} Selected`}
                 </span>
               </div>
@@ -614,7 +614,7 @@ export function IsoReportModal() {
                       : 'px-2.5 py-1 rounded-md text-[11px] font-medium bg-white dark:bg-[#141923] border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer'
                   }
                 >
-                  All Zones
+                  All Areas
                 </button>
                 <button
                   type="button"
@@ -684,7 +684,7 @@ export function IsoReportModal() {
                   }}
                   className="text-[11px] font-semibold text-[#2B4C7E] dark:text-[#7BA6E0] hover:underline cursor-pointer whitespace-nowrap"
                 >
-                  + Manage Manager Mails
+                  + Manage Team Contacts
                 </button>
               </div>
               <select
@@ -720,7 +720,7 @@ export function IsoReportModal() {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="font-mono text-[10px] font-semibold text-[#2B4C7E] dark:text-[#7BA6E0] uppercase">
-                        {preview.facilityId} · {preview.facilityName} · {preview.periodLabel}
+                        {preview.facilityName} · {preview.periodLabel}
                       </div>
                       <h3 className="font-display font-semibold text-base text-neutral-900 dark:text-neutral-100 mt-0.5">
                         {preview.title}
@@ -734,15 +734,15 @@ export function IsoReportModal() {
                     </span>
                   </div>
 
-                  {/* Active Zone Scope Strip */}
+                  {/* Active Area Scope Strip */}
                   <div className="mt-2.5 pt-2.5 border-t border-neutral-100 dark:border-neutral-800 flex flex-wrap items-center gap-1.5 text-[11px]">
                     <span className="inline-flex items-center gap-1 font-semibold text-neutral-600 dark:text-neutral-300">
                       <MapPin className="w-3 h-3 text-[#2B4C7E] dark:text-[#7BA6E0]" />
-                      Zone Scope:
+                      Areas Included:
                     </span>
                     {selectedZones.length === 0 ? (
                       <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200">
-                        All Facility Zones ({FACILITY_TELEMETRY_ZONES.length})
+                        All Building Areas ({FACILITY_TELEMETRY_ZONES.length})
                       </span>
                     ) : (
                       selectedZones.map((zoneName) => (
@@ -756,14 +756,14 @@ export function IsoReportModal() {
                     )}
                     {typeof preview.csvRowCount === 'number' && (
                       <span className="ml-auto font-mono text-[10px] text-neutral-500 dark:text-neutral-400 tabular-nums">
-                        {preview.csvRowCount.toLocaleString()} telemetry rows matched
+                        {preview.csvRowCount.toLocaleString()} data rows matched
                       </span>
                     )}
                   </div>
 
                   <div className="mt-3 pt-2.5 border-t border-neutral-100 dark:border-neutral-800">
                     <div className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400 mb-1">
-                      Executive Summary
+                      Quick Summary
                     </div>
                     <p className="text-xs text-neutral-700 dark:text-neutral-200 leading-relaxed">
                       {preview.executiveSummary}
@@ -771,7 +771,7 @@ export function IsoReportModal() {
                   </div>
                 </div>
 
-                {/* Telemetry Log CSV Preview (Highlighted when CSV selected or zone filter active) */}
+                {/* Spreadsheet Data Preview */}
                 {preview.telemetryCsvPreview &&
                   preview.telemetryCsvPreview.rows.length > 0 &&
                   (isCsvMode || selectedZones.length > 0) && (
@@ -779,7 +779,7 @@ export function IsoReportModal() {
                       <div className="px-3.5 py-2 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/50 flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5">
                           <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                          CSV Telemetry Log Preview ({activeZoneSummary})
+                          Spreadsheet Data Preview ({activeZoneSummary})
                         </span>
                         <span className="font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
                           {preview.csvRowCount?.toLocaleString()} rows in file
@@ -886,7 +886,7 @@ export function IsoReportModal() {
                 {!isCsvMode && (
                   <div className="rounded-lg bg-white dark:bg-[#141923] border border-neutral-200 dark:border-neutral-800 p-3.5">
                     <div className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 mb-2">
-                      Recommended Actions
+                      Suggested Next Steps
                     </div>
                     <ol className="space-y-2 text-[11px] text-neutral-700 dark:text-neutral-200">
                       {preview.recommendations.map((rec, i) => (
@@ -918,7 +918,7 @@ export function IsoReportModal() {
                 )}
                 <span>
                   Download {format.toUpperCase()}
-                  {selectedZones.length > 0 ? ` (${selectedZones.length} Zone${selectedZones.length > 1 ? 's' : ''})` : ''}
+                  {selectedZones.length > 0 ? ` (${selectedZones.length} Area${selectedZones.length > 1 ? 's' : ''})` : ''}
                 </span>
               </button>
 
